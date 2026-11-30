@@ -120,7 +120,36 @@ $('save').onclick=saveResultImage;$('shareSave').onclick=saveResultImage;
 $('shareOpenX').onclick=openXComposer;
 $('shareX').addEventListener('click',shareResult);
 
-let audioContext=null,soundMuted=false,fanfare=null,clickSound=null;
+let audioContext=null,soundMuted=false,fanfare=null,clickSound=null,bgm=null,bgmBuffer=null;
+const bgmConfig={bpm:108,beats:32,sampleRate:22050,volume:.45};
+function bgmNotes(){
+  const melody=[[72,null,76,79,74,null,76,71],[69,72,null,76,72,69,67,null],[74,77,76,null,69,72,74,null],[71,74,79,74,76,74,71,67],[72,76,79,null,83,79,76,74],[69,72,76,79,76,null,72,69],[74,72,69,65,67,71,74,79],[76,74,71,67,69,71,74,null]],chords=[[60,64,67,71],[57,60,64,65],[57,60,62,65],[55,59,62,64],[59,60,64,67],[57,60,64,65],[57,60,62,65],[55,59,62,64]],roots=[48,41,50,43,52,41,50,43],notes=[];
+  for(let bar=0;bar<8;bar++){melody[bar].forEach((midi,i)=>{if(midi!==null)notes.push({midi,beat:bar*4+i*.5,duration:.62,voice:'marimba',gain:.13})});for(const midi of chords[bar])notes.push({midi,beat:bar*4,duration:3.8,voice:'pad',gain:.01});for(const [beat,midi] of [[0,roots[bar]],[2,roots[bar]+7]])notes.push({midi,beat:bar*4+beat,duration:.7,voice:'bass',gain:.07});notes.push({midi:chords[bar][2]+12,beat:bar*4+2.75,duration:.4,voice:'pluck',gain:.04})}
+  return notes;
+}
+function synthesizeBgm(){
+  const rate=bgmConfig.sampleRate,beat=60/bgmConfig.bpm,data=new Float32Array(Math.round(bgmConfig.beats*beat*rate));
+  for(const note of bgmNotes()){
+    const start=Math.round(note.beat*beat*rate),duration=note.duration*beat,length=Math.ceil(duration*rate),hz=440*Math.pow(2,(note.midi-69)/12);
+    for(let i=0;i<length;i++){const time=i/rate,phase=2*Math.PI*hz*time,attack=Math.min(1,time/.006);let value;
+      if(note.voice==='marimba')value=(Math.sin(phase)*Math.exp(-time*8)+.24*Math.sin(phase*3.99)*Math.exp(-time*20)+.06*Math.sin(phase*8.99)*Math.exp(-time*32))*attack;
+      else if(note.voice==='pad')value=(Math.sin(phase)+.12*Math.sin(phase*2))*Math.pow(Math.sin(Math.PI*time/duration),2);
+      else if(note.voice==='bass')value=Math.sin(phase)*Math.min(1,time/.012)*Math.exp(-time*9);
+      else value=(Math.sin(phase)+.16*Math.sin(phase*2))*attack*Math.exp(-time*14);
+      const tail=Math.min(1,(duration-time)/.018);data[(start+i)%data.length]+=value*note.gain*Math.max(0,tail);
+    }
+  }
+  return data;
+}
+function ensureBgmBuffer(){if(bgmBuffer)return bgmBuffer;const data=synthesizeBgm(),buffer=audioContext.createBuffer(1,data.length,bgmConfig.sampleRate);buffer.getChannelData(0).set(data);bgmBuffer=buffer;return buffer}
+function startBgm(){
+  if(bgm||!running||counting||completed||soundMuted||document.hidden||!audioContext||audioContext.state!=='running')return;
+  let source,gain;
+  try{const buffer=ensureBgmBuffer(),ctx=audioContext,now=ctx.currentTime;source=ctx.createBufferSource();gain=ctx.createGain();const record={source,gain};bgm=record;source.buffer=buffer;source.loop=true;source.loopStart=0;source.loopEnd=buffer.duration;source.connect(gain);gain.connect(ctx.destination);gain.gain.setValueAtTime(0,now);gain.gain.linearRampToValueAtTime(bgmConfig.volume,now+.25);source.onended=()=>{source.disconnect();gain.disconnect();if(bgm===record)bgm=null};source.start(now+.01)}catch{source?.disconnect();gain?.disconnect();bgm=null}
+}
+function stopBgm(){if(!bgm)return;const old=bgm;bgm=null;const now=audioContext.currentTime;old.gain.gain.cancelScheduledValues(now);if(audioContext.state==='running')old.gain.gain.setTargetAtTime(0,now,.015);else old.gain.gain.setValueAtTime(0,now);try{old.source.stop(now+.08)}catch{old.source.disconnect();old.gain.disconnect()}}
+function duckBgm(){if(!bgm)return;const gain=bgm.gain.gain,now=audioContext.currentTime;gain.cancelScheduledValues(now);gain.setTargetAtTime(bgmConfig.volume*.4,now,.004);gain.setTargetAtTime(bgmConfig.volume,now+.065,.045)}
+
 const soundVoices={brass:{type:'sawtooth',cutoff:2400,attack:.025},pad:{type:'triangle',cutoff:1600,attack:.08},bell:{type:'sine',cutoff:9000,attack:.008},bass:{type:'sine',cutoff:600,attack:.025},trombone:{type:'sawtooth',cutoff:750,attack:.045}};
 function fanfareNotes(tier){
   const notes=[],add=(midi,at,duration,voice='brass',gain=.13,endMidi=midi)=>notes.push({midi,at,duration,voice,gain,endMidi}),chord=(pitches,at,duration,voice='pad',gain=.065)=>pitches.forEach(midi=>add(midi,at,duration,voice,gain));
@@ -147,13 +176,13 @@ function fanfareNotes(tier){
   return notes;
 }
 function updateSoundButton(){const button=$('soundToggle'),supported=!!(window.AudioContext||window.webkitAudioContext);button.disabled=!supported;button.textContent=t(supported?(soundMuted?'soundOff':'soundOn'):'soundUnavailable');button.setAttribute('aria-pressed',String(supported&&!soundMuted));button.setAttribute('aria-label',t(supported?(soundMuted?'enableSound':'disableSound'):'soundUnavailableAria'))}
-function unlockSound(){if(soundMuted)return;try{const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return;if(!audioContext)audioContext=new Context();if(audioContext.state==='suspended'||audioContext.state==='interrupted')audioContext.resume()?.catch(()=>{})}catch{}}
+function unlockSound(){if(soundMuted)return;try{const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return;if(!audioContext)audioContext=new Context();if(audioContext.state==='suspended'||audioContext.state==='interrupted')audioContext.resume()?.then(()=>startBgm()).catch(()=>{});ensureBgmBuffer();startBgm()}catch{}}
 function stopClickSound(){if(!clickSound)return;const old=clickSound;clickSound=null;const now=audioContext.currentTime;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(0,now);try{old.osc.stop(now+.005)}catch{}}
 function playStopClick(){
-  if(soundMuted||!audioContext||audioContext.state!=='running')return;stopClickSound();let osc,gain;
+  if(soundMuted||!audioContext||audioContext.state!=='running')return;duckBgm();stopClickSound();let osc,gain;
   try{const ctx=audioContext,start=ctx.currentTime+.002;osc=ctx.createOscillator();gain=ctx.createGain();const record={osc,gain};clickSound=record;osc.type='triangle';osc.frequency.setValueAtTime(1800,start);osc.frequency.exponentialRampToValueAtTime(700,start+.018);gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.035,start+.001);gain.gain.exponentialRampToValueAtTime(.0001,start+.024);gain.gain.setValueAtTime(0,start+.027);osc.connect(gain);gain.connect(ctx.destination);osc.onended=()=>{osc.disconnect();gain.disconnect();if(clickSound===record)clickSound=null};osc.start(start);osc.stop(start+.03)}catch{try{osc?.stop()}catch{}osc?.disconnect();gain?.disconnect();clickSound=null}
 }
-function stopAllSounds(){stopFanfare();stopClickSound()}
+function stopAllSounds(){stopBgm();stopFanfare();stopClickSound()}
 function stopFanfare(){if(!fanfare)return;const old=fanfare;fanfare=null;const now=audioContext.currentTime;old.master.gain.cancelScheduledValues(now);if(audioContext.state==='running')old.master.gain.setTargetAtTime(0,now,.008);else old.master.gain.setValueAtTime(0,now);for(const source of old.sources){try{source.stop(now+.04)}catch{}}}
 function playFanfare(tier){
   stopFanfare();if(soundMuted||!audioContext||audioContext.state!=='running')return;
@@ -182,7 +211,7 @@ $('soundToggle').addEventListener('keydown',e=>e.stopPropagation());
 $('soundToggle').addEventListener('click',e=>{e.stopPropagation();soundMuted=!soundMuted;if(soundMuted)stopAllSounds();else unlockSound();updateSoundButton()});
 document.addEventListener('pointerdown',unlockSound,{capture:true,passive:true});
 document.addEventListener('keydown',unlockSound,{capture:true});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAllSounds()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAllSounds();else if(running)unlockSound()});
 updateSoundButton();
 
 function rankFor(score){return ranks.find(rank=>score>=rank.min)||ranks[ranks.length-1]}
@@ -202,7 +231,7 @@ function drawPiece(ctx,q,dx,dy,outline=true){ctx.save();ctx.translate(board.x+dx
 function perfect(){return placed.length===12&&placed.every(q=>q.score===100)}
 function render(){g.clearRect(0,0,W,H);if(!img)return;if(counting||perfect()){g.drawImage(img,board.x,board.y,board.w,board.h);return;}for(const q of placed)drawPiece(g,q,q.dx,q.dy,placed.length!==12);if(target){g.save();g.translate(board.x,board.y);g.strokeStyle="#ffe04b";g.lineWidth=3;g.shadowColor="#ffd000";g.shadowBlur=12;if(preview){g.globalAlpha=.55+.45*Math.cos(performance.now()/85);g.fillStyle="#ffe04b44";g.fill(target.p)}g.stroke(target.p);g.restore()}if(active)drawPiece(g,active,active.dx,active.dy)}
 function reset(){stopCelebration();resultTier=null;resultScore=null;completed=false;clearResultImage();counting=false;$('countdown').hidden=true;$('game').classList.remove('result-mode');$('result').hidden=true;$('finishCaption').hidden=true;c.removeAttribute('role');c.setAttribute('aria-label',t('boardAria'));token++;cancelAnimationFrame(raf);clearTimeout(nextTimer);running=false;active=null;target=null;preview=false;placed=[];$('stop').disabled=true;$('save').disabled=true;resizeScene()}
-function beginGame(){counting=false;$('countdown').hidden=true;$('start').disabled=false;running=true;for(let i=pieces.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[pieces[i],pieces[j]]=[pieces[j],pieces[i]]}render();spawn()}
+function beginGame(){counting=false;$('countdown').hidden=true;$('start').disabled=false;running=true;for(let i=pieces.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[pieces[i],pieces[j]]=[pieces[j],pieces[i]]}startBgm();render();spawn()}
 function startCountdown(){if(!img)return;reset();counting=true;$('start').disabled=true;$('countdown').hidden=false;const id=token,begin=performance.now();let previous=0;function count(t){if(id!==token||!counting)return;const remaining=3-Math.floor((t-begin)/1000);if(remaining<=0){beginGame();return}if(remaining!==previous){previous=remaining;$('countdownNumber').textContent=String(remaining);setStatus('memorize',remaining)}raf=requestAnimationFrame(count)}render();count(begin)}
 function motion(q,horizontal,sign){const center=horizontal?board.x+q.x+q.a/2:board.y+q.y+q.b/2,extent=horizontal?W:H,padding=Math.max(120,(horizontal?q.a/2+q.b*.19:q.b/2+q.a*.19)+8),from=sign>0?-padding-center:extent+padding-center,to=sign>0?extent+padding-center:-padding-center;return{horizontal,from,to,duration:Math.abs(to-from)/850*1000}}
 function resizeScene(){
