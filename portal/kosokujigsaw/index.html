@@ -66,7 +66,7 @@ body{background:linear-gradient(#10152170,#10152170),url(data:image/jpeg;base64,
 </main><script>
 const $=id=>document.getElementById(id),c=$('cv'),g=c.getContext('2d');let img,board,pieces=[],placed=[],active=null,target=null,preview=false,running=false,raf=0,nextTimer=0,token=0,completed=false,counting=false,celebrationTimer=0;const W=800;let H=600;
 const ranks=[{min:100,name:'神',tier:'god',color:'#ffe483',colors:['#fff','#ffe483','#ffb32c','#b7f7ff'],count:180,duration:5600,message:'完全一致！神の領域！'},{min:95,name:'伝説',tier:'legend',color:'#ffcb65',colors:['#ffcb65','#fff','#fa7eb5','#ff8e42'],count:135,duration:4900,message:'語り継がれる一枚！'},{min:90,name:'天才',tier:'genius',color:'#8ce9ff',colors:['#8ce9ff','#d3adff','#fff','#5daaff'],count:100,duration:4200,message:'ひらめきが輝いた！'},{min:85,name:'秀才',tier:'scholar',color:'#a3f5c2',colors:['#a3f5c2','#5de4d2','#ffe483','#fff'],count:70,duration:3500,message:'見事なタイミング！'},{min:0,name:'凡才',tier:'ordinary',color:'#e3e9f5',colors:['#e3e9f5','#a3c8eb','#a3f5c2'],count:40,duration:2900,message:'12ピース、完成！'}];
-let audioContext=null,soundMuted=false,fanfare=null;
+let audioContext=null,soundMuted=false,fanfare=null,clickSound=null;
 const soundVoices={brass:{type:'sawtooth',cutoff:2400,attack:.025},pad:{type:'triangle',cutoff:1600,attack:.08},bell:{type:'sine',cutoff:9000,attack:.008},bass:{type:'sine',cutoff:600,attack:.025},trombone:{type:'sawtooth',cutoff:750,attack:.045}};
 function fanfareNotes(tier){
   const notes=[],add=(midi,at,duration,voice='brass',gain=.13,endMidi=midi)=>notes.push({midi,at,duration,voice,gain,endMidi}),chord=(pitches,at,duration,voice='pad',gain=.065)=>pitches.forEach(midi=>add(midi,at,duration,voice,gain));
@@ -94,6 +94,12 @@ function fanfareNotes(tier){
 }
 function updateSoundButton(){const button=$('soundToggle'),supported=!!(window.AudioContext||window.webkitAudioContext);button.disabled=!supported;button.textContent=supported?(soundMuted?'音：OFF':'音：ON'):'音：非対応';button.setAttribute('aria-pressed',String(supported&&!soundMuted));button.setAttribute('aria-label',supported?(soundMuted?'効果音をオンにする':'効果音をオフにする'):'このブラウザは効果音に対応していません')}
 function unlockSound(){if(soundMuted)return;try{const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return;if(!audioContext)audioContext=new Context();if(audioContext.state==='suspended'||audioContext.state==='interrupted')audioContext.resume()?.catch(()=>{})}catch{}}
+function stopClickSound(){if(!clickSound)return;const old=clickSound;clickSound=null;const now=audioContext.currentTime;old.gain.gain.cancelScheduledValues(now);old.gain.gain.setValueAtTime(0,now);try{old.osc.stop(now+.005)}catch{}}
+function playStopClick(){
+  if(soundMuted||!audioContext||audioContext.state!=='running')return;stopClickSound();let osc,gain;
+  try{const ctx=audioContext,start=ctx.currentTime+.002;osc=ctx.createOscillator();gain=ctx.createGain();const record={osc,gain};clickSound=record;osc.type='triangle';osc.frequency.setValueAtTime(1800,start);osc.frequency.exponentialRampToValueAtTime(700,start+.018);gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.035,start+.001);gain.gain.exponentialRampToValueAtTime(.0001,start+.024);gain.gain.setValueAtTime(0,start+.027);osc.connect(gain);gain.connect(ctx.destination);osc.onended=()=>{osc.disconnect();gain.disconnect();if(clickSound===record)clickSound=null};osc.start(start);osc.stop(start+.03)}catch{try{osc?.stop()}catch{}osc?.disconnect();gain?.disconnect();clickSound=null}
+}
+function stopAllSounds(){stopFanfare();stopClickSound()}
 function stopFanfare(){if(!fanfare)return;const old=fanfare;fanfare=null;const now=audioContext.currentTime;old.master.gain.cancelScheduledValues(now);if(audioContext.state==='running')old.master.gain.setTargetAtTime(0,now,.008);else old.master.gain.setValueAtTime(0,now);for(const source of old.sources){try{source.stop(now+.04)}catch{}}}
 function playFanfare(tier){
   stopFanfare();if(soundMuted||!audioContext||audioContext.state!=='running')return;
@@ -119,14 +125,14 @@ function playFanfare(tier){
 }
 $('soundToggle').addEventListener('pointerdown',e=>e.stopPropagation());
 $('soundToggle').addEventListener('keydown',e=>e.stopPropagation());
-$('soundToggle').addEventListener('click',e=>{e.stopPropagation();soundMuted=!soundMuted;if(soundMuted)stopFanfare();else unlockSound();updateSoundButton()});
+$('soundToggle').addEventListener('click',e=>{e.stopPropagation();soundMuted=!soundMuted;if(soundMuted)stopAllSounds();else unlockSound();updateSoundButton()});
 document.addEventListener('pointerdown',unlockSound,{capture:true,passive:true});
 document.addEventListener('keydown',unlockSound,{capture:true});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopFanfare()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAllSounds()});
 updateSoundButton();
 
 function rankFor(score){return ranks.find(rank=>score>=rank.min)||ranks[ranks.length-1]}
-function stopCelebration(stopSound=true){if(stopSound)stopFanfare();clearTimeout(celebrationTimer);celebrationTimer=0;$('celebration').hidden=true;$('confetti').replaceChildren()}
+function stopCelebration(stopSound=true){if(stopSound)stopAllSounds();clearTimeout(celebrationTimer);celebrationTimer=0;$('celebration').hidden=true;$('confetti').replaceChildren()}
 function showCelebration(shown){
   stopCelebration();const rank=rankFor(Number(shown)),reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches===true;
   $('stage').style.setProperty('--rank-color',rank.color);$('result').style.setProperty('--rank-color',rank.color);
@@ -173,7 +179,7 @@ $('start').onclick=startCountdown;
 function spawn(){if(!running)return;if(placed.length===12){running=false;$('stop').disabled=true;$('save').disabled=false;let score=placed.reduce((s,q)=>s+q.score,0)/12;let shown=score===100?'100':Math.min(99.9,score).toFixed(1);$('status').textContent='ゲーム終了';$('percent').textContent=shown+'%';$('fill').style.width=shown+'%';render();completed=true;$('game').classList.add('result-mode');$('finishScore').textContent='完成度 '+shown+'%';$('finishCaption').hidden=false;c.setAttribute('role','button');showCelebration(shown);c.focus();return}let q=pieces[placed.length];target=q;preview=true;$('stop').disabled=true;$('status').textContent=`${placed.length+1} / 12 — 次は光っている位置`;let begin=performance.now();function hint(t){if(!running||!preview)return;render();if(t-begin<1000){raf=requestAnimationFrame(hint);return}preview=false;launch(target)}raf=requestAnimationFrame(hint)}
 function launch(q){let m=motion(q,Math.random()<.5,Math.random()<.5?1:-1);active={...q,...m,dx:m.horizontal?m.from:0,dy:m.horizontal?0:m.from,t:performance.now()};$('status').textContent=`${placed.length+1} / 12 ピース`;$('stop').disabled=false;raf=requestAnimationFrame(tick)}
 function tick(t){if(!active||!running)return;let k=((t-active.t)/active.duration)%1;k=Math.max(0,k);let d=active.from+(active.to-active.from)*k;active.dx=active.horizontal?d:0;active.dy=active.horizontal?0:d;render();raf=requestAnimationFrame(tick)}
-function stop(){if(!active||!running)return;cancelAnimationFrame(raf);let q=active;let d=Math.abs(q.horizontal?q.dx:q.dy),size=q.horizontal?q.a:q.b;q.score=100*Math.max(0,1-d/size);placed.push(q);active=null;target=null;preview=false;$('stop').disabled=true;render();let id=token;nextTimer=setTimeout(()=>{if(id===token)spawn()},350)}
+function stop(){if(!active||!running)return;cancelAnimationFrame(raf);let q=active;let d=Math.abs(q.horizontal?q.dx:q.dy),size=q.horizontal?q.a:q.b;q.score=100*Math.max(0,1-d/size);placed.push(q);playStopClick();active=null;target=null;preview=false;$('stop').disabled=true;render();let id=token;nextTimer=setTimeout(()=>{if(id===token)spawn()},350)}
 $('stop').onclick=stop;c.addEventListener('pointerdown',stop);document.addEventListener('keydown',e=>{if(e.code==='Space'&&running){e.preventDefault();stop()}});$('save').onclick=()=>{let out=document.createElement('canvas');out.width=W;out.height=H;let ctx=out.getContext('2d');if(perfect()){ctx.drawImage(img,board.x,board.y,board.w,board.h)}else{for(let q of placed)drawPiece(ctx,q,q.dx,q.dy,false);}out.toBlob(blob=>{if(!blob)return;let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='photo-jigsaw.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)})};
 
 document.getElementById('shareX').addEventListener('click',()=>{const score=document.getElementById('percent').textContent;const params=new URLSearchParams({text:'高速ジグソーに挑戦！\n完成度：'+score+'\n称号：'+$('menuRank').textContent+'\n#高速ジグソー'});if(location.protocol==='https:' && location.hostname==='novetcoin.com')params.set('url',location.href.split('#')[0]);window.open('https://twitter.com/intent/tweet?'+params.toString(),'_blank','noopener,noreferrer');});
