@@ -240,6 +240,32 @@ export function initBoard({ clientId, getName, setName }) {
     renderDetail((await res.json()).post);
   }
 
+  // 「情報求む」の切り替え（質問の投稿で、投稿した本人だけ）
+  function wantedToggle(p) {
+    const err = h('span', { class: 'form-error', role: 'alert' });
+    const btn = h('button', { type: 'button', class: p.infoWanted ? 'btn-ghost2' : 'btn-primary' },
+      p.infoWanted ? '「情報求む」を外す' : '「情報求む」にする');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      err.textContent = '';
+      try {
+        const r = await postJson(`/api/board/${p.id}/wanted`, { clientId });
+        const i = st.posts.findIndex((x) => x.id === p.id);
+        if (i >= 0) { st.posts[i] = { ...st.posts[i], infoWanted: r.infoWanted }; renderList(); }
+        renderDetail(r.post);
+      } catch (ex) {
+        err.textContent = ex.message;
+        btn.disabled = false;
+      }
+    });
+    return h('div', { class: 'wanted-toggle' },
+      btn,
+      h('small', {}, p.infoWanted
+        ? 'ほかのユーザーに情報を募集中です。解決したら外せます。'
+        : '「情報求む」にすると、掲示板で情報を募集していることが分かりやすくなり、寄せられたコメントはAIサポートの回答にも（未確認情報として）使われます。'),
+      err);
+  }
+
   // 確認状況（公式確認・複数報告一致・AIによるエビデンス確認）
   function verificationBox(p) {
     const v = p.verification;
@@ -379,6 +405,7 @@ export function initBoard({ clientId, getName, setName }) {
           h('span', { class: 'stat' }, svg(ICON.eye), p.views),
         ),
         content,
+        p.canToggleWanted ? wantedToggle(p) : null,
         h('div', { class: 'detail-actions' }, likeBtn, reportBtn,
           h('button', { type: 'button', class: 'btn-ghost2', onclick: () => { location.hash = '#/board'; } }, '一覧に戻る')),
         shareButtons({ id: p.id, kind: p.infoWanted || (p.tags || []).includes('info_wanted') ? 'info_wanted' : p.type === 'ai' ? 'ai' : 'user', title: p.question || p.title }),

@@ -682,3 +682,8 @@ select:disabled { opacity: 0.5; }
 .admin-hidden { color: #ffcf9e; }
 .admin-chat li { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid rgba(62, 232, 255, 0.1); }
 .admin-chat .msg-text { flex: 1; }
+
+/* ---------- 「情報求む」の切り替え（質問の投稿・本人だけ） ---------- */
+.wanted-toggle { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 10px 0; padding: 10px 12px; border-radius: 8px;
+  background: rgba(70, 50, 5, 0.35); border: 1px solid rgba(255, 210, 90, 0.35); }
+.wanted-toggle small { color: var(--text-dim); flex: 1 1 240px; }
