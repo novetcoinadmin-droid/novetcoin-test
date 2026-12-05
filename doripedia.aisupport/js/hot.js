@@ -1,6 +1,6 @@
 // 24時間のホットトピック：直近24時間のいいね数で上位10件
 import { h, svg, ago, ICON } from './dom.js';
-import { showRules, likeButton, reportButton, shareButtons } from './actions.js';
+import { showRules, likeButton, reportButton, shareButtons, wantedTag } from './actions.js';
 import { apiFetch } from './config.js';
 
 export function initHot({ clientId }) {
@@ -28,7 +28,7 @@ export function initHot({ clientId }) {
       h('span', { class: 'hot-rank', 'aria-label': `${i + 1}位` }, i + 1),
       h('a', { class: 'hot-main', href: `#/board/${p.id}` },
         h('div', { class: 'post-tags' },
-          p.infoWanted ? h('span', { class: 'wanted' }, '情報求む') : null,
+          wantedTag(p),
           h('span', { class: 'cat' }, p.category),
           p.type === 'ai' ? h('span', { class: 'kind-ai' }, 'AI回答') : null,
         ),

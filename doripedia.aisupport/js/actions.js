@@ -204,3 +204,13 @@ export function shareButtons({ id, kind, title, compact = false }) {
   return h('div', { class: `share-row${compact ? ' is-compact' : ''}`, role: 'group', 'aria-label': '共有' },
     compact ? null : h('span', { class: 'share-label' }, '共有'), x, line, copy, more, status);
 }
+
+// ---------------------------------------------------------------- 「情報求む」の札
+// 回答（投稿者以外からのコメント）が付いたら、「情報求む」に横線を引いて「回答あり」を並べる
+export function wantedTag(p) {
+  if (!p.infoWanted) return null;
+  if (!p.answered) return h('span', { class: 'wanted' }, '情報求む');
+  return h('span', { class: 'wanted-answered', title: '情報求む：回答あり' },
+    h('s', { class: 'wanted is-answered' }, '情報求む'),
+    h('span', { class: 'answered' }, '回答あり'));
+}

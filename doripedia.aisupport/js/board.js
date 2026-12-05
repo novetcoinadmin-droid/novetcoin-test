@@ -1,6 +1,6 @@
 // 掲示板ビュー：一覧（検索・カテゴリ・並び替え）／詳細（いいね・コメント）／新規投稿
 import { h, svg, ago, ymd, postJson, ICON } from './dom.js';
-import { RULES, rulesList, showRules, likeButton, reportButton, shareButtons } from './actions.js';
+import { RULES, rulesList, showRules, likeButton, reportButton, shareButtons, wantedTag } from './actions.js';
 import { imagePicker, imageList } from './images.js';
 import { apiFetch } from './config.js';
 
@@ -71,7 +71,7 @@ export function initBoard({ clientId, getName, setName }) {
       )) : h('li', {},
       h('a', { class: `post-row${p.id === st.openId ? ' is-open' : ''}`, href: `#/board/${p.id}` },
         h('div', { class: 'post-tags' },
-          p.infoWanted ? h('span', { class: 'wanted' }, '情報求む') : null,
+          wantedTag(p),
           topicTag(p),
           h('span', { class: 'kind' }, p.kindName),
           p.type === 'ai' ? h('span', { class: 'kind-ai' }, 'AI回答') : null,
@@ -389,7 +389,7 @@ export function initBoard({ clientId, getName, setName }) {
     panel.replaceChildren(
       h('header', { class: 'panel-head' },
         h('div', { class: 'post-tags' },
-          p.infoWanted ? h('span', { class: 'wanted' }, '情報求む') : null,
+          wantedTag(p),
           topicTag(p),
           h('span', { class: 'kind' }, p.kindName),
           p.type === 'ai' ? h('span', { class: 'kind-ai' }, 'AI回答') : null,

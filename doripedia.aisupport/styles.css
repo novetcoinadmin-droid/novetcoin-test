@@ -610,7 +610,7 @@ select:disabled { opacity: 0.5; }
 .link-kind.is-official { color: #b9ffe2; border-color: rgba(61, 255, 180, 0.5); background: rgba(5, 60, 40, 0.45); }
 
 /* ---------- 情報求む ---------- */
-.post-tags > span.wanted, span.wanted {
+.post-tags > span.wanted, span.wanted, s.wanted {
   font-size: 11.5px; font-weight: 800; padding: 2px 8px; border-radius: 4px;
   color: #1a1100; background: var(--yellow); border: 1px solid #ffe98a;
 }
@@ -687,3 +687,11 @@ select:disabled { opacity: 0.5; }
 .wanted-toggle { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 10px 0; padding: 10px 12px; border-radius: 8px;
   background: rgba(70, 50, 5, 0.35); border: 1px solid rgba(255, 210, 90, 0.35); }
 .wanted-toggle small { color: var(--text-dim); flex: 1 1 240px; }
+
+/* ---------- 「情報求む」に回答が付いたとき：横線＋「回答あり」 ---------- */
+.wanted-answered { display: inline-flex; gap: 4px; align-items: center; }
+.post-tags s.wanted.is-answered, s.wanted.is-answered { opacity: 0.55; text-decoration: line-through; text-decoration-thickness: 2px; }
+.post-tags .answered, span.answered {
+  padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; white-space: nowrap;
+  color: #062a14; background: #5fe39a;
+}
