@@ -1,0 +1,405 @@
+import { Hologram, POSE_LABELS } from './hologram.js';
+import { decodeText, typeText } from './fx.js';
+import { h, svg, hhmm, ymd, postJson as post, ICON } from './dom.js';
+import { initBoard } from './board.js';
+import { initHot } from './hot.js';
+import { initAdmin } from './admin.js';
+import { shareButtons } from './actions.js';
+import { apiFetch } from './config.js';
+import { openEvents } from './events.js';
+
+const $ = (sel) => document.querySelector(sel);
+const ICON_USER = ICON.user;
+const ICON_BOT = ICON.bot;
+
+const FAQ = [
+  '元素騎士でNFTを販売する手順を教えて',
+  '職業ごとのおすすめスキル構成は？',
+  '特定のアイテムはどこで入手できますか？',
+  '最新のアップデート内容を知りたい',
+];
+
+// ---------------------------------------------------------------- 状態
+const ui = {
+  serverPose: 'welcome',
+  localPreview: false,
+  phase: 'idle',
+  current: null,
+  answer: null,
+  dbConnected: false,
+  waiting: 0,
+};
+
+const clientId = localStorage.getItem('dp-client') || crypto.randomUUID();
+localStorage.setItem('dp-client', clientId);
+const nameInput = $('#nameInput');
+nameInput.value = localStorage.getItem('dp-name') || '';
+function setName(v) {
+  localStorage.setItem('dp-name', v);
+  if (document.activeElement !== nameInput) nameInput.value = v;
+}
+nameInput.addEventListener('input', () => setName(nameInput.value.trim()));
+// raw=true は入力欄の初期値用（未設定なら空文字）
+// AIサポートの名前。名前の意味（Just Enough Support）は、聞かれたときだけ答える（server/pipeline/navigator.js）
+const AI_NAME = 'JES（ジェス）';
+const jesIntro = () => {
+  const name = myName(true);
+  return `私の名前は${AI_NAME}よろしくお願いします。\n${name ? `${name}さん、` : ''}ドリペディアへようこそ。右下の入力欄から、元素騎士について何でも質問してください。`;
+};
+
+const myName = (raw = false) => {
+  const v = localStorage.getItem('dp-name') || '';
+  return raw ? v : v || '名無しユーザー';
+};
+
+// ---------------------------------------------------------------- キャラクター
+const hologram = new Hologram($('#charCanvas'), {
+  poses: Object.keys(POSE_LABELS),
+  onPoseShown: (pose) => { $('#poseLabel').textContent = `STATE: ${POSE_LABELS[pose]}`; },
+});
+function applyPose() {
+  hologram.setPose(ui.localPreview ? 'thinking' : ui.serverPose);
+}
+
+
+// ---------------------------------------------------------------- 回答ウインドウ
+const answerContent = $('#answerContent');
+
+function renderIdle() {
+  $('#answerId').textContent = '回答ID : -';
+  answerContent.replaceChildren(
+    h('div', { class: 'idle-hero' },
+      svg('<svg viewBox="0 0 64 64"><path d="M10 14h44v28H28L16 52V42h-6Z"/><circle cx="24" cy="28" r="2.5" fill="currentColor"/><circle cx="32" cy="28" r="2.5" fill="currentColor"/><circle cx="40" cy="28" r="2.5" fill="currentColor"/></svg>'),
+      h('div', {},
+        h('h3', { class: 'a-title' }, '質問を入力してください'),
+        h('p', {}, '元素騎士に関する疑問・攻略・アイテム・NFTなど、気になることを何でもご質問ください。ドリペディアDBと情報ソースをもとに、AIが分かりやすく回答します。'),
+      ),
+    ),
+    h('section', { class: 'box faq' },
+      h('h3', {}, 'よくある質問の例'),
+      h('ol', {}, FAQ.map((q, i) => h('li', {},
+        h('button', { type: 'button', onclick: () => ask(q) }, h('span', { class: 'a-num' }, i + 1), h('span', {}, q)),
+      ))),
+    ),
+    h('section', { class: 'box' },
+      h('h3', {}, '参照情報（ソース）'),
+      h('ul', {},
+        h('li', {}, '情報元：元素騎士 公式サポート／ゲーム内情報／コミュニティ情報'),
+      ),
+    ),
+  );
+}
+
+const PHASES = [
+  ['navigate', 'ナビゲーターが質問内容を解析'],
+  ['research', '裏方AIがドリペディアDBを検索'],
+  ['compose', '回答AIが回答を作成'],
+];
+
+function renderProcessing() {
+  const cur = ui.current;
+  if (!cur) return;
+  $('#answerId').textContent = `回答ID : ${cur.answerId}`;
+  const idx = PHASES.findIndex(([k]) => k === ui.phase);
+  const title = h('h3', { class: 'a-title' });
+  answerContent.replaceChildren(
+    h('div', { class: 'proc' },
+      title,
+      h('p', { class: 'proc-q' }, `${cur.name}さんの質問：`, h('b', {}, cur.question)),
+      h('div', { class: 'proc-bar' }, h('span')),
+      h('ol', { class: 'proc-steps' }, PHASES.map(([, label], i) => h('li', { class: i < idx ? 'is-done' : i === idx ? 'is-active' : '' }, label))),
+    ),
+  );
+  decodeText(title, ui.phase === 'compose' ? '回答を作成しています' : 'DBを検索しています');
+}
+
+function renderLinks(a) {
+  $('#answerId').textContent = `回答ID : ${a.answerId}`;
+  const title = h('h3', { class: 'a-title' });
+  answerContent.replaceChildren(
+    title,
+    h('p', { class: 'a-lead' }, a.lead),
+    h('ul', { class: 'link-list' }, a.links.map((l, i) => h('li', { class: 'link-card', style: `animation-delay:${0.2 + i * 0.06}s` },
+      h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' },
+        h('strong', {}, l.name),
+        h('span', { class: 'link-desc' }, l.description),
+        h('span', { class: 'link-url' }, l.url),
+      ),
+      l.kind === 'official_listed' ? h('span', { class: 'link-kind' }, '公式サイト掲載の外部サイト') : h('span', { class: 'link-kind is-official' }, '公式'),
+    ))),
+    h('p', { class: 'rules-note' }, 'リンク先は元素騎士オンライン公式（または公式サイトで紹介されているサイト）です。'),
+  );
+  decodeText(title, a.title);
+}
+
+function renderAnswer() {
+  const a = ui.answer;
+  if (!a) return renderIdle();
+  if (a.type === 'links') return renderLinks(a);
+  $('#answerId').textContent = `回答ID : ${a.answerId}`;
+  const title = h('h3', { class: 'a-title' });
+  const src = a.sources?.[0];
+  const fmt = ymd;
+
+  answerContent.replaceChildren(
+    title,
+    h('p', { class: 'a-lead' }, a.lead),
+    a.steps?.length ? h('ol', { class: 'a-steps' }, a.steps.map((s, i) => h('li', { class: 'a-step', style: `animation-delay:${0.25 + i * 0.12}s` },
+      h('span', { class: 'a-num' }, i + 1),
+      h('span', { class: 'a-label' }, s.label),
+      h('span', { class: 'a-detail' }, s.detail),
+    ))) : null,
+    a.note ? h('p', { class: 'a-note' }, a.note) : null,
+    h('div', { class: 'sources' },
+      h('section', { class: 'box' },
+        h('h3', {}, '参照情報（ソース）'),
+        src
+          ? h('ul', {},
+              a.sources.map((s) => h('li', {},
+                h('span', { class: `tier tier-${s.tier}` }, `優先${s.tier}：${s.tierName}`), ' ',
+                s.name || '-', ' ',
+                s.url ? h('a', s.url.startsWith('#') ? { href: s.url } : { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.url.startsWith('#') ? '投稿を見る' : s.url) : null,
+                `　公開日：${fmt(s.sourceDate)}　最終更新：${fmt(s.updatedAt)}`,
+              )),
+              h('li', {}, `AI確認日：${fmt(a.checkedAt)}`),
+            )
+          : h('ul', {},
+              h('li', {}, '情報元：なし（ドリペディアDB・掲示板の認証済み投稿に該当がなく、ソースで裏付けされていない回答です）'),
+              h('li', {}, `AI確認日：${fmt(a.checkedAt)}　DB最終更新：-`),
+            ),
+      ),
+      a.boardId
+        ? (a.boardKind === 'info_wanted'
+          ? h('section', { class: 'box board-box is-wanted' },
+              h('span', {}, h('span', { class: 'wanted' }, '情報求む'), ' この質問は掲示板で情報を募集しています'),
+              h('a', { class: 'btn-board', href: `#/board/${a.boardId}` }, '掲示板で見る'),
+              shareButtons({ id: a.boardId, kind: 'info_wanted', title: a.question || a.title, compact: true }),
+            )
+          : h('section', { class: 'box board-box' },
+              h('span', {}, 'この回答を掲示板に自動保存しました'),
+              h('a', { class: 'btn-board', href: `#/board/${a.boardId}` }, '掲示板で確認する'),
+              shareButtons({ id: a.boardId, kind: 'ai', title: a.question || a.title, compact: true }),
+            ))
+        : null,
+    ),
+  );
+  decodeText(title, a.title);
+}
+
+function renderAnswerArea() {
+  if (ui.current && (ui.phase === 'navigate' || ui.phase === 'research' || ui.phase === 'compose')) renderProcessing();
+  else if (ui.answer) renderAnswer();
+  else renderIdle();
+}
+
+// 回答の裏付けがあるときだけ出す（DBの接続状態などの開発者向け情報は利用者に見せない）
+// eslint-disable-next-line no-unused-vars
+function setDbBadge(connected, answer) {
+  const badge = $('#dbBadge');
+  const sources = answer?.sources || [];
+  badge.hidden = sources.length === 0;
+  if (!sources.length) return;
+  badge.textContent = answer.officialness === 'official' ? '✓ 公式情報'
+    : answer.officialness === 'partial' ? '一部公式情報' : '公式情報ではありません';
+  badge.classList.toggle('is-warn', answer.officialness !== 'official');
+}
+
+// ---------------------------------------------------------------- AIナビゲーション
+const navBubble = $('#navBubble');
+const radar = $('#radar');
+const mouth = $('#navMouth');
+
+// 文字が表示されている間だけ口をパクパクさせる
+let mouthTimer = null;
+function speak(durationMs) {
+  clearInterval(mouthTimer);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const end = performance.now() + durationMs;
+  radar.classList.add('is-speak');
+  mouthTimer = setInterval(() => {
+    if (performance.now() >= end) {
+      clearInterval(mouthTimer);
+      mouth.style.setProperty('--open', 0);
+      radar.classList.remove('is-speak');
+      return;
+    }
+    // 開き具合をランダムに変え、ときどき閉じる
+    mouth.style.setProperty('--open', Math.random() < 0.25 ? 0 : (0.35 + Math.random() * 0.65).toFixed(2));
+  }, 95);
+}
+
+function showNav(msg, animate = true) {
+  navBubble.classList.toggle('is-error', msg.kind === 'error');
+  if (animate) {
+    typeText(navBubble, msg.text);
+    speak((msg.text.length / 2) * (2000 / 45) + 150); // typeText の表示速度に合わせる
+  } else {
+    navBubble.textContent = msg.text;
+  }
+}
+
+function setWaiting(n) {
+  ui.waiting = n;
+  $('#waiting').textContent = n;
+  radar.classList.toggle('is-busy', n > 0);
+}
+
+// ---------------------------------------------------------------- チャット
+const chatLog = $('#chatLog');
+
+function addChat(m) {
+  const isAi = m.kind === 'ai';
+  const nearBottom = chatLog.scrollHeight - chatLog.scrollTop - chatLog.clientHeight < 80;
+  chatLog.append(h('li', { class: `msg${isAi ? ' ai' : ''}` },
+    h('span', { class: `avatar${isAi ? ' ai' : ''}` }, svg(isAi ? ICON_BOT : ICON_USER)),
+    h('span', { class: 'msg-name' }, m.name),
+    h('time', { class: 'msg-time', datetime: m.at }, hhmm(m.at)),
+    h('span', { class: 'msg-text' }, m.text, m.wait ? h('span', { class: 'wait' }, `（回答待ち ${m.wait}番目）`) : null),
+  ));
+  while (chatLog.children.length > 80) chatLog.firstChild.remove();
+  if (nearBottom || m.name === myName()) chatLog.scrollTop = chatLog.scrollHeight;
+}
+
+// ---------------------------------------------------------------- 送信
+async function ask(text) {
+  text = text.trim();
+  if (!text) return;
+  ui.localPreview = false;
+  try {
+    await post('/api/ask', { clientId, name: myName(), text });
+  } catch (err) {
+    showNav({ text: err.message, kind: 'error' });
+  }
+}
+
+const chatInput = $('#chatInput');
+
+// チャットはすべてAIへの質問。入力中は「考え中」ポーズでこちらの入力を待つ（このブラウザだけの表示）
+function updateTypingPreview() {
+  const typing = chatInput.value.trim().length > 0 && !ui.current;
+  if (typing !== ui.localPreview) { ui.localPreview = typing; applyPose(); }
+}
+chatInput.addEventListener('input', updateTypingPreview);
+chatInput.addEventListener('blur', () => { if (!chatInput.value.trim()) updateTypingPreview(); });
+
+$('#chatForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = chatInput.value.trim();
+  if (!text) return;
+  chatInput.value = '';
+  await ask(text);
+});
+
+// ---------------------------------------------------------------- サーバーイベント
+function connect() {
+  const es = openEvents(clientId);
+  es.addEventListener('snapshot', (e) => {
+    const s = JSON.parse(e.data);
+    chatLog.replaceChildren();
+    s.chat.forEach(addChat);
+    chatLog.scrollTop = chatLog.scrollHeight;
+    // 入室したとき（ページを開いたとき）は、JES が自己紹介してから挨拶する。
+    // 本人の画面にだけ表示する（全員に流すと、誰かが入るたびにナビゲーションが流れてしまうため）。
+    // 接続し直したとき（通信が切れて再接続）は繰り返さない。
+    if (!ui.introduced) {
+      ui.introduced = true;
+      showNav({ text: jesIntro() }, true);
+    } else {
+      const last = s.nav.at(-1);
+      if (last) showNav(last, false);
+    }
+    setWaiting(s.waiting);
+    $('#online').textContent = s.online;
+    ui.current = s.current;
+    ui.phase = s.current ? s.phase : 'idle';
+    ui.answer = s.answer;
+    ui.serverPose = s.pose;
+    applyPose();
+    renderAnswerArea();
+    setDbBadge(ui.dbConnected, ui.answer);
+  });
+  es.addEventListener('chat', (e) => addChat(JSON.parse(e.data)));
+  es.addEventListener('nav', (e) => showNav(JSON.parse(e.data)));
+  es.addEventListener('queue', (e) => setWaiting(JSON.parse(e.data).waiting));
+  es.addEventListener('online', (e) => { $('#online').textContent = JSON.parse(e.data).count; });
+  es.addEventListener('pose', (e) => {
+    ui.serverPose = JSON.parse(e.data).pose;
+    if (ui.serverPose !== 'welcome') ui.localPreview = false;
+    applyPose();
+  });
+  es.addEventListener('phase', (e) => {
+    const p = JSON.parse(e.data);
+    if (p.phase === 'error') {
+      ui.current = null; ui.phase = 'idle';
+    } else {
+      ui.current = { answerId: p.answerId, question: p.question, name: p.name };
+      ui.phase = p.phase;
+    }
+    renderAnswerArea();
+  });
+  es.addEventListener('answer', (e) => {
+    ui.answer = JSON.parse(e.data);
+    ui.current = null;
+    ui.phase = 'idle';
+    renderAnswer();
+    setDbBadge(ui.dbConnected, ui.answer);
+  });
+  es.addEventListener('board', (e) => {
+    const ev = JSON.parse(e.data);
+    boardView.onEvent(ev);
+    hotView.onEvent(ev);
+  });
+  es.onerror = () => {
+    showNav({ text: 'サーバーとの接続が切れました。再接続しています…', kind: 'error' }, false);
+  };
+}
+
+// ---------------------------------------------------------------- 接続状況
+async function refreshStatus() {
+  try {
+    const s = await (await apiFetch('/api/status')).json();
+    ui.dbConnected = s.dbConnected;
+    const el = $('#engineStatus');
+    el.replaceChildren(
+      h('span', { class: s.navigator === 'gemini' ? 'ok' : 'ng' }, `NAV: ${s.navigator === 'gemini' ? 'Gemini' : 'ルール'}`),
+      h('br'),
+      h('span', { class: s.aiReady ? 'ok' : 'ng' }, `AI: ${s.aiReady ? 'OK' : '停止中'}`),
+    );
+    el.title = '接続状況';
+    setDbBadge(ui.dbConnected, ui.answer);
+  } catch { /* サーバー停止中 */ }
+}
+
+// ---------------------------------------------------------------- 画面切替（#/ と #/board[/id|new]）
+const boardView = initBoard({ clientId, getName: myName, setName });
+const hotView = initHot({ clientId });
+const adminView = initAdmin();
+const VIEWS = { support: '', board: '掲示板｜', hot: '24時間のホットトピック｜', admin: '管理者｜' };
+
+// ページごとに最初に出す画面（pages/template.html の data-view。AIサポート／掲示板／ホットトピック）
+const PAGE_VIEW = document.body.dataset.view in VIEWS ? document.body.dataset.view : 'support';
+const PAGE_TITLE = document.title;
+
+function route() {
+  const [, v = '', sub = ''] = location.hash.split('/');
+  const view = v in VIEWS ? v : PAGE_VIEW;
+  for (const name of Object.keys(VIEWS)) $(`#view-${name}`).hidden = name !== view;
+  document.querySelectorAll('.tab[data-view]').forEach((t) => {
+    const active = t.dataset.view === view;
+    t.classList.toggle('is-active', active);
+    if (active) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+  });
+  // ページ本来の画面ではタイトル（検索用のタイトル）を変えない
+  document.title = view === PAGE_VIEW ? PAGE_TITLE : `${VIEWS[view]}ドリペディア・元素騎士ファンサイト`;
+  if (view === 'board') boardView.show(decodeURIComponent(sub));
+  if (view === 'hot') hotView.show(); else hotView.hide();
+  if (view === 'admin') adminView.show();
+}
+addEventListener('hashchange', route);
+route();
+
+renderIdle();
+applyPose();
+refreshStatus();
+setInterval(refreshStatus, 30_000);
+connect();
