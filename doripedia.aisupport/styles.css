@@ -695,3 +695,98 @@ select:disabled { opacity: 0.5; }
   padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; white-space: nowrap;
   color: #062a14; background: #5fe39a;
 }
+
+/* ================================================================ スマホ（幅 760px 以下） */
+.chat-fab, .drawer-close, .board-back, .drawer-backdrop { display: none; }
+
+@media (max-width: 760px) {
+  .app { padding: 10px 10px 90px; gap: 10px; height: auto; min-height: 100vh; }
+
+  /* ヘッダー：ドリペディアの下に「AIサポート｜掲示板｜ホットトピック」を1行で */
+  .header { flex-direction: column; align-items: stretch; gap: 8px; }
+  .brand { gap: 8px; }
+  .brand-icon { width: 32px; height: 32px; }
+  .brand h1 { font-size: clamp(15px, 4.6vw, 19px); white-space: nowrap; }
+  .brand-sub { display: none; }
+  .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; flex-wrap: nowrap;
+    border: 1.5px solid rgba(110, 160, 255, 0.45); border-radius: 10px; overflow: hidden; }
+  .tab { justify-content: center; gap: 4px; min-height: 42px; padding: 6px 2px; font-size: clamp(11.5px, 3.5vw, 13.5px);
+    border: 0; border-radius: 0; box-shadow: none; white-space: nowrap; }
+  .tab + .tab { border-left: 1px solid rgba(110, 160, 255, 0.35); }
+  .tab svg { width: 16px; height: 16px; flex: none; }
+  .tab-long { display: none; }
+
+  /* AIサポート：上のウインドウ（ホログラムとAI回答）と下のウインドウ（JES） */
+  .main { gap: 10px; }
+  .left { gap: 10px; grid-template-rows: auto auto; }
+  .char-frame { height: 210px; }
+  .nav-body { gap: 10px; }
+
+  /* 公開チャットルーム：右から出てくる */
+  .chat-panel {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 60;
+    width: min(92vw, 420px); max-height: none; border-radius: 14px 0 0 14px;
+    transform: translateX(105%); transition: transform 0.3s ease; visibility: hidden;
+    background: rgba(4, 16, 34, 0.97);
+  }
+  body.chat-open .chat-panel { transform: none; visibility: visible; }
+  body.chat-open { overflow: hidden; }
+  .chat-panel .panel-head { gap: 8px; flex-wrap: nowrap; }
+  .chat-panel .panel-head h2 { font-size: 16px; white-space: nowrap; }
+  .chat-panel .online { font-size: 12px; white-space: nowrap; margin-left: auto; }
+  .chat-foot { grid-template-columns: minmax(0, 1fr); padding: 10px 12px 14px; }
+  .chat-log { min-height: 0; }
+  .msg { grid-template-columns: 38px 1fr auto; padding: 10px 4px; }
+  .avatar { width: 36px; height: 36px; }
+  .avatar svg { width: 22px; height: 22px; }
+  .name-row { flex-wrap: wrap; }
+  .name-row input { flex: 1; min-width: 0; width: auto; }
+  .chat-form { gap: 8px; }
+  .chat-input { flex: 1; min-width: 0; }
+  .chat-form .btn-primary { padding: 10px 12px; }
+
+  .drawer-close {
+    display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; cursor: pointer;
+    border-radius: 8px; border: 1px solid var(--cyan-dim); background: rgba(6, 22, 46, 0.9); color: var(--text);
+  }
+  .drawer-close .ico { width: 20px; height: 20px; }
+  .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 55; background: rgba(0, 0, 0, 0.5); }
+  .drawer-backdrop[hidden] { display: none; }
+
+  .chat-fab {
+    display: inline-flex; align-items: center; gap: 8px; position: fixed; right: 14px; bottom: 16px; z-index: 50;
+    padding: 12px 18px; border-radius: 999px; font-size: 15px; font-weight: 800; cursor: pointer;
+    color: #04121f; background: linear-gradient(135deg, #8ff3ff, #38c9ff); border: 0;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 18px rgba(62, 232, 255, 0.55);
+  }
+  .chat-fab .ico { width: 20px; height: 20px; stroke: #04121f; }
+  .fab-badge { min-width: 20px; padding: 1px 6px; border-radius: 999px; font-size: 12px; text-align: center; color: #fff; background: #ff4f6d; }
+  body.chat-open .chat-fab { display: none; }
+
+  /* 掲示板：一覧を出し、投稿の詳細・新規投稿は右から出てくる */
+  .board-view { grid-template-columns: 1fr; }
+  .board-panel { max-height: none; }
+  .board-tools { flex-wrap: wrap; }
+  .board-panel > .panel-head, .hot-panel > .panel-head { flex-wrap: wrap; gap: 8px; }
+  .board-panel > .panel-head h2, .hot-panel > .panel-head h2 { font-size: 17px; white-space: nowrap; }
+  .board-head-actions { margin-left: auto; }
+  .board-head-actions button { white-space: nowrap; }
+  .hot-panel > .panel-head h2 { white-space: normal; }
+  .hot-panel > .panel-head h2 small { display: block; margin-top: 2px; font-size: 12px; }
+  .hot-actions { flex-wrap: wrap; align-items: center; }
+  .hot-actions .like-btn, .hot-actions .report-btn { white-space: nowrap; padding: 7px 12px; }
+  .hot-actions .share-row { flex-wrap: nowrap; }
+  .post-panel {
+    position: fixed; inset: 0; z-index: 60; border-radius: 0; overflow-y: auto;
+    padding-top: 52px; background: rgba(4, 16, 34, 0.98);
+    transform: translateX(105%); transition: transform 0.3s ease; visibility: hidden;
+  }
+  body.board-detail-open .post-panel { transform: none; visibility: visible; }
+  body.board-detail-open { overflow: hidden; }
+  body.board-detail-open .board-back {
+    display: inline-flex; align-items: center; gap: 4px; position: fixed; top: 10px; left: 10px; z-index: 61;
+    padding: 6px 14px 6px 8px; border-radius: 8px; font-weight: 700; cursor: pointer;
+    color: var(--text); background: rgba(6, 22, 46, 0.95); border: 1px solid var(--cyan-dim);
+  }
+  .board-back .ico { width: 20px; height: 20px; }
+}

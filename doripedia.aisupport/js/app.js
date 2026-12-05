@@ -247,6 +247,45 @@ function setWaiting(n) {
 // ---------------------------------------------------------------- チャット
 const chatLog = $('#chatLog');
 
+// ---------------------------------------------------------------- スマホ：公開チャットルームを右から出す
+const mobile = matchMedia('(max-width: 760px)');
+const chatFab = $('#chatFab');
+const chatBadge = $('#chatBadge');
+const chatBackdrop = $('#chatBackdrop');
+let unread = 0;
+const chatIsOpen = () => document.body.classList.contains('chat-open');
+function openChat() {
+  document.body.classList.add('chat-open');
+  chatFab.setAttribute('aria-expanded', 'true');
+  chatBackdrop.hidden = false;
+  unread = 0;
+  chatBadge.hidden = true;
+  chatLog.scrollTop = chatLog.scrollHeight;
+  setTimeout(() => chatInput.focus(), 300);
+}
+function closeChat() {
+  if (!chatIsOpen()) return;
+  document.body.classList.remove('chat-open');
+  chatFab.setAttribute('aria-expanded', 'false');
+  chatBackdrop.hidden = true;
+  chatFab.focus();
+}
+chatFab.addEventListener('click', openChat);
+$('#chatClose').addEventListener('click', closeChat);
+chatBackdrop.addEventListener('click', closeChat);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChat(); });
+// チャットの中のリンク（掲示板など）を押したら閉じる
+$('#chatPanel').addEventListener('click', (e) => { if (e.target.closest('a[href^="#"]')) closeChat(); });
+// 画面が広くなったら（スマホを横にした等）閉じた状態に戻す
+mobile.addEventListener('change', () => { if (!mobile.matches) { document.body.classList.remove('chat-open'); chatBackdrop.hidden = true; } });
+// 閉じている間に届いた発言の数をボタンに出す
+function countUnread() {
+  if (!mobile.matches || chatIsOpen()) return;
+  unread += 1;
+  chatBadge.textContent = unread > 99 ? '99+' : String(unread);
+  chatBadge.hidden = false;
+}
+
 function addChat(m) {
   const isAi = m.kind === 'ai';
   const nearBottom = chatLog.scrollHeight - chatLog.scrollTop - chatLog.clientHeight < 80;
@@ -288,6 +327,11 @@ $('#chatForm').addEventListener('submit', async (e) => {
   if (!text) return;
   chatInput.value = '';
   await ask(text);
+  // スマホ：送信したらチャットを閉じて、JES の返事（下のウインドウ）が見える位置まで動かす
+  if (mobile.matches) {
+    closeChat();
+    document.querySelector('.nav-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 });
 
 // ---------------------------------------------------------------- サーバーイベント
@@ -318,7 +362,7 @@ function connect() {
     renderAnswerArea();
     setDbBadge(ui.dbConnected, ui.answer);
   });
-  es.addEventListener('chat', (e) => addChat(JSON.parse(e.data)));
+  es.addEventListener('chat', (e) => { addChat(JSON.parse(e.data)); countUnread(); });
   // 管理者が削除した発言
   es.addEventListener('chat_removed', (e) => {
     const { id } = JSON.parse(e.data);
@@ -396,11 +440,15 @@ function route() {
   });
   // ページ本来の画面ではタイトル（検索用のタイトル）を変えない
   document.title = view === PAGE_VIEW ? PAGE_TITLE : `${VIEWS[view]}ドリペディア・元素騎士ファンサイト`;
+  // スマホ：投稿の詳細・新規投稿は右から出てくる（#/board/<id>・#/board/new のとき）
+  document.body.classList.toggle('board-detail-open', view === 'board' && Boolean(sub));
+  if (view !== 'support') closeChat();
   if (view === 'board') boardView.show(decodeURIComponent(sub));
   if (view === 'hot') hotView.show(); else hotView.hide();
   if (view === 'admin') adminView.show();
 }
 addEventListener('hashchange', route);
+$('#boardBack').addEventListener('click', () => { location.hash = '#/board'; });
 route();
 
 renderIdle();
