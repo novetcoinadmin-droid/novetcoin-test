@@ -214,3 +214,18 @@ export function wantedTag(p) {
     h('s', { class: 'wanted is-answered' }, '情報求む'),
     h('span', { class: 'answered' }, '回答あり'));
 }
+
+// ---------------------------------------------------------------- 参考動画（YouTube の検索結果。公式の情報ではない）
+// サムネイル画像は読み込まない（閲覧者の情報が外部に送られるのを避けるため、文字のリンクだけ）
+export function videoBox(videos) {
+  if (!videos?.length) return null;
+  return h('section', { class: 'box video-box' },
+    h('h3', {}, '参考動画（公式の情報ではありません）'),
+    h('p', { class: 'video-note' }, 'YouTube で見つかった攻略動画です。内容はドリペディアで確認していません。最新の仕様と異なる場合があります。'),
+    h('ul', {}, videos.map((v) => h('li', {},
+      h('a', { href: v.url, target: '_blank', rel: 'noopener noreferrer' },
+        svg('<svg viewBox="0 0 24 24" class="ico-s"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="m10 9 5 3-5 3Z"/></svg>'),
+        h('span', {}, v.title)),
+      h('small', {}, `${v.channel}${v.publishedAt ? `・${String(v.publishedAt).slice(0, 10)}` : ''}`),
+    ))));
+}

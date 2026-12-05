@@ -1,6 +1,6 @@
 // 掲示板ビュー：一覧（検索・カテゴリ・並び替え）／詳細（いいね・コメント）／新規投稿
 import { h, svg, ago, ymd, postJson, ICON } from './dom.js';
-import { RULES, rulesList, showRules, likeButton, reportButton, shareButtons, wantedTag } from './actions.js';
+import { RULES, rulesList, showRules, likeButton, reportButton, shareButtons, wantedTag, videoBox } from './actions.js';
 import { imagePicker, imageList } from './images.js';
 import { apiFetch } from './config.js';
 
@@ -330,6 +330,7 @@ export function initBoard({ clientId, getName, setName }) {
           p.answer.steps?.length ? h('ol', { class: 'a-steps static' }, p.answer.steps.map((s, i) => h('li', { class: 'a-step' },
             h('span', { class: 'a-num' }, i + 1), h('span', { class: 'a-label' }, s.label), h('span', { class: 'a-detail' }, s.detail)))) : null,
           p.answer.note ? h('p', { class: 'a-note' }, p.answer.note) : null,
+          videoBox(p.answer.videos),
           h('section', { class: 'box' },
             h('h3', {}, '参照情報（ソース）'),
             p.sources?.length

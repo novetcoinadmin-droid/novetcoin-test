@@ -4,7 +4,7 @@ import { h, svg, hhmm, ymd, postJson as post, ICON } from './dom.js';
 import { initBoard } from './board.js';
 import { initHot } from './hot.js';
 import { initAdmin } from './admin.js';
-import { shareButtons, wantedTag } from './actions.js';
+import { shareButtons, wantedTag, videoBox } from './actions.js';
 import { apiFetch } from './config.js';
 import { openEvents } from './events.js';
 
@@ -237,6 +237,7 @@ function renderAnswer() {
       h('span', { class: 'a-detail' }, s.detail),
     ))) : null,
     a.note ? h('p', { class: 'a-note' }, a.note) : null,
+    videoBox(a.videos),
     h('div', { class: 'sources' },
       h('section', { class: 'box' },
         h('h3', {}, '参照情報（ソース）'),
