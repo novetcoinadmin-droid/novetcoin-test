@@ -179,6 +179,11 @@ function renderAnswer() {
               h('span', {}, 'この回答を掲示板に自動保存しました'),
               h('a', { class: 'btn-board', href: `#/board/${a.boardId}` }, '掲示板で確認する'),
               shareButtons({ id: a.boardId, kind: 'ai', title: a.question || a.title, compact: true }),
+              // 一部の情報がDBに無かった → 「情報求む」で募集中
+              a.wantedId ? h('div', { class: 'board-box-wanted' },
+                h('span', {}, h('span', { class: 'wanted' }, '情報求む'), ' 足りない情報を募集しています'),
+                h('a', { class: 'btn-board', href: `#/board/${a.wantedId}` }, '募集を見る'),
+              ) : null,
             ))
         : null,
     ),

@@ -803,3 +803,5 @@ select:disabled { opacity: 0.5; }
   }
   .see-answer .ico { width: 20px; height: 20px; stroke: #04121f; }
 }
+
+.board-box-wanted { display: grid; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255, 210, 90, 0.35); }
