@@ -409,13 +409,7 @@ async function refreshStatus() {
   try {
     const s = await (await apiFetch('/api/status')).json();
     ui.dbConnected = s.dbConnected;
-    const el = $('#engineStatus');
-    el.replaceChildren(
-      h('span', { class: s.navigator === 'gemini' ? 'ok' : 'ng' }, `NAV: ${s.navigator === 'gemini' ? 'Gemini' : 'ルール'}`),
-      h('br'),
-      h('span', { class: s.aiReady ? 'ok' : 'ng' }, `AI: ${s.aiReady ? 'OK' : '停止中'}`),
-    );
-    el.title = '接続状況';
+    // 接続状況（使っているAIなど）は利用者向けの情報ではないので画面には出さない
     setDbBadge(ui.dbConnected, ui.answer);
   } catch { /* サーバー停止中 */ }
 }
