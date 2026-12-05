@@ -805,3 +805,16 @@ select:disabled { opacity: 0.5; }
 }
 
 .board-box-wanted { display: grid; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255, 210, 90, 0.35); }
+
+/* ---------- コメントのエビデンスと JES の返信 ---------- */
+.comment-form { flex-wrap: wrap; }
+.c-evidence-input { flex: 1 1 100%; min-width: 0; padding: 7px 10px; border-radius: 6px; background: rgba(2, 14, 30, 0.85); border: 1px solid var(--cyan-dim); outline: none; font-size: 13px; }
+.c-evidence-input:focus { border-color: var(--cyan); }
+.c-evidence { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12.5px; color: var(--text-dim); word-break: break-all; }
+.c-evidence a { color: var(--cyan); }
+.c-verify { font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 4px; color: var(--text-dim); border: 1px solid rgba(160, 180, 210, 0.35); }
+.c-verify.is-ok { color: #062a14; background: #5fe39a; border-color: #5fe39a; }
+.c-verify.is-checking { color: #ffe9a8; border-color: rgba(255, 210, 90, 0.45); }
+.comments li.is-ai-reply { margin-left: 22px; background: rgba(5, 50, 60, 0.45); border-color: rgba(62, 232, 255, 0.3); }
+.comments li.is-ai-reply .c-head b { color: var(--cyan); }
+.c-reply-to { font-size: 12px; color: var(--text-dim); }

@@ -352,34 +352,59 @@ export function initBoard({ clientId, getName, setName }) {
           verificationBox(p),
         ];
 
-    const commentList = h('ol', { class: 'comments' }, p.comments.map((c) => (c.hidden || c.removed)
-      ? h('li', { class: 'is-hidden' }, h('p', { class: 'hidden-note' }, c.text))
-      : h('li', {},
-        h('div', { class: 'c-head' }, h('b', {}, c.author), h('time', { datetime: c.at }, ago(c.at)),
+    // コメントの表示。JES（AI）の返信は、返信先のコメントのすぐ下に並べる
+    const byId = new Map(p.comments.map((c) => [c.id, c]));
+    const replies = new Map();
+    for (const c of p.comments) if (c.byAi && c.replyTo && byId.has(c.replyTo)) replies.set(c.replyTo, [...(replies.get(c.replyTo) || []), c]);
+    const verifyBadge = (v) => {
+      if (!v) return null;
+      if (v.state === 'checking') return h('span', { class: 'c-verify is-checking' }, 'AIがエビデンスを確認中…');
+      if (v.state === 'done' && v.result === 'verified') return h('span', { class: 'c-verify is-ok', title: v.reason }, '✓ エビデンス確認済み');
+      return h('span', { class: 'c-verify', title: v.reason }, 'エビデンス未確認');
+    };
+    const commentItem = (c) => {
+      if (c.hidden || c.removed) return h('li', { class: 'is-hidden' }, h('p', { class: 'hidden-note' }, c.text));
+      if (c.byAi) {
+        const target = byId.get(c.replyTo);
+        return h('li', { class: 'is-ai-reply' },
+          h('div', { class: 'c-head' }, h('b', {}, 'JES'), h('span', { class: 'c-reply-to' }, target ? `↳ ${target.author || ''}さんへの返信` : '↳ 返信'), h('time', { datetime: c.at }, ago(c.at))),
+          h('p', {}, c.text));
+      }
+      return h('li', {},
+        h('div', { class: 'c-head' }, h('b', {}, c.author), h('time', { datetime: c.at }, ago(c.at)), verifyBadge(c.verification),
           reportButton({ id: p.id, commentId: c.id, title: `${c.author}さんのコメント「${(c.text || '画像').slice(0, 30)}」`, reported: c.reported }, clientId, {
             compact: true,
             onDone: (r) => { if (r.result !== 'kept') openPost(p.id, { refresh: true }); },
           })),
         c.text ? h('p', {}, c.text) : null,
         imageList(c.images),
-      )));
+        c.evidence?.length ? h('ul', { class: 'c-evidence' }, c.evidence.map((u) => h('li', {}, 'エビデンス：', h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, u)))) : null,
+      );
+    };
+    const ordered = p.comments.filter((c) => !(c.byAi && c.replyTo && byId.has(c.replyTo)))
+      .flatMap((c) => [c, ...(replies.get(c.id) || [])]);
+    const commentList = h('ol', { class: 'comments' }, ordered.map(commentItem));
     const cErr = h('p', { class: 'form-error', role: 'alert' });
     const cForm = h('form', { class: 'comment-form', autocomplete: 'off' },
       h('textarea', { name: 'text', rows: '2', maxlength: '500', placeholder: 'コメントを書く（補足情報・検証結果など）', 'aria-label': 'コメント' }),
       h('button', { type: 'submit', class: 'btn-primary' }, 'コメント'),
+      h('input', { name: 'evidence', type: 'url', maxlength: '500', class: 'c-evidence-input', placeholder: 'エビデンスURL（任意・根拠となるページや動画のリンク）', 'aria-label': 'エビデンスURL' }),
     );
     const cPicker = imagePicker({ max: 2, label: '画像' });
     cForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const ta = cForm.querySelector('textarea');
+      const evInput = cForm.querySelector('input[name=evidence]');
       const images = cPicker.value();
       if (!ta.value.trim() && !images.length) return;
       cErr.textContent = '';
       const btn = cForm.querySelector('button[type=submit]');
       btn.disabled = true;
       try {
-        const { post } = await postJson(`/api/board/${p.id}/comments`, { clientId, name: getName(), text: ta.value, images });
+        const evidence = evInput.value.trim() ? [evInput.value.trim()] : [];
+        const { post } = await postJson(`/api/board/${p.id}/comments`, { clientId, name: getName(), text: ta.value, images, evidence });
         ta.value = '';
+        evInput.value = '';
         cPicker.clear();
         renderDetail(post);
       } catch (ex) { cErr.textContent = ex.message; }
