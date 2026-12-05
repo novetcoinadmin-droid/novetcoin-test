@@ -4,7 +4,7 @@ import { h, svg, hhmm, ymd, postJson as post, ICON } from './dom.js';
 import { initBoard } from './board.js';
 import { initHot } from './hot.js';
 import { initAdmin } from './admin.js';
-import { shareButtons } from './actions.js';
+import { shareButtons, wantedTag } from './actions.js';
 import { apiFetch } from './config.js';
 import { openEvents } from './events.js';
 
@@ -65,9 +65,96 @@ function applyPose() {
 // ---------------------------------------------------------------- 回答ウインドウ
 const answerContent = $('#answerContent');
 
+// ---------------------------------------------------------------- 待機中の表示（自動で切り替え）
+// 最新の回答は、回答から10分間（ほかの質問が来るまで）表示する。
+// 10分たったら「サイトの使い方 → よくある質問 → ホットトピックス」を順に切り替える。
+const ANSWER_KEEP_MS = 10 * 60 * 1000;
+const SLIDE_MS = 15_000;
+const SLIDES = [
+  ['howto', 'サイトの使い方'],
+  ['faq', 'よくある質問'],
+  ['hot', 'ホットトピックス'],
+];
+let slideIndex = 0;
+let slideTimer = null;
+let answerExpireTimer = null;
+
+const answerFresh = (a) => Boolean(a && Date.now() - Date.parse(a.checkedAt || 0) < ANSWER_KEEP_MS);
+
+function stopSlides() {
+  clearInterval(slideTimer);
+  slideTimer = null;
+}
+function startSlides() {
+  if (slideTimer) return;
+  renderSlide();
+  slideTimer = setInterval(() => { slideIndex = (slideIndex + 1) % SLIDES.length; renderSlide(); }, SLIDE_MS);
+}
+function goSlide(i) {
+  slideIndex = i;
+  stopSlides();
+  startSlides(); // 押してから15秒は、その表示のまま
+}
+
+function slideTabs() {
+  return h('div', { class: 'slide-tabs', role: 'tablist', 'aria-label': '表示の切り替え' }, SLIDES.map(([key, label], i) => h('button', {
+    type: 'button', role: 'tab', class: `slide-tab${i === slideIndex ? ' is-active' : ''}`,
+    'aria-selected': String(i === slideIndex), onclick: () => goSlide(i),
+  }, label)));
+}
+
+function renderSlide() {
+  $('#answerId').textContent = '回答ID : -';
+  setDbBadge(ui.dbConnected, null);
+  const key = SLIDES[slideIndex][0];
+  if (key === 'howto') renderHowTo();
+  else if (key === 'faq') renderIdle();
+  else renderHotSlide();
+}
+
+function renderHowTo() {
+  const where = matchMedia('(max-width: 760px)').matches ? '右下の「チャット」' : '右下の入力欄';
+  const title = h('h3', { class: 'a-title' });
+  const steps = [
+    ['AIサポートに質問', `${where}から質問すると、AIナビゲーターのJESが、ドリペディアDB（公式情報を優先）をもとに回答します。公式リンクのご案内もできます。`],
+    ['回答は掲示板に保存', '回答は掲示板に自動で保存されます。あとから見直したり、XやLINEで共有したりできます。'],
+    ['分からないことは「情報求む」', 'DBに情報がない質問は、掲示板に「情報求む」として投稿されます。コメントで寄せられた情報は、次からAIの回答にも使われます（エビデンス付きは確認済みの情報として）。'],
+    ['ホットトピック', '24時間でいいねが多かった話題をチェックできます。気になる投稿にはいいね・コメントで参加しましょう。'],
+  ];
+  answerContent.replaceChildren(
+    slideTabs(),
+    title,
+    h('ol', { class: 'a-steps' }, steps.map(([label, detail], i) => h('li', { class: 'a-step', style: `animation-delay:${0.15 + i * 0.1}s` },
+      h('span', { class: 'a-num' }, i + 1), h('span', { class: 'a-label' }, label), h('span', { class: 'a-detail' }, detail)))),
+  );
+  decodeText(title, 'ドリペディアの使い方');
+}
+
+async function renderHotSlide() {
+  const title = h('h3', { class: 'a-title' });
+  const list = h('ol', { class: 'hot-mini' }, h('li', { class: 'hot-mini-empty' }, '読み込み中…'));
+  answerContent.replaceChildren(slideTabs(), title, h('p', { class: 'slide-lead' }, '直近24時間にいいねが多かった投稿（上位5件）'), list);
+  decodeText(title, 'ホットトピックス');
+  try {
+    const { posts } = await (await apiFetch(`/api/board/hot?clientId=${encodeURIComponent(clientId)}`)).json();
+    if (SLIDES[slideIndex][0] !== 'hot') return; // 読み込み中に切り替わった
+    list.replaceChildren(...(posts.length ? posts.slice(0, 5).map((p, i) => h('li', {},
+      h('a', { class: 'hot-mini-row', href: `#/board/${p.id}` },
+        h('span', { class: 'hot-mini-rank' }, i + 1),
+        h('span', { class: 'hot-mini-body' },
+          h('span', { class: 'post-tags' }, wantedTag(p), h('span', { class: 'cat' }, p.category)),
+          h('strong', {}, p.title)),
+        h('span', { class: 'hot-mini-likes' }, `♥ ${p.likes24h}`),
+      ))) : [h('li', { class: 'hot-mini-empty' }, 'まだホットトピックはありません。掲示板の投稿にいいねしてみましょう。')]));
+  } catch {
+    list.replaceChildren(h('li', { class: 'hot-mini-empty' }, 'ホットトピックを読み込めませんでした。'));
+  }
+}
+
 function renderIdle() {
   $('#answerId').textContent = '回答ID : -';
   answerContent.replaceChildren(
+    slideTabs(),
     h('div', { class: 'idle-hero' },
       svg('<svg viewBox="0 0 64 64"><path d="M10 14h44v28H28L16 52V42h-6Z"/><circle cx="24" cy="28" r="2.5" fill="currentColor"/><circle cx="32" cy="28" r="2.5" fill="currentColor"/><circle cx="40" cy="28" r="2.5" fill="currentColor"/></svg>'),
       h('div', {},
@@ -192,9 +279,19 @@ function renderAnswer() {
 }
 
 function renderAnswerArea() {
-  if (ui.current && (ui.phase === 'navigate' || ui.phase === 'research' || ui.phase === 'compose')) renderProcessing();
-  else if (ui.answer) renderAnswer();
-  else renderIdle();
+  clearTimeout(answerExpireTimer);
+  if (ui.current && (ui.phase === 'navigate' || ui.phase === 'research' || ui.phase === 'compose')) {
+    stopSlides();
+    renderProcessing();
+  } else if (answerFresh(ui.answer)) {
+    // 最新の回答：10分たったら自動で切り替えに戻る
+    stopSlides();
+    renderAnswer();
+    answerExpireTimer = setTimeout(renderAnswerArea, ANSWER_KEEP_MS - (Date.now() - Date.parse(ui.answer.checkedAt)) + 500);
+  } else {
+    if (!slideTimer) slideIndex = 0; // 切り替え中なら、そのまま続ける
+    startSlides();
+  }
 }
 
 // 回答の裏付けがあるときだけ出す（DBの接続状態などの開発者向け情報は利用者に見せない）
@@ -396,7 +493,7 @@ function connect() {
     ui.answer = JSON.parse(e.data);
     ui.current = null;
     ui.phase = 'idle';
-    renderAnswer();
+    renderAnswerArea();
     setDbBadge(ui.dbConnected, ui.answer);
   });
   es.addEventListener('board', (e) => {
@@ -453,7 +550,7 @@ $('#seeAnswer').addEventListener('click', () => window.scrollTo({ top: 0, behavi
 $('#boardBack').addEventListener('click', () => { location.hash = '#/board'; });
 route();
 
-renderIdle();
+renderAnswerArea();
 applyPose();
 refreshStatus();
 setInterval(refreshStatus, 30_000);

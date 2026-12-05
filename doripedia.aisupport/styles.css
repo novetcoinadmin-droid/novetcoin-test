@@ -818,3 +818,24 @@ select:disabled { opacity: 0.5; }
 .comments li.is-ai-reply { margin-left: 22px; background: rgba(5, 50, 60, 0.45); border-color: rgba(62, 232, 255, 0.3); }
 .comments li.is-ai-reply .c-head b { color: var(--cyan); }
 .c-reply-to { font-size: 12px; color: var(--text-dim); }
+
+/* ---------- AI回答ウインドウ：待機中の自動切り替え ---------- */
+.slide-tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.slide-tab {
+  padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  color: var(--text-dim); background: rgba(6, 22, 46, 0.7); border: 1px solid rgba(110, 160, 255, 0.35);
+}
+.slide-tab.is-active { color: #04121f; background: var(--cyan); border-color: var(--cyan); }
+.slide-lead { margin: 4px 0 12px; color: var(--text-dim); font-size: 13.5px; }
+.hot-mini { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hot-mini-row {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px;
+  border-radius: 10px; text-decoration: none; color: var(--text);
+  background: rgba(8, 30, 56, 0.6); border: 1px solid rgba(62, 232, 255, 0.18);
+}
+.hot-mini-row:hover, .hot-mini-row:focus-visible { border-color: var(--cyan); outline: none; }
+.hot-mini-rank { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; font-weight: 800; color: var(--yellow); border: 2px solid var(--yellow); }
+.hot-mini-body { display: grid; gap: 4px; min-width: 0; }
+.hot-mini-body strong { font-size: 14.5px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.hot-mini-likes { color: #ff9cc0; font-weight: 800; white-space: nowrap; }
+.hot-mini-empty { padding: 14px; color: var(--text-dim); }
