@@ -95,6 +95,19 @@ export function initAdmin() {
     return h('div', { class: 'admin-tools' },
       sel,
       h('button', { type: 'button', class: 'btn-ghost2', onclick: load }, '再読み込み'),
+      h('button', {
+        type: 'button', class: 'btn-ghost2',
+        title: 'AIが投稿した「情報求む」へのコメントで、JES の返信がまだのものに返信します',
+        onclick: async (e) => {
+          e.target.disabled = true;
+          e.target.textContent = '返信中…';
+          try {
+            const r = await api('/api/admin/backfill-replies', { method: 'POST', body: '{}' });
+            alert(`JES が ${r.replied.length} 件のコメントに返信しました（対象 ${r.targets} 件）`);
+          } catch (err) { alert(err.message); }
+          load();
+        },
+      }, '既存のコメントにJESが返信'),
       h('button', { type: 'button', class: 'btn-ghost2', onclick: () => { sessionStorage.removeItem(TOKEN_KEY); renderLogin(); } }, 'ログアウト'),
       h('span', { class: 'admin-count' }, `${count}件`),
     );
