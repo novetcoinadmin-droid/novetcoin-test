@@ -44,7 +44,7 @@ nameInput.addEventListener('input', () => setName(nameInput.value.trim()));
 const AI_NAME = 'JES（ジェス）';
 const jesIntro = () => {
   const name = myName(true);
-  return `私の名前は${AI_NAME}よろしくお願いします。\n${name ? `${name}さん、` : ''}ドリペディアへようこそ。右下の入力欄から、元素騎士について何でも質問してください。`;
+  return `私の名前は${AI_NAME}よろしくお願いします。\n${name ? `${name}さん、` : ''}ドリペディアへようこそ。${matchMedia('(max-width: 760px)').matches ? '右下の「チャット」' : '右下の入力欄'}から、元素騎士について何でも質問してください。`;
 };
 
 const myName = (raw = false) => {
@@ -387,6 +387,7 @@ function connect() {
     renderAnswerArea();
   });
   es.addEventListener('answer', (e) => {
+    $('#seeAnswer').hidden = false; // スマホ：「AI結果を見る」ボタンを出す
     ui.answer = JSON.parse(e.data);
     ui.current = null;
     ui.phase = 'idle';
@@ -448,6 +449,8 @@ function route() {
   if (view === 'admin') adminView.show();
 }
 addEventListener('hashchange', route);
+// スマホ：「AI結果を見る」で最上部（AI回答ウインドウ）に戻る
+$('#seeAnswer').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 $('#boardBack').addEventListener('click', () => { location.hash = '#/board'; });
 route();
 
