@@ -1,6 +1,6 @@
-// 管理者画面（#/admin）：公式確認・通報対応・削除と復元・AI再確認
+// 管理者画面（#/admin）：公式確認・通報対応・非表示の確認・削除と復元（投稿・コメント）・AI再確認・公開チャットの削除
 // タブには出さない。ADMIN_TOKEN を入力した人だけが操作できる（トークンはこのタブを閉じると消える）
-import { h, ago, ymd } from './dom.js';
+import { h, ago, ymd, hhmm } from './dom.js';
 import { apiFetch } from './config.js';
 
 const STATUS = { unverified: '未確認', ai_verified: 'AI確認済み', multi_verified: '複数報告一致', official: '公式確認済み' };
@@ -10,7 +10,7 @@ const AI_STATE = {
   skipped: '確認なし',
   error: 'エラー',
 };
-const VERDICT = { removed: '削除', kept: '違反なし', pending: '確認待ち' };
+const VERDICT = { removed: '削除', kept: '違反なし', pending: '判断できず（非表示）' };
 const TOKEN_KEY = 'dp-admin-token';
 
 export function initAdmin() {
@@ -32,7 +32,7 @@ export function initAdmin() {
   function renderLogin(message = '') {
     const input = h('input', { type: 'password', placeholder: 'ADMIN_TOKEN', autocomplete: 'off', 'aria-label': '管理者トークン' });
     const form = h('form', { class: 'admin-login' },
-      h('p', {}, '.env に設定した ADMIN_TOKEN を入力してください。'),
+      h('p', {}, '管理者トークン（ADMIN_TOKEN）を入力してください。'),
       input,
       h('button', { type: 'submit', class: 'btn-primary' }, 'ログイン'),
       message ? h('p', { class: 'form-error' }, message) : null,
@@ -50,12 +50,32 @@ export function initAdmin() {
     if (!token()) return renderLogin();
     let data;
     try {
-      data = await api(`/api/admin/posts?filter=${filter}`);
+      data = filter === 'chat' ? await api('/api/admin/chat') : await api(`/api/admin/posts?filter=${filter}`);
     } catch (err) {
       if (err.status === 401) sessionStorage.removeItem(TOKEN_KEY);
       return renderLogin(err.message);
     }
-    render(data.posts);
+    if (filter === 'chat') renderChat(data.chat); else render(data.posts);
+  }
+
+  // 公開チャットの発言（最近のもの）。削除すると全員の画面から消える
+  function renderChat(chat) {
+    const list = [...chat].reverse();
+    root.replaceChildren(
+      tools(list.length),
+      list.length ? h('ol', { class: 'admin-chat' }, list.map((m) => h('li', {},
+        h('time', { datetime: m.at }, `${ymd(m.at)} ${hhmm(m.at)}`),
+        h('b', {}, m.name || ''),
+        h('span', { class: 'msg-text' }, m.text),
+        h('button', {
+          type: 'button', class: 'report-btn',
+          onclick: async () => {
+            if (!confirm(`この発言を削除しますか？\n「${String(m.text).slice(0, 60)}」`)) return;
+            try { await api(`/api/admin/chat/${encodeURIComponent(m.id)}`, { method: 'POST', body: '{}' }); load(); } catch (err) { alert(err.message); }
+          },
+        }, '削除する'),
+      ))) : h('p', { class: 'board-empty' }, 'チャットの発言はありません。'),
+    );
   }
 
   async function act(id, action, note, extra = {}) {
@@ -67,19 +87,22 @@ export function initAdmin() {
     }
   }
 
-  function render(posts) {
-    const sel = h('select', { 'aria-label': '表示する投稿' },
-      [['attention', '要対応（確認待ちの通報・未確認のエビデンス付き投稿）'], ['reported', '通報あり'], ['removed', '削除済み'], ['all', 'すべて']]
+  function tools(count) {
+    const sel = h('select', { 'aria-label': '表示する内容' },
+      [['attention', '要対応（非表示中・確認待ちの通報や画像・未確認のエビデンス付き投稿）'], ['hidden', '非表示中（AIが判断できなかった通報）'], ['reported', '通報あり'], ['removed', '削除済み'], ['all', 'すべての投稿'], ['chat', '公開チャット']]
         .map(([v, l]) => h('option', { value: v, selected: v === filter ? true : null }, l)));
     sel.addEventListener('change', () => { filter = sel.value; load(); });
+    return h('div', { class: 'admin-tools' },
+      sel,
+      h('button', { type: 'button', class: 'btn-ghost2', onclick: load }, '再読み込み'),
+      h('button', { type: 'button', class: 'btn-ghost2', onclick: () => { sessionStorage.removeItem(TOKEN_KEY); renderLogin(); } }, 'ログアウト'),
+      h('span', { class: 'admin-count' }, `${count}件`),
+    );
+  }
 
+  function render(posts) {
     root.replaceChildren(
-      h('div', { class: 'admin-tools' },
-        sel,
-        h('button', { type: 'button', class: 'btn-ghost2', onclick: load }, '再読み込み'),
-        h('button', { type: 'button', class: 'btn-ghost2', onclick: () => { sessionStorage.removeItem(TOKEN_KEY); renderLogin(); } }, 'ログアウト'),
-        h('span', { class: 'admin-count' }, `${posts.length}件`),
-      ),
+      tools(posts.length),
       posts.length
         ? h('ol', { class: 'admin-list' }, posts.map(card))
         : h('p', { class: 'board-empty' }, '該当する投稿はありません。'),
@@ -109,6 +132,7 @@ export function initAdmin() {
         p.type === 'ai' ? h('span', { class: 'kind-ai' }, 'AI回答') : null,
         h('span', { class: `st st-${p.status === 'unverified' ? 'unverified' : p.status === 'ai_verified' ? 'ai' : p.status === 'multi_verified' ? 'multi' : 'official'}` }, STATUS[p.status] || p.status),
         p.removed ? h('span', { class: 'st st-unverified' }, '削除済み') : null,
+        p.hidden && !p.removed ? h('span', { class: 'st st-unverified' }, '非表示中') : null,
         h('a', { href: `#/board/${p.id}`, class: 'admin-open' }, '投稿を開く'),
       ),
       h('strong', { class: 'post-title' }, p.title),
@@ -125,10 +149,27 @@ export function initAdmin() {
         h('dd', {}, v.official ? `${ymd(v.official.at)} ${v.official.note || ''}` : 'なし'),
       ) : null,
 
+      p.hidden && !p.removed ? h('p', { class: 'admin-hidden' }, `非表示中：${ymd(p.hidden.at)} 通報をAIが判断できなかったため（${p.hidden.reason || '-'}）。内容を確認して「表示に戻す」か「削除する」を選んでください。`) : null,
+      p.comments?.length ? h('div', { class: 'admin-comments' },
+        h('b', {}, `コメント ${p.comments.length}件`),
+        h('ul', {}, p.comments.map((c) => h('li', {},
+          c.removed ? h('span', { class: 'st st-unverified' }, '削除済み') : c.hidden ? h('span', { class: 'st st-unverified' }, '非表示中') : null, ' ',
+          h('b', {}, `${c.author}：`), c.text || '（画像のみ）',
+          c.hidden ? h('span', { class: 'admin-hidden' }, `（AIの判断：${c.hidden.reason || '-'}）`) : null,
+          h('span', { class: 'admin-actions' },
+            c.removed ? h('button', { type: 'button', class: 'btn-ghost2', onclick: () => act(p.id, 'comment_restore', null, { commentId: c.id }) }, '復元する') : null,
+            c.hidden ? h('button', { type: 'button', class: 'btn-ghost2', onclick: () => act(p.id, 'comment_unhide', null, { commentId: c.id }) }, '表示に戻す') : null,
+            !c.removed ? h('button', {
+              type: 'button', class: 'report-btn',
+              onclick: () => { const n = prompt('削除の理由', '利用ルール違反'); if (n !== null) act(p.id, 'comment_remove', n, { commentId: c.id }); },
+            }, '削除する') : null,
+          ),
+        ))),
+      ) : null,
       p.reports?.length ? h('div', { class: 'admin-reports' },
         h('b', {}, `通報 ${p.reports.length}件`),
         h('ul', {}, p.reports.map((r) => h('li', { class: r.resolved ? 'is-resolved' : '' },
-          `${ymd(r.at)}「${r.reason}」`, r.detail ? ` 補足：${r.detail}` : '',
+          `${ymd(r.at)}${r.commentId ? `［コメント ${r.commentId}］` : ''}「${r.reason}」`, r.detail ? ` 補足：${r.detail}` : '',
           ` → AI判定：${VERDICT[r.verdict?.result] || '-'}`, r.verdict?.reason ? `（${r.verdict.reason}）` : '',
           r.resolved ? ' ✓対応済み' : '',
         ))),
@@ -153,6 +194,7 @@ export function initAdmin() {
         isUser && !p.removed ? (v.official ? btn('公式確認を外す', 'unofficial') : btn('公式確認済みにする', 'official')) : null,
         isUser && !p.removed && p.evidence?.length ? btn('AIで再確認', 'recheck') : null,
         p.reports?.some((r) => !r.resolved) ? btn('通報を対応済みにする', 'resolve_reports') : null,
+        p.hidden && !p.removed ? btn('表示に戻す（問題なし）', 'unhide') : null,
         p.removed ? btn('復元する', 'restore') : btn('削除する', 'remove', { danger: true }),
       ),
     );

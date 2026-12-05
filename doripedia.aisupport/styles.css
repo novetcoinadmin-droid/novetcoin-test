@@ -669,3 +669,16 @@ select:disabled { opacity: 0.5; }
 .share-row.is-compact .share-btn { padding: 6px 9px; }
 .share-status { font-size: 0.8rem; color: #8fe3b0; min-width: 6em; }
 .board-box .share-row { margin-top: 8px; width: 100%; }
+
+/* ---------- 非表示（通報でAIが判断できず、管理者の確認待ち）・削除されたコメント ---------- */
+.post-row.is-hidden .post-title { color: var(--text-dim); font-weight: 600; }
+.hidden-note { color: #ffcf9e; }
+.comments li.is-hidden { background: rgba(60, 35, 10, 0.35); border-color: rgba(255, 190, 90, 0.3); }
+.comments li.is-hidden .hidden-note { margin: 0; font-size: 13px; }
+.c-head .report-btn.is-compact { margin-left: auto; padding: 3px 8px; }
+.admin-comments { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: rgba(8, 30, 56, 0.45); }
+.admin-comments li { margin: 6px 0; }
+.admin-comments .admin-actions { display: inline-flex; gap: 6px; margin-left: 8px; }
+.admin-hidden { color: #ffcf9e; }
+.admin-chat li { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid rgba(62, 232, 255, 0.1); }
+.admin-chat .msg-text { flex: 1; }

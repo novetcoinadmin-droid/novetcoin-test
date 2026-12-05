@@ -63,7 +63,12 @@ export function initBoard({ clientId, getName, setName }) {
       listEl.replaceChildren(h('li', { class: 'board-empty' }, st.q || st.category || st.kind || st.wanted ? '条件に合う投稿がありません。' : 'まだ投稿がありません。最初の投稿をしてみましょう。'));
       return;
     }
-    listEl.replaceChildren(...st.posts.map((p) => h('li', {},
+    listEl.replaceChildren(...st.posts.map((p) => p.hidden ? h('li', {},
+      h('a', { class: `post-row is-hidden${p.id === st.openId ? ' is-open' : ''}`, href: `#/board/${p.id}` },
+        h('div', { class: 'post-tags' }, topicTag(p)),
+        h('strong', { class: 'post-title' }, p.title),
+        h('div', { class: 'post-meta' }, h('span', {}, ago(p.createdAt))),
+      )) : h('li', {},
       h('a', { class: `post-row${p.id === st.openId ? ' is-open' : ''}`, href: `#/board/${p.id}` },
         h('div', { class: 'post-tags' },
           p.infoWanted ? h('span', { class: 'wanted' }, '情報求む') : null,
@@ -277,9 +282,19 @@ export function initBoard({ clientId, getName, setName }) {
 
   function renderDetail(p) {
     if (st.openId !== p.id) return;
+    // 通報でAIが判断できなかった投稿は、管理者が確認するまで内容を見せない
+    if (p.hidden) {
+      panel.replaceChildren(h('div', { class: 'post-body' },
+        h('p', { class: 'lead hidden-note' }, p.message),
+        h('button', { type: 'button', class: 'btn-ghost2', onclick: () => { location.hash = '#/board'; } }, '一覧に戻る')));
+      return;
+    }
     const likeBtn = likeButton(p, clientId);
     const reportBtn = reportButton(p, clientId, {
-      onDone: (r) => { if (r.result === 'removed') { st.posts = st.posts.filter((x) => x.id !== p.id); renderList(); } },
+      onDone: (r) => {
+        if (r.result === 'removed') { st.posts = st.posts.filter((x) => x.id !== p.id); renderList(); }
+        if (r.result === 'pending') { loadList(); openPost(p.id, { refresh: true }); } // 非表示になった
+      },
     });
 
     const content = p.type === 'ai'
@@ -311,11 +326,17 @@ export function initBoard({ clientId, getName, setName }) {
           verificationBox(p),
         ];
 
-    const commentList = h('ol', { class: 'comments' }, p.comments.map((c) => h('li', {},
-      h('div', { class: 'c-head' }, h('b', {}, c.author), h('time', { datetime: c.at }, ago(c.at))),
-      c.text ? h('p', {}, c.text) : null,
-      imageList(c.images),
-    )));
+    const commentList = h('ol', { class: 'comments' }, p.comments.map((c) => (c.hidden || c.removed)
+      ? h('li', { class: 'is-hidden' }, h('p', { class: 'hidden-note' }, c.text))
+      : h('li', {},
+        h('div', { class: 'c-head' }, h('b', {}, c.author), h('time', { datetime: c.at }, ago(c.at)),
+          reportButton({ id: p.id, commentId: c.id, title: `${c.author}さんのコメント「${(c.text || '画像').slice(0, 30)}」`, reported: c.reported }, clientId, {
+            compact: true,
+            onDone: (r) => { if (r.result !== 'kept') openPost(p.id, { refresh: true }); },
+          })),
+        c.text ? h('p', {}, c.text) : null,
+        imageList(c.images),
+      )));
     const cErr = h('p', { class: 'form-error', role: 'alert' });
     const cForm = h('form', { class: 'comment-form', autocomplete: 'off' },
       h('textarea', { name: 'text', rows: '2', maxlength: '500', placeholder: 'コメントを書く（補足情報・検証結果など）', 'aria-label': 'コメント' }),

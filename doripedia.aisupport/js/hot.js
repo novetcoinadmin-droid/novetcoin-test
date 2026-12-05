@@ -46,7 +46,7 @@ export function initHot({ clientId }) {
       ),
       h('div', { class: 'hot-actions' },
         likeButton(p, clientId, { onChange: () => scheduleReload(300) }),
-        reportButton(p, clientId, { onDone: (r) => { if (r.result === 'removed') scheduleReload(0); } }),
+        reportButton(p, clientId, { onDone: (r) => { if (r.result !== 'kept') scheduleReload(0); } }),
         shareButtons({ id: p.id, kind: p.infoWanted || (p.tags || []).includes('info_wanted') ? 'info_wanted' : p.type === 'ai' ? 'ai' : 'user', title: p.question || p.title, compact: true }),
       ),
     )));

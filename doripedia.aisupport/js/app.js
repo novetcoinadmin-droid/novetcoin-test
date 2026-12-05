@@ -250,7 +250,7 @@ const chatLog = $('#chatLog');
 function addChat(m) {
   const isAi = m.kind === 'ai';
   const nearBottom = chatLog.scrollHeight - chatLog.scrollTop - chatLog.clientHeight < 80;
-  chatLog.append(h('li', { class: `msg${isAi ? ' ai' : ''}` },
+  chatLog.append(h('li', { class: `msg${isAi ? ' ai' : ''}`, 'data-id': m.id },
     h('span', { class: `avatar${isAi ? ' ai' : ''}` }, svg(isAi ? ICON_BOT : ICON_USER)),
     h('span', { class: 'msg-name' }, m.name),
     h('time', { class: 'msg-time', datetime: m.at }, hhmm(m.at)),
@@ -319,6 +319,11 @@ function connect() {
     setDbBadge(ui.dbConnected, ui.answer);
   });
   es.addEventListener('chat', (e) => addChat(JSON.parse(e.data)));
+  // 管理者が削除した発言
+  es.addEventListener('chat_removed', (e) => {
+    const { id } = JSON.parse(e.data);
+    chatLog.querySelector(`li[data-id="${CSS.escape(id)}"]`)?.remove();
+  });
   es.addEventListener('nav', (e) => showNav(JSON.parse(e.data)));
   es.addEventListener('queue', (e) => setWaiting(JSON.parse(e.data).waiting));
   es.addEventListener('online', (e) => { $('#online').textContent = JSON.parse(e.data).count; });

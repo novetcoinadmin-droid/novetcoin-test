@@ -65,7 +65,7 @@ export function reportButton(p, clientId, { compact = false, onDone } = {}) {
     type: 'button',
     class: `report-btn${compact ? ' is-compact' : ''}`,
     disabled: p.reported,
-    title: p.reported ? '通報済み' : 'この投稿を通報する',
+    title: p.reported ? '通報済み' : p.commentId ? 'このコメントを通報する' : 'この投稿を通報する',
     'aria-label': p.reported ? '通報済み' : '通報',
   }, svg(FLAG), compact ? null : h('span', {}, p.reported ? '通報済み' : '通報'));
   btn.addEventListener('click', (e) => {
@@ -102,9 +102,9 @@ function openReportDialog(p, clientId, onReported) {
   );
   const body = h('div', {}, form);
   const dlg = h('dialog', { id: 'reportDialog', class: 'rules-dialog', 'aria-labelledby': 'reportTitle' },
-    h('h2', { id: 'reportTitle' }, '投稿を通報する'),
+    h('h2', { id: 'reportTitle' }, p.commentId ? 'コメントを通報する' : '投稿を通報する'),
     h('p', { class: 'report-target' }, `対象：${p.title}`),
-    h('p', { class: 'rules-note' }, '通報された投稿は、ご利用上の注意に照らしてAIが確認します。違反と判断された投稿は削除されます。'),
+    h('p', { class: 'rules-note' }, '通報された内容は、ご利用上の注意に照らしてAIが確認します。違反と判断されたものは削除され、AIが判断できないものは管理者が確認するまで非表示になります。'),
     body,
   );
   cancel.addEventListener('click', () => dlg.close());
@@ -116,7 +116,7 @@ function openReportDialog(p, clientId, onReported) {
     submit.textContent = 'AIが確認中…';
     err.textContent = '';
     try {
-      const r = await postJson(`/api/board/${p.id}/report`, { clientId, reason: fd.get('reason'), detail: fd.get('detail') });
+      const r = await postJson(`/api/board/${p.id}/report`, { clientId, commentId: p.commentId || undefined, reason: fd.get('reason'), detail: fd.get('detail') });
       const close = h('button', { type: 'button', class: 'btn-primary' }, '閉じる');
       close.addEventListener('click', () => dlg.close());
       body.replaceChildren(
