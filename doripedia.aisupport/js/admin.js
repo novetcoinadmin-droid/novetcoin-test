@@ -162,6 +162,9 @@ export function initAdmin() {
         h('dd', {}, v.official ? `${ymd(v.official.at)} ${v.official.note || ''}` : 'なし'),
       ) : null,
 
+      p.feedback ? h('p', { class: p.feedback.wrong > p.feedback.reviewed ? 'admin-hidden' : 'admin-body' },
+        `評価：イイネ ${p.feedback.good}・ワルイネ ${p.feedback.bad}・回答が間違ってる ${p.feedback.wrong}`,
+        p.feedback.wrong > p.feedback.reviewed ? `（未確認 ${p.feedback.wrong - p.feedback.reviewed}件。回答を確認し、誤りなら投稿を削除してください）` : '') : null,
       p.hidden && !p.removed ? h('p', { class: 'admin-hidden' }, `非表示中：${ymd(p.hidden.at)} 通報をAIが判断できなかったため（${p.hidden.reason || '-'}）。内容を確認して「表示に戻す」か「削除する」を選んでください。`) : null,
       p.comments?.length ? h('div', { class: 'admin-comments' },
         h('b', {}, `コメント ${p.comments.length}件`),
@@ -208,6 +211,7 @@ export function initAdmin() {
         isUser && !p.removed && p.evidence?.length ? btn('AIで再確認', 'recheck') : null,
         p.reports?.some((r) => !r.resolved) ? btn('通報を対応済みにする', 'resolve_reports') : null,
         p.hidden && !p.removed ? btn('表示に戻す（問題なし）', 'unhide') : null,
+        p.feedback && p.feedback.wrong > p.feedback.reviewed ? btn('「間違ってる」を確認済みにする', 'feedback_reviewed') : null,
         p.removed ? btn('復元する', 'restore') : btn('削除する', 'remove', { danger: true }),
       ),
     );

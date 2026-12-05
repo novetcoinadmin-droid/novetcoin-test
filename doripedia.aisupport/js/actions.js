@@ -1,6 +1,6 @@
 // 掲示板・ホットトピック共通：利用ルール、いいねボタン、通報ボタン
 import { h, svg, postJson, ICON } from './dom.js';
-import { SITE_ROOT, postUrl } from './config.js';
+import { SITE_ROOT, postUrl, apiFetch } from './config.js';
 
 const FALLBACK = { version: 0, title: 'ドリペディア掲示板 ご利用上の注意', rules: [], note: '' };
 // ルールの正本は public/rules.json（サーバーの通報判定も同じファイルを使う）
@@ -228,4 +228,49 @@ export function videoBox(videos) {
         h('span', {}, v.title)),
       h('small', {}, `${v.channel}${v.publishedAt ? `・${String(v.publishedAt).slice(0, 10)}` : ''}`),
     ))));
+}
+
+// ---------------------------------------------------------------- AI回答への評価（イイネ・ワルイネ・回答が間違ってる）
+// 1人1つ。同じボタンをもう一度押すと取り消し。詳しい意見は掲示板のコメントで
+const FEEDBACK = [
+  ['good', 'イイネ', '<svg viewBox="0 0 24 24" class="ico-s"><path d="M7 10v11H3V10Zm0 0 4-7a2.5 2.5 0 0 1 2.6 3.1L13 9h6a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7"/></svg>'],
+  ['bad', 'ワルイネ', '<svg viewBox="0 0 24 24" class="ico-s"><path d="M7 14V3H3v11Zm0 0 4 7a2.5 2.5 0 0 0 2.6-3.1L13 15h6a2 2 0 0 0 2-2.3l-1.2-7A2 2 0 0 0 17.8 4H7"/></svg>'],
+  ['wrong', '回答が間違ってる', '<svg viewBox="0 0 24 24" class="ico-s"><path d="M12 3 2 21h20Z"/><path d="M12 10v5M12 18h.01"/></svg>'],
+];
+const feedbackRows = new Map(); // 投稿id → 表示中の評価欄の更新関数
+
+export function feedbackRow(postId, clientId) {
+  const buttons = new Map();
+  let state = { counts: { good: 0, bad: 0, wrong: 0 }, mine: null };
+  const render = () => {
+    for (const [kind, btn] of buttons) {
+      btn.classList.toggle('is-on', state.mine === kind);
+      btn.setAttribute('aria-pressed', String(state.mine === kind));
+      btn.querySelector('b').textContent = state.counts[kind] || 0;
+    }
+  };
+  const row = h('div', { class: 'feedback-row', role: 'group', 'aria-label': 'この回答の評価' },
+    h('span', { class: 'feedback-label' }, 'この回答は？'),
+    FEEDBACK.map(([kind, label, icon]) => {
+      const btn = h('button', { type: 'button', class: `feedback-btn is-${kind}`, 'aria-pressed': 'false' }, svg(icon), h('span', {}, label), h('b', {}, '0'));
+      btn.addEventListener('click', async () => {
+        for (const b of buttons.values()) b.disabled = true;
+        try {
+          state = await postJson(`/api/board/${encodeURIComponent(postId)}/feedback`, { clientId, kind });
+          render();
+        } catch { /* 送れなかったときは何もしない */ }
+        for (const b of buttons.values()) b.disabled = false;
+      });
+      buttons.set(kind, btn);
+      return btn;
+    }));
+  // 今の数と自分の評価を読む
+  apiFetch(`/api/board/${encodeURIComponent(postId)}/feedback?clientId=${encodeURIComponent(clientId)}`)
+    .then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { state = d; render(); } }).catch(() => {});
+  // ほかの人が評価したとき（サーバーからのお知らせ）に数だけ更新する
+  feedbackRows.set(postId, (counts) => { state = { ...state, counts }; render(); });
+  return row;
+}
+export function onFeedbackEvent(ev) {
+  feedbackRows.get(ev.id)?.(ev.counts);
 }

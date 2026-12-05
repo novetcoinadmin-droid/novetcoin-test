@@ -4,7 +4,7 @@ import { h, svg, hhmm, ymd, postJson as post, ICON } from './dom.js';
 import { initBoard } from './board.js';
 import { initHot } from './hot.js';
 import { initAdmin } from './admin.js';
-import { shareButtons, wantedTag, videoBox } from './actions.js';
+import { shareButtons, wantedTag, videoBox, feedbackRow, onFeedbackEvent } from './actions.js';
 import { apiFetch } from './config.js';
 import { openEvents } from './events.js';
 
@@ -237,6 +237,8 @@ function renderAnswer() {
       h('span', { class: 'a-detail' }, s.detail),
     ))) : null,
     a.note ? h('p', { class: 'a-note' }, a.note) : null,
+    // 評価（掲示板に保存されたAI回答だけ）
+    a.boardKind === 'ai_answer' && a.boardId ? feedbackRow(a.boardId, clientId) : null,
     videoBox(a.videos),
     h('div', { class: 'sources' },
       h('section', { class: 'box' },
@@ -497,6 +499,7 @@ function connect() {
     renderAnswerArea();
     setDbBadge(ui.dbConnected, ui.answer);
   });
+  es.addEventListener('feedback', (e) => onFeedbackEvent(JSON.parse(e.data)));
   es.addEventListener('board', (e) => {
     const ev = JSON.parse(e.data);
     boardView.onEvent(ev);

@@ -850,3 +850,19 @@ select:disabled { opacity: 0.5; }
 .video-box a:hover { text-decoration: underline; }
 .video-box a .ico-s { width: 18px; height: 18px; flex: none; margin-top: 2px; stroke: #ff6b6b; }
 .video-box small { padding-left: 24px; color: var(--text-dim); font-size: 12px; }
+
+/* ---------- AI回答への評価（イイネ・ワルイネ・回答が間違ってる） ---------- */
+.feedback-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.feedback-label { font-size: 13px; color: var(--text-dim); margin-right: 2px; }
+.feedback-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 700;
+  color: var(--text); background: rgba(6, 22, 46, 0.8); border: 1.5px solid rgba(110, 160, 255, 0.4);
+}
+.feedback-btn .ico-s { width: 16px; height: 16px; }
+.feedback-btn b { font-variant-numeric: tabular-nums; color: var(--text-dim); }
+.feedback-btn:hover { border-color: var(--cyan-soft); }
+.feedback-btn.is-good.is-on { background: rgba(61, 255, 180, 0.2); border-color: #3dffb4; }
+.feedback-btn.is-bad.is-on { background: rgba(140, 160, 200, 0.25); border-color: #9fb4d8; }
+.feedback-btn.is-wrong.is-on { background: rgba(255, 120, 90, 0.22); border-color: #ff8c78; }
+.feedback-btn.is-on b { color: var(--text); }
+.feedback-btn:disabled { opacity: 0.6; cursor: wait; }
