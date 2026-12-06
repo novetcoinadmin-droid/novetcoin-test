@@ -47,7 +47,7 @@ nameInput.addEventListener('input', () => setName(nameInput.value.trim()));
 const AI_NAME = 'JES（ジェス）';
 const jesIntro = () => {
   const name = myName(true);
-  return `私の名前は${AI_NAME}よろしくお願いします。\n${name ? `${name}さん、` : ''}ドリペディアへようこそ。${matchMedia('(max-width: 760px)').matches ? '右下の「チャット」' : '右下の入力欄'}から、元素騎士について何でも質問してください。`;
+  return `私の名前は${AI_NAME}よろしくお願いします。\n${name ? `${name}さん、` : ''}ドリペディアへようこそ。${matchMedia('(max-width: 760px)').matches ? '上の「チャットで質問する」' : '右下の入力欄'}から、元素騎士について何でも質問してください。`;
 };
 
 const myName = (raw = false) => {
@@ -116,7 +116,7 @@ function renderSlide() {
 }
 
 function renderHowTo() {
-  const where = matchMedia('(max-width: 760px)').matches ? '右下の「チャット」' : '右下の入力欄';
+  const where = matchMedia('(max-width: 760px)').matches ? '上の「チャットで質問する」' : '右下の入力欄';
   const title = h('h3', { class: 'a-title' });
   const steps = [
     ['AIサポートに質問', `${where}から質問すると、AIナビゲーターのJESが、ドリペディアDB（公式情報を優先）をもとに回答します。公式リンクのご案内もできます。`],
