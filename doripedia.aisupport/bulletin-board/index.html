@@ -60,6 +60,11 @@
           <svg viewBox="0 0 24 24" class="flame"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-5 0-9Z"/></svg>
           <span><span class="tab-long">24時間の</span>ホットトピック</span>
         </a>
+        <!-- PCで幅を狭くしたとき（チャットが下に回り込むとき）だけ出す：チャットの入力欄へ移動 -->
+        <a class="tab tab-chat" href="../#chat" id="jumpChat">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4Z"/><path d="M12 8v5M9.5 10.5 12 13l2.5-2.5"/></svg>
+          チャット入力へ
+        </a>
       </nav>
     </header>
 
@@ -133,7 +138,7 @@
           </div>
         </header>
         <ol class="chat-log" id="chatLog" aria-live="polite"></ol>
-        <div class="chat-foot">
+        <div class="chat-foot" id="chat">
           <div class="name-row">
             <label for="nameInput">ペンネーム</label>
             <input id="nameInput" maxlength="20" placeholder="名無しユーザー">

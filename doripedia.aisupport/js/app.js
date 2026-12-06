@@ -555,6 +555,26 @@ addEventListener('hashchange', route);
 // スマホ：「AI結果を見る」で最上部（AI回答ウインドウ）に戻る
 $('#seeAnswer').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 $('#boardBack').addEventListener('click', () => { location.hash = '#/board'; });
+// 「チャット入力へ」：チャットの入力欄まで動かして、すぐ打てるようにする（AIサポートの画面のとき）。
+// ほかの画面からは AIサポートのページ（#chat 付き）に移り、開いたあとで同じように動かす
+function jumpToChat(smooth = true) {
+  $('#chatForm').scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
+  setTimeout(() => chatInput.focus({ preventScroll: true }), 400);
+}
+$('#jumpChat').addEventListener('click', (e) => {
+  if (PAGE_VIEW !== 'support') return; // 掲示板・ホットトピックのページ → AIサポートのページ（#chat）へ移る
+  e.preventDefault();
+  const away = $('#view-support').hidden; // 同じページで掲示板などを表示中なら、AIサポートに戻してから動かす
+  if (away) location.hash = '#/';
+  setTimeout(jumpToChat, away ? 150 : 0);
+});
+// 別のページから「チャット入力へ」で来たとき：画像や回答の表示で高さが決まってから動かす
+if (location.hash === '#chat') {
+  // 入力欄の場所に id="chat" を付けてあるので、ブラウザ自身もそこへ動く。念のため読み込み後にも合わせる（すぐ動かす）
+  const go = () => setTimeout(() => jumpToChat(false), 300);
+  if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
+  setTimeout(() => jumpToChat(false), 1500); // 最初の状態（チャット・回答）が届いて高さが変わった後にも合わせる
+}
 route();
 
 renderAnswerArea();

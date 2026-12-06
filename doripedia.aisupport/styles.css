@@ -874,3 +874,11 @@ select:disabled { opacity: 0.5; }
 .feedback-btn.is-wrong.is-on { background: rgba(255, 120, 90, 0.22); border-color: #ff8c78; }
 .feedback-btn.is-on b { color: var(--text); }
 .feedback-btn:disabled { opacity: 0.6; cursor: wait; }
+
+/* ---------- 「チャット入力へ」（PCで幅を狭くして、チャットが下に回り込むときだけ） ---------- */
+.tab-chat { display: none; }
+@media (min-width: 761px) and (max-width: 1180px) {
+  .tab-chat { display: inline-flex; color: #04121f; background: linear-gradient(135deg, #8ff3ff, #38c9ff); border-color: #8ff3ff; text-shadow: none; }
+  .tab-chat svg { stroke: #04121f; }
+  .tab-chat:hover { color: #04121f; filter: brightness(1.08); }
+}
