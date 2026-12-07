@@ -1,6 +1,6 @@
 // 掲示板ビュー：一覧（検索・カテゴリ・並び替え）／詳細（いいね・コメント）／新規投稿
 import { h, svg, ago, ymd, postJson, ICON } from './dom.js';
-import { RULES, rulesList, showRules, likeButton, reportButton, shareButtons, wantedTag, videoBox } from './actions.js';
+import { RULES, rulesList, showRules, likeButton, reportButton, shareButtons, wantedTag, videoBox, detailButton } from './actions.js';
 import { imagePicker, imageList } from './images.js';
 import { apiFetch } from './config.js';
 
@@ -325,6 +325,7 @@ export function initBoard({ clientId, getName, setName }) {
 
     const content = p.type === 'ai'
       ? [
+          p.answer?.hasDetail ? detailButton(p.id) : null, // スレッドの一番上に「詳細回答を見る」
           h('p', { class: 'q-line' }, `${p.author}さんの質問：`, h('b', {}, p.question)),
           h('p', { class: 'a-lead' }, p.answer.lead),
           p.answer.steps?.length ? h('ol', { class: 'a-steps static' }, p.answer.steps.map((s, i) => h('li', { class: 'a-step' },

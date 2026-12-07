@@ -446,6 +446,14 @@ select:disabled { opacity: 0.5; }
   box-shadow: var(--glow);
 }
 
+/* 詳細回答を見る（回答の材料にしたDBの情報のページを別タブで開く） */
+.btn-detail {
+  justify-self: start; align-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px;
+  border: 1px solid var(--yellow); color: var(--yellow); background: rgba(40, 32, 6, 0.55); font-weight: 700; font-size: 14px; text-decoration: none;
+}
+.btn-detail::before { content: '≡'; font-size: 15px; }
+.btn-detail:hover, .btn-detail:focus-visible { background: rgba(80, 64, 10, 0.7); outline: none; }
+
 .comments-wrap { border-top: 1px solid var(--cyan-dim); padding-top: 14px; display: grid; gap: 10px; }
 .comments-wrap h3 { margin: 0; font-size: 16px; color: var(--cyan); }
 .comments { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

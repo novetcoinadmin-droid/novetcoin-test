@@ -5,7 +5,7 @@ import { initBoard } from './board.js';
 import { initHot } from './hot.js';
 import { LEARNING_UPDATES } from './learningUpdates.js';
 import { initAdmin } from './admin.js';
-import { shareButtons, wantedTag, videoBox, feedbackRow, onFeedbackEvent } from './actions.js';
+import { shareButtons, wantedTag, videoBox, feedbackRow, onFeedbackEvent, detailButton } from './actions.js';
 import { apiFetch } from './config.js';
 import { openEvents } from './events.js';
 
@@ -260,6 +260,8 @@ function renderAnswer() {
       h('span', { class: 'a-detail' }, s.detail),
     ))) : null,
     a.note ? h('p', { class: 'a-note' }, a.note) : null,
+    // 詳細回答（材料にしたDBの情報を省略せずに。別のタブで開く）
+    a.hasDetail && a.boardId ? detailButton(a.boardId) : null,
     // 評価（掲示板に保存されたAI回答だけ）
     a.boardKind === 'ai_answer' && a.boardId ? feedbackRow(a.boardId, clientId) : null,
     videoBox(a.videos),

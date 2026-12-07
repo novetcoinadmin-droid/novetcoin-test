@@ -274,3 +274,9 @@ export function feedbackRow(postId, clientId) {
 export function onFeedbackEvent(ev) {
   feedbackRows.get(ev.id)?.(ev.counts);
 }
+
+// 「詳細回答を見る」：回答の材料にしたDBの情報を、テキストのページ（HTML）で開く。PDFはそのページから保存できる
+export function detailButton(postId) {
+  return h('a', { class: 'btn-detail', href: `${SITE_ROOT}detail/?id=${encodeURIComponent(postId)}`, target: '_blank', rel: 'noopener' },
+    '詳細回答を見る');
+}

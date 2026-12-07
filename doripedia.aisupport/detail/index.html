@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>詳細回答｜ドリペディア</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; background: #f4f6f8; color: #1d232a; font: 15px/1.8 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 24px 20px 60px; background: #fff; min-height: 100vh; box-sizing: border-box; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; align-items: center; border-bottom: 1px solid #d9dee4; padding-bottom: 12px; margin-bottom: 16px; }
+  .site { font-weight: 700; color: #0b5e74; text-decoration: none; }
+  button, .btn { font: inherit; font-size: 14px; padding: 6px 14px; border: 1px solid #0b5e74; background: #fff; color: #0b5e74; border-radius: 6px; cursor: pointer; text-decoration: none; }
+  button.primary { background: #0b5e74; color: #fff; }
+  h1 { font-size: 20px; line-height: 1.5; margin: 0 0 6px; }
+  .meta { color: #5b6672; font-size: 13px; margin: 0 0 14px; }
+  .notice { background: #f6f8fa; border-left: 4px solid #9aa7b3; padding: 8px 12px; font-size: 13.5px; color: #3c4650; margin: 0 0 20px; }
+  .toc { font-size: 14px; margin: 0 0 24px; padding-left: 1.4em; }
+  section { border-top: 1px solid #e3e7eb; padding: 16px 0 8px; }
+  h2 { font-size: 16.5px; margin: 0 0 8px; }
+  h2.sub { font-size: 15.5px; }
+  .text { white-space: pre-wrap; word-break: break-word; margin: 0 0 8px; }
+  .src { color: #5b6672; font-size: 12.5px; margin: 0; }
+  .src a { color: #0b5e74; }
+  .msg { padding: 40px 0; color: #5b6672; }
+  @media print {
+    body { background: #fff; font-size: 11pt; }
+    main { padding: 0; max-width: none; }
+    .noprint { display: none !important; }
+    section { break-inside: avoid-page; }
+    a { color: inherit; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar noprint">
+    <a class="site" id="home" href="../">ドリペディア</a>
+    <span>
+      <a class="btn" id="back" href="../bulletin-board/">掲示板の投稿に戻る</a>
+      <button type="button" class="primary" id="print">PDFで保存・印刷</button>
+    </span>
+  </div>
+  <div id="root"><p class="msg">読み込み中…</p></div>
+</main>
+<script type="module">
+  import { apiFetch, postUrl } from '../js/config.js';
+  const root = document.getElementById('root');
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, v);
+    for (const k of kids.flat()) if (k != null) n.append(k);
+    return n;
+  };
+  const ymd = (s) => (s ? String(s).slice(0, 10).replaceAll('-', '/') : '-');
+  document.getElementById('print').onclick = () => print();
+
+  const id = new URLSearchParams(location.search).get('id') || '';
+  if (!/^B\d{3,}$/.test(id)) {
+    root.replaceChildren(el('p', { class: 'msg' }, '詳細回答が見つかりません。'));
+  } else {
+    document.getElementById('back').href = postUrl(id);
+    try {
+      const res = await apiFetch(`/api/board/${encodeURIComponent(id)}/detail`);
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || '読み込めませんでした');
+      document.title = `詳細回答：${d.question || d.title}｜ドリペディア`;
+      const main = d.detail.filter((x) => !x.sub);
+      const subs = d.detail.filter((x) => x.sub);
+      const block = (x, i, sub) => el('section', { id: `d${i}` },
+        el('h2', { class: sub ? 'sub' : null }, x.title),
+        el('p', { class: 'text' }, x.text),
+        el('p', { class: 'src' }, `情報元：${x.source || '-'}`, x.date ? `（${ymd(x.date)}時点）` : '',
+          x.url ? [' ', el('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, x.url)] : null));
+      const all = [...main, ...subs];
+      root.replaceChildren(
+        el('h1', {}, d.question || d.title),
+        el('p', { class: 'meta' }, `回答ID：${d.answerId || '-'}　掲示板：${d.id}　AI確認日：${ymd(d.checkedAt)}`),
+        el('p', { class: 'notice' }, 'AIサポートの回答（要点）の材料にした、ドリペディアDBの情報を省略せずに載せています。攻略サイトやプレイヤーの情報は公式情報ではありません。各項目の時点から、ゲームの仕様が変わっている場合があります。'),
+        all.length > 3 ? el('ol', { class: 'toc noprint' }, all.map((x, i) => el('li', {}, el('a', { href: `#d${i}` }, x.title)))) : null,
+        ...all.map((x, i) => block(x, i, Boolean(x.sub))),
+      );
+    } catch (err) {
+      root.replaceChildren(el('p', { class: 'msg' }, err.message || '詳細回答を読み込めませんでした。'));
+    }
+  }
+</script>
+</body>
+</html>
