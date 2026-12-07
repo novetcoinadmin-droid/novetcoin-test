@@ -612,3 +612,11 @@ connect();
 // JES の音声（回答ウインドウの上の「音声」ボタン。AIサポートのページだけ）
 const voiceBtn = document.querySelector('#voiceToggle');
 if (voiceBtn) initVoice(voiceBtn);
+
+// スマホ：「チャットで質問する」をヘッダーのすぐ下に固定するため、ヘッダーの高さを CSS に渡す
+const siteHeader = document.querySelector('.header');
+if (siteHeader) {
+  const setHeadH = () => document.documentElement.style.setProperty('--head-h', `${siteHeader.offsetHeight}px`);
+  setHeadH();
+  new ResizeObserver(setHeadH).observe(siteHeader);
+}

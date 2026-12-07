@@ -774,7 +774,9 @@ select:disabled { opacity: 0.5; }
   .drawer-backdrop[hidden] { display: none; }
 
   /* 「チャットで質問する」：タブのすぐ下（JES の絵の上）に横幅いっぱいで出す */
+  /* ヘッダーのすぐ下に固定（--head-h はヘッダーの高さ。app.js で設定）。スクロールするのはこのボタンより下だけ */
   .chat-fab {
+    position: sticky; top: calc(var(--head-h, 100px) + 6px); z-index: 44;
     display: flex; align-items: center; justify-content: center; gap: 8px; order: -1; width: 100%;
     padding: 12px 16px; border-radius: 12px; font-size: 16px; font-weight: 800; cursor: pointer;
     color: #04121f; background: linear-gradient(135deg, #8ff3ff, #38c9ff); border: 0;
