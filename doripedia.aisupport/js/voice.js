@@ -1,12 +1,13 @@
 // JES の音声（決まった台詞だけ）。音声ファイルは管理者画面で作り、Supabase Storage の jes-voice に置いてある。
-// ・最初は OFF。「音声」ボタンで ON にしたときだけ鳴らす（ブラウザは、操作なしの自動再生を止めるため）。設定はブラウザに記憶
+// ・最初から ON（「音声」ボタンで OFF にもできる。設定はブラウザに記憶）
+// ・ブラウザは、ページで何か操作するまで音を出させないため、自己紹介は最初の操作（タップ・クリック・キー入力）のときに1回だけ流す
 // ・鳴らすのは、このブラウザから送った質問の進み具合だけ（ほかの人の質問では鳴らさない）
 import { SUPABASE } from './config.js';
 
 const KEY = 'dp-voice';
 const MANIFEST = `${SUPABASE.url}/storage/v1/object/public/jes-voice/manifest.json`;
 let lines = null;
-let on = localStorage.getItem(KEY) === 'on';
+let on = localStorage.getItem(KEY) !== 'off';
 const audio = new Audio();
 audio.preload = 'auto';
 const mine = new Set(); // このブラウザから送った質問の回答ID
@@ -44,6 +45,17 @@ export async function initVoice(btn) {
     label();
     if (on) play('intro'); else audio.pause();
   });
+  // 自己紹介：このタブで最初に操作したときに1回だけ（音声ボタンを押したときは、そちらで流す）
+  if (!sessionStorage.getItem('dp-voice-intro')) {
+    const first = (e) => {
+      removeEventListener('pointerdown', first, true);
+      removeEventListener('keydown', first, true);
+      sessionStorage.setItem('dp-voice-intro', '1');
+      if (e.target !== btn) play('intro');
+    };
+    addEventListener('pointerdown', first, true);
+    addEventListener('keydown', first, true);
+  }
 }
 
 // 質問を送った結果（/api/ask の応答）
