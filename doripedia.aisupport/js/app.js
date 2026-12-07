@@ -3,6 +3,7 @@ import { decodeText, typeText } from './fx.js';
 import { h, svg, hhmm, ymd, postJson as post, ICON } from './dom.js';
 import { initBoard } from './board.js';
 import { initHot } from './hot.js';
+import { LEARNING_UPDATES } from './learningUpdates.js';
 import { initAdmin } from './admin.js';
 import { shareButtons, wantedTag, videoBox, feedbackRow, onFeedbackEvent } from './actions.js';
 import { apiFetch } from './config.js';
@@ -70,13 +71,14 @@ const answerContent = $('#answerContent');
 
 // ---------------------------------------------------------------- 待機中の表示（自動で切り替え）
 // 最新の回答は、回答から10分間（ほかの質問が来るまで）表示する。
-// 10分たったら「サイトの使い方 → よくある質問 → ホットトピックス」を順に切り替える。
+// 10分たったら「サイトの使い方 → よくある質問 → ホットトピックス → 学習更新」を順に切り替える。
 const ANSWER_KEEP_MS = 10 * 60 * 1000;
 const SLIDE_MS = 15_000;
 const SLIDES = [
   ['howto', 'サイトの使い方'],
   ['faq', 'よくある質問'],
   ['hot', 'ホットトピックス'],
+  ['learn', '学習更新'],
 ];
 let slideIndex = 0;
 let slideTimer = null;
@@ -112,6 +114,7 @@ function renderSlide() {
   const key = SLIDES[slideIndex][0];
   if (key === 'howto') renderHowTo();
   else if (key === 'faq') renderIdle();
+  else if (key === 'learn') renderLearnSlide();
   else renderHotSlide();
 }
 
@@ -131,6 +134,23 @@ function renderHowTo() {
       h('span', { class: 'a-num' }, i + 1), h('span', { class: 'a-label' }, label), h('span', { class: 'a-detail' }, detail)))),
   );
   decodeText(title, 'ドリペディアの使い方');
+}
+
+// AIが新しく学習した内容（日付つき）
+function renderLearnSlide() {
+  const title = h('h3', { class: 'a-title' });
+  answerContent.replaceChildren(
+    slideTabs(), title,
+    h('p', { class: 'slide-lead' }, 'ドリペディアDBに追加・更新した情報です。AIサポートの回答に使われます。'),
+    h('ol', { class: 'learn-list' }, LEARNING_UPDATES.slice(0, 5).map((u) => h('li', { class: 'learn-row' },
+      h('time', { class: 'learn-date', datetime: u.date }, u.date.replaceAll('-', '/')),
+      h('span', { class: 'learn-body' },
+        h('span', { class: 'post-tags' }, h('span', { class: 'cat' }, u.tag)),
+        h('strong', {}, u.title),
+        h('span', { class: 'learn-detail' }, u.detail)),
+    ))),
+  );
+  decodeText(title, '学習更新');
 }
 
 async function renderHotSlide() {
