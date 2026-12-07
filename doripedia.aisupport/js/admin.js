@@ -134,13 +134,23 @@ export function initAdmin() {
             h('button', {
               type: 'button', class: 'btn-ghost2',
               onclick: async (e) => {
-                e.target.disabled = true;
-                e.target.textContent = '作成中…';
+                const btn = e.target;
+                btn.disabled = true;
+                const call = (b) => api('/api/admin/voice', { method: 'POST', body: JSON.stringify({ voice: x.voice, run, ...b }) });
+                const run = Date.now().toString(36);
                 try {
-                  const m = await api('/api/admin/voice', { method: 'POST', body: JSON.stringify({ mode: 'all', voice: x.voice }) });
+                  // 台詞を1つずつ作る（まとめて作ると処理の上限を超えるため）。失敗した台詞は2回までやり直す
+                  const { keys } = await call({ mode: 'keys' });
+                  for (const [i, key] of keys.entries()) {
+                    btn.textContent = `作成中… ${i + 1}/${keys.length}`;
+                    for (let t = 0; ; t++) {
+                      try { await call({ mode: 'line', key }); break; } catch (err) { if (t >= 2) throw err; }
+                    }
+                  }
+                  const m = await call({ mode: 'finish' });
                   alert(`「${m.voice}」の声で ${Object.keys(m.lines).length} 個の台詞を作りました。サイトの音声はこの声になります。`);
                   box.remove();
-                } catch (err) { alert(err.message); e.target.disabled = false; e.target.textContent = 'この声にする'; }
+                } catch (err) { alert(err.message); btn.disabled = false; btn.textContent = 'この声にする'; }
               },
             }, 'この声にする'),
           ]))),
