@@ -8,6 +8,7 @@ import { initAdmin } from './admin.js';
 import { shareButtons, wantedTag, videoBox, feedbackRow, onFeedbackEvent, detailButton } from './actions.js';
 import { apiFetch } from './config.js';
 import { openEvents } from './events.js';
+import { initVoice, onAsked, onPhase, onAnswer, play as playVoice } from './voice.js';
 
 const $ = (sel) => document.querySelector(sel);
 const ICON_USER = ICON.user;
@@ -435,9 +436,10 @@ async function ask(text) {
   if (!text) return;
   ui.localPreview = false;
   try {
-    await post('/api/ask', { clientId, name: myName(), text });
+    onAsked(await post('/api/ask', { clientId, name: myName(), text })); // JES の音声（ON のときだけ）
   } catch (err) {
     showNav({ text: err.message, kind: 'error' });
+    playVoice('error');
   }
 }
 
@@ -508,6 +510,7 @@ function connect() {
   });
   es.addEventListener('phase', (e) => {
     const p = JSON.parse(e.data);
+    onPhase(p);
     if (p.phase === 'error') {
       ui.current = null; ui.phase = 'idle';
     } else {
@@ -519,6 +522,7 @@ function connect() {
   es.addEventListener('answer', (e) => {
     $('#seeAnswer').hidden = false; // スマホ：「AI結果を見る」ボタンを出す
     ui.answer = JSON.parse(e.data);
+    onAnswer(ui.answer);
     ui.current = null;
     ui.phase = 'idle';
     renderAnswerArea();
@@ -604,3 +608,7 @@ applyPose();
 refreshStatus();
 setInterval(refreshStatus, 30_000);
 connect();
+
+// JES の音声（回答ウインドウの上の「音声」ボタン。AIサポートのページだけ）
+const voiceBtn = document.querySelector('#voiceToggle');
+if (voiceBtn) initVoice(voiceBtn);

@@ -108,9 +108,47 @@ export function initAdmin() {
           load();
         },
       }, '既存のコメントにJESが返信'),
+      h('button', {
+        type: 'button', class: 'btn-ghost2',
+        title: 'Gemini の音声生成で、JES の声の見本を作ります（決まった台詞だけを音声にします）',
+        onclick: () => voicePanel(),
+      }, 'JESの音声'),
       h('button', { type: 'button', class: 'btn-ghost2', onclick: () => { sessionStorage.removeItem(TOKEN_KEY); renderLogin(); } }, 'ログアウト'),
       h('span', { class: 'admin-count' }, `${count}件`),
     );
+  }
+
+  // JES の音声：見本を聞いて声を選ぶ → 選んだ声で全部の台詞を作る
+  async function voicePanel() {
+    const box = h('section', { class: 'admin-voice box' }, h('p', {}, '見本を作っています（20秒ほどかかります）…'));
+    root.prepend(box);
+    try {
+      const r = await api('/api/admin/voice', { method: 'POST', body: JSON.stringify({ mode: 'samples' }) });
+      box.replaceChildren(
+        h('h3', {}, 'JESの音声：声を選んでください'),
+        h('p', {}, `見本の台詞：「${r.text}」。選ぶと、決まった台詞（11種類）をその声で作り、サイトで使います（1分ほどかかります）。`),
+        h('ul', {}, r.samples.map((x) => h('li', {},
+          h('b', {}, x.voice), ' ',
+          x.error ? h('span', {}, x.error) : [
+            h('audio', { controls: true, src: x.url, preload: 'none' }), ' ',
+            h('button', {
+              type: 'button', class: 'btn-ghost2',
+              onclick: async (e) => {
+                e.target.disabled = true;
+                e.target.textContent = '作成中…';
+                try {
+                  const m = await api('/api/admin/voice', { method: 'POST', body: JSON.stringify({ mode: 'all', voice: x.voice }) });
+                  alert(`「${m.voice}」の声で ${Object.keys(m.lines).length} 個の台詞を作りました。サイトの音声はこの声になります。`);
+                  box.remove();
+                } catch (err) { alert(err.message); e.target.disabled = false; e.target.textContent = 'この声にする'; }
+              },
+            }, 'この声にする'),
+          ]))),
+        h('button', { type: 'button', class: 'btn-ghost2', onclick: () => box.remove() }, '閉じる'),
+      );
+    } catch (err) {
+      box.replaceChildren(h('p', {}, err.message), h('button', { type: 'button', class: 'btn-ghost2', onclick: () => box.remove() }, '閉じる'));
+    }
   }
 
   function render(posts) {

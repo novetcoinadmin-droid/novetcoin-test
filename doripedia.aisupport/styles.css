@@ -896,3 +896,7 @@ select:disabled { opacity: 0.5; }
   .tab-chat svg { stroke: #04121f; }
   .tab-chat:hover { color: #04121f; filter: brightness(1.08); }
 }
+
+/* JES の音声 ON/OFF */
+.chip-voice { cursor: pointer; font: inherit; font-size: 12px; }
+.chip-voice[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
