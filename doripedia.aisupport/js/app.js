@@ -447,17 +447,16 @@ function addChat(m) {
 
 // ---------------------------------------------------------------- 聞き返し（「こういう質問ですか？」）
 // 候補ボタンを押せるのは質問した本人だけ（ほかの人には「確認中」とだけ見える）。時間内に選ばなければ質問は取り消される
-const CLARIFY_END = { chosen: '候補が選ばれました', none: 'このまま質問されました', expired: '時間切れのため取り消されました', cancelled: '取り消されました' };
+const CLARIFY_END = { chosen: '候補が選ばれました', expired: '候補が選ばれませんでした', cancelled: '取り消されました' };
 const remain = (iso) => Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 1000));
 const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
 function clarifyButtons(c, cls) {
   return h('div', { class: cls },
     c.options.map((label, i) => h('button', { type: 'button', class: 'clarify-opt', onclick: () => chooseClarify(c.answerId, i) }, label)),
-    h('button', { type: 'button', class: 'clarify-opt is-none', onclick: () => chooseClarify(c.answerId, 'none') }, 'どれでもない（このまま質問する）'),
     h('p', { class: 'clarify-note' },
       '残り ', h('b', { 'data-expires': c.expiresAt }, mmss(remain(c.expiresAt))),
-      '　時間内に選ばないと、質問は取り消されます。言い直すときは、もう一度チャットに入力してください。'));
+      '　当てはまるものが無いときは、言い方を変えてもう一度チャットに入力してください。'));
 }
 function clarifyBox(c) {
   const live = ui.clarifying.has(c.answerId) && remain(c.expiresAt) > 0;
@@ -481,7 +480,7 @@ function onClarifyEnd({ answerId, result }) {
   });
   if (ui.clarifyMine?.answerId === answerId) {
     ui.clarifyMine = null;
-    if (result === 'expired') showNav({ text: '時間内にお返事がなかったため、質問を取り消しました。もう一度質問してください。', kind: 'error' });
+    if (result === 'expired') showNav({ text: '残念ですがご質問の意図を正しく理解できませんでした。再度ご質問をお願いします。', kind: 'error' });
     renderAnswerArea();
   }
 }
