@@ -33,7 +33,17 @@ const ui = {
   answer: null,
   dbConnected: false,
   waiting: 0,
+  clarifying: new Map(), // 聞き返しの返事待ち：answerId -> 締め切り（ISO）
+  clarifyMine: null,     // 自分の質問の聞き返し：{ answerId, options, expiresAt }（回答ウインドウに出す）
 };
+
+// このブラウザから送った質問の回答ID（聞き返しの候補ボタンを押せるのは本人だけ）
+const myAsks = new Set(JSON.parse(sessionStorage.getItem('dp-my-asks') || '[]'));
+function rememberAsk(r) {
+  if (!r?.answerId) return;
+  myAsks.add(r.answerId);
+  sessionStorage.setItem('dp-my-asks', JSON.stringify([...myAsks].slice(-20)));
+}
 
 const clientId = localStorage.getItem('dp-client') || crypto.randomUUID();
 localStorage.setItem('dp-client', clientId);
@@ -309,7 +319,11 @@ function renderAnswer() {
 
 function renderAnswerArea() {
   clearTimeout(answerExpireTimer);
-  if (ui.current && (ui.phase === 'navigate' || ui.phase === 'research' || ui.phase === 'compose')) {
+  if (ui.clarifyMine && ui.clarifying.has(ui.clarifyMine.answerId)) {
+    // 自分の質問への聞き返し（候補を選ぶまで、ほかの表示より優先）
+    stopSlides();
+    renderClarifyCard(ui.clarifyMine);
+  } else if (ui.current && (ui.phase === 'navigate' || ui.phase === 'research' || ui.phase === 'compose')) {
     stopSlides();
     renderProcessing();
   } else if (answerFresh(ui.answer)) {
@@ -424,11 +438,78 @@ function addChat(m) {
     h('span', { class: `avatar${isAi ? ' ai' : ''}` }, svg(isAi ? ICON_BOT : ICON_USER)),
     h('span', { class: 'msg-name' }, m.name),
     h('time', { class: 'msg-time', datetime: m.at }, hhmm(m.at)),
-    h('span', { class: 'msg-text' }, m.text, m.wait ? h('span', { class: 'wait' }, `（回答待ち ${m.wait}番目）`) : null),
+    h('span', { class: 'msg-text' }, m.text, m.wait ? h('span', { class: 'wait' }, `（回答待ち ${m.wait}番目）`) : null,
+      m.clarify ? clarifyBox(m.clarify) : null),
   ));
   while (chatLog.children.length > 80) chatLog.firstChild.remove();
   if (nearBottom || m.name === myName()) chatLog.scrollTop = chatLog.scrollHeight;
 }
+
+// ---------------------------------------------------------------- 聞き返し（「こういう質問ですか？」）
+// 候補ボタンを押せるのは質問した本人だけ（ほかの人には「確認中」とだけ見える）。時間内に選ばなければ質問は取り消される
+const CLARIFY_END = { chosen: '候補が選ばれました', none: 'このまま質問されました', expired: '時間切れのため取り消されました', cancelled: '取り消されました' };
+const remain = (iso) => Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 1000));
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+
+function clarifyButtons(c, cls) {
+  return h('div', { class: cls },
+    c.options.map((label, i) => h('button', { type: 'button', class: 'clarify-opt', onclick: () => chooseClarify(c.answerId, i) }, label)),
+    h('button', { type: 'button', class: 'clarify-opt is-none', onclick: () => chooseClarify(c.answerId, 'none') }, 'どれでもない（このまま質問する）'),
+    h('p', { class: 'clarify-note' },
+      '残り ', h('b', { 'data-expires': c.expiresAt }, mmss(remain(c.expiresAt))),
+      '　時間内に選ばないと、質問は取り消されます。言い直すときは、もう一度チャットに入力してください。'));
+}
+function clarifyBox(c) {
+  const live = ui.clarifying.has(c.answerId) && remain(c.expiresAt) > 0;
+  const box = h('div', { class: 'clarify-box', 'data-clarify': c.answerId });
+  if (!live) box.append(h('span', { class: 'clarify-done' }, '（確認は終了しました）'));
+  else if (myAsks.has(c.answerId)) box.append(clarifyButtons(c, 'clarify-opts'));
+  else box.append(h('span', { class: 'clarify-done' }, '（質問した方が確認中です）'));
+  return box;
+}
+function onClarifyStart(c) {
+  ui.clarifying.set(c.answerId, c.expiresAt);
+  if (!myAsks.has(c.answerId)) return;
+  ui.clarifyMine = c;
+  playVoice('clarify');
+  renderAnswerArea();
+}
+function onClarifyEnd({ answerId, result }) {
+  ui.clarifying.delete(answerId);
+  chatLog.querySelectorAll(`[data-clarify="${CSS.escape(answerId)}"]`).forEach((el) => {
+    el.replaceChildren(h('span', { class: 'clarify-done' }, `（${CLARIFY_END[result] || '確認は終了しました'}）`));
+  });
+  if (ui.clarifyMine?.answerId === answerId) {
+    ui.clarifyMine = null;
+    if (result === 'expired') showNav({ text: '時間内にお返事がなかったため、質問を取り消しました。もう一度質問してください。', kind: 'error' });
+    renderAnswerArea();
+  }
+}
+async function chooseClarify(answerId, choice) {
+  document.querySelectorAll(`[data-clarify="${CSS.escape(answerId)}"] button, .clarify-card button`).forEach((b) => { b.disabled = true; });
+  try {
+    const r = await post('/api/clarify', { answerId, clientId, choice });
+    onAsked(r);
+  } catch (err) {
+    showNav({ text: err.message, kind: 'error' });
+    onClarifyEnd({ answerId, result: 'expired' });
+  }
+}
+// 回答ウインドウ：自分の質問の聞き返し
+function renderClarifyCard(c) {
+  $('#answerId').textContent = `回答ID : ${c.answerId}`;
+  const title = h('h3', { class: 'a-title' });
+  answerContent.replaceChildren(h('div', { class: 'clarify-card' },
+    title,
+    h('p', { class: 'slide-lead' }, 'ドリペディアDBで、質問にぴったりの情報を見つけられませんでした。近いものを選んでください。'),
+    clarifyButtons(c, 'clarify-opts is-card')));
+  decodeText(title, 'こういう質問ですか？');
+}
+// 残り時間の表示（1秒ごと）。0になったら、本人の画面では取り消しとして扱う（サーバー側でも取り消される）
+setInterval(() => {
+  document.querySelectorAll('[data-expires]').forEach((el) => { el.textContent = mmss(remain(el.dataset.expires)); });
+  for (const [id, exp] of ui.clarifying) if (remain(exp) <= 0) onClarifyEnd({ answerId: id, result: 'expired' });
+}, 1000);
 
 // ---------------------------------------------------------------- 送信
 async function ask(text) {
@@ -436,7 +517,9 @@ async function ask(text) {
   if (!text) return;
   ui.localPreview = false;
   try {
-    onAsked(await post('/api/ask', { clientId, name: myName(), text })); // JES の音声（ON のときだけ）
+    const r = await post('/api/ask', { clientId, name: myName(), text });
+    rememberAsk(r);
+    onAsked(r); // JES の音声（ON のときだけ）
   } catch (err) {
     showNav({ text: err.message, kind: 'error' });
     playVoice('error');
@@ -471,6 +554,12 @@ function connect() {
   const es = openEvents(clientId);
   es.addEventListener('snapshot', (e) => {
     const s = JSON.parse(e.data);
+    // 聞き返しの返事待ち（候補ボタンを押せるもの）。チャットを描く前に入れる
+    ui.clarifying = new Map((s.clarifying || []).map((c) => [c.answerId, c.expiresAt]));
+    ui.clarifyMine = null;
+    for (const m of s.chat) {
+      if (m.clarify && ui.clarifying.has(m.clarify.answerId) && myAsks.has(m.clarify.answerId)) ui.clarifyMine = m.clarify;
+    }
     chatLog.replaceChildren();
     s.chat.forEach(addChat);
     chatLog.scrollTop = chatLog.scrollHeight;
@@ -494,7 +583,13 @@ function connect() {
     renderAnswerArea();
     setDbBadge(ui.dbConnected, ui.answer);
   });
-  es.addEventListener('chat', (e) => { addChat(JSON.parse(e.data)); countUnread(); });
+  es.addEventListener('chat', (e) => {
+    const m = JSON.parse(e.data);
+    if (m.clarify) onClarifyStart(m.clarify);
+    addChat(m);
+    countUnread();
+  });
+  es.addEventListener('clarify_end', (e) => onClarifyEnd(JSON.parse(e.data)));
   // 管理者が削除した発言
   es.addEventListener('chat_removed', (e) => {
     const { id } = JSON.parse(e.data);
@@ -511,7 +606,7 @@ function connect() {
   es.addEventListener('phase', (e) => {
     const p = JSON.parse(e.data);
     onPhase(p);
-    if (p.phase === 'error') {
+    if (p.phase === 'error' || p.phase === 'clarify') {
       ui.current = null; ui.phase = 'idle';
     } else {
       ui.current = { answerId: p.answerId, question: p.question, name: p.name };

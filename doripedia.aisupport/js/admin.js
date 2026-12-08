@@ -126,7 +126,7 @@ export function initAdmin() {
       const r = await api('/api/admin/voice', { method: 'POST', body: JSON.stringify({ mode: 'samples' }) });
       box.replaceChildren(
         h('h3', {}, 'JESの音声：声を選んでください'),
-        h('p', {}, `見本の台詞：「${r.text}」。選ぶと、決まった台詞（11種類）をその声で作り、サイトで使います（1分ほどかかります）。`),
+        h('p', {}, `見本の台詞：「${r.text}」。選ぶと、決まった台詞（12種類）をその声で作り、サイトで使います（1分ほどかかります）。`),
         h('ul', {}, r.samples.map((x) => h('li', {},
           h('b', {}, x.voice), ' ',
           x.error ? h('span', {}, x.error) : [
