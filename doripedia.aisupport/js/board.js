@@ -1,6 +1,6 @@
 // 掲示板ビュー：一覧（検索・カテゴリ・並び替え）／詳細（いいね・コメント）／新規投稿
 import { h, svg, ago, ymd, postJson, ICON } from './dom.js';
-import { RULES, rulesList, showRules, likeButton, reportButton, shareButtons, wantedTag, videoBox, detailButton } from './actions.js';
+import { RULES, rulesList, showRules, likeButton, reportButton, shareButtons, wantedTag, videoBox, detailButton, feedbackRow, commentLikeButton, onCommentLikeEvent } from './actions.js';
 import { imagePicker, imageList } from './images.js';
 import { apiFetch } from './config.js';
 
@@ -331,6 +331,8 @@ export function initBoard({ clientId, getName, setName }) {
           p.answer.steps?.length ? h('ol', { class: 'a-steps static' }, p.answer.steps.map((s, i) => h('li', { class: 'a-step' },
             h('span', { class: 'a-num' }, i + 1), h('span', { class: 'a-label' }, s.label), h('span', { class: 'a-detail' }, s.detail)))) : null,
           p.answer.note ? h('p', { class: 'a-note' }, p.answer.note) : null,
+          // AIサポートの回答への評価（掲示板では「イイネ・ワルイネ」）
+          feedbackRow(p.id, clientId, { kinds: ['good', 'bad'] }),
           videoBox(p.answer.videos),
           h('section', { class: 'box' },
             h('h3', {}, '参照情報（ソース）'),
@@ -374,6 +376,7 @@ export function initBoard({ clientId, getName, setName }) {
       }
       return h('li', {},
         h('div', { class: 'c-head' }, h('b', {}, c.author), h('time', { datetime: c.at }, ago(c.at)), verifyBadge(c.verification),
+          commentLikeButton(p.id, c, clientId),
           reportButton({ id: p.id, commentId: c.id, title: `${c.author}さんのコメント「${(c.text || '画像').slice(0, 30)}」`, reported: c.reported }, clientId, {
             compact: true,
             onDone: (r) => { if (r.result !== 'kept') openPost(p.id, { refresh: true }); },
@@ -458,6 +461,7 @@ export function initBoard({ clientId, getName, setName }) {
     },
     // SSE の board イベント
     onEvent(ev) {
+      if (ev.type === 'comment_like') { onCommentLikeEvent(ev); return; } // コメントのいいねの数だけ更新
       if (!loaded) return;
       if (ev.type === 'removed') {
         st.posts = st.posts.filter((x) => x.id !== ev.post.id);

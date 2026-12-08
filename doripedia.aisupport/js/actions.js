@@ -237,9 +237,10 @@ const FEEDBACK = [
   ['bad', 'ワルイネ', '<svg viewBox="0 0 24 24" class="ico-s"><path d="M7 14V3H3v11Zm0 0 4 7a2.5 2.5 0 0 0 2.6-3.1L13 15h6a2 2 0 0 0 2-2.3l-1.2-7A2 2 0 0 0 17.8 4H7"/></svg>'],
   ['wrong', '回答が間違ってる', '<svg viewBox="0 0 24 24" class="ico-s"><path d="M12 3 2 21h20Z"/><path d="M12 10v5M12 18h.01"/></svg>'],
 ];
-const feedbackRows = new Map(); // 投稿id → 表示中の評価欄の更新関数
+const feedbackRows = new Map(); // 投稿id → 表示中の評価欄（回答ウインドウと掲示板の両方に出ることがある）
 
-export function feedbackRow(postId, clientId) {
+// kinds：出すボタン（回答ウインドウは3つ、掲示板のスレッドは「イイネ・ワルイネ」の2つ）
+export function feedbackRow(postId, clientId, { kinds = null } = {}) {
   const buttons = new Map();
   let state = { counts: { good: 0, bad: 0, wrong: 0 }, mine: null };
   const render = () => {
@@ -251,7 +252,7 @@ export function feedbackRow(postId, clientId) {
   };
   const row = h('div', { class: 'feedback-row', role: 'group', 'aria-label': 'この回答の評価' },
     h('span', { class: 'feedback-label' }, 'この回答は？'),
-    FEEDBACK.map(([kind, label, icon]) => {
+    FEEDBACK.filter(([kind]) => !kinds || kinds.includes(kind)).map(([kind, label, icon]) => {
       const btn = h('button', { type: 'button', class: `feedback-btn is-${kind}`, 'aria-pressed': 'false' }, svg(icon), h('span', {}, label), h('b', {}, '0'));
       btn.addEventListener('click', async () => {
         for (const b of buttons.values()) b.disabled = true;
@@ -268,11 +269,43 @@ export function feedbackRow(postId, clientId) {
   apiFetch(`/api/board/${encodeURIComponent(postId)}/feedback?clientId=${encodeURIComponent(clientId)}`)
     .then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { state = d; render(); } }).catch(() => {});
   // ほかの人が評価したとき（サーバーからのお知らせ）に数だけ更新する
-  feedbackRows.set(postId, (counts) => { state = { ...state, counts }; render(); });
+  const update = (counts) => { state = { ...state, counts }; render(); };
+  update.row = row;
+  feedbackRows.set(postId, [...(feedbackRows.get(postId) || []).filter((f) => f.row.isConnected), update]);
   return row;
 }
 export function onFeedbackEvent(ev) {
-  feedbackRows.get(ev.id)?.(ev.counts);
+  const list = (feedbackRows.get(ev.id) || []).filter((f) => f.row.isConnected); // 画面から消えた評価欄は外す
+  for (const f of list) f(ev.counts);
+  if (list.length) feedbackRows.set(ev.id, list); else feedbackRows.delete(ev.id);
+}
+
+// コメントへのいいね（コメントは「いいね」だけ）。自分のコメントは数だけ表示する
+export function commentLikeButton(postId, c, clientId) {
+  const btn = h('button', {
+    type: 'button', class: `like-btn is-compact is-comment${c.liked ? ' is-liked' : ''}`, 'data-comment-like': c.id,
+    'aria-pressed': String(Boolean(c.liked)), 'aria-label': 'このコメントにいいね',
+    title: c.isMine ? '自分のコメントには、いいねできません' : 'このコメントにいいね',
+  }, svg(ICON.heart), h('b', {}, c.likes || 0));
+  if (c.isMine) { btn.disabled = true; return btn; }
+  btn.addEventListener('click', async (e) => {
+    e.preventDefault();
+    btn.disabled = true;
+    try {
+      const r = await postJson(`/api/board/${encodeURIComponent(postId)}/comment-like`, { clientId, commentId: c.id });
+      c.liked = r.liked;
+      c.likes = r.likes;
+      btn.classList.toggle('is-liked', r.liked);
+      btn.setAttribute('aria-pressed', String(r.liked));
+      btn.querySelector('b').textContent = r.likes;
+    } catch { /* 送れなかったときは何もしない */ }
+    btn.disabled = false;
+  });
+  return btn;
+}
+// ほかの人がいいねしたとき（サーバーからのお知らせ）に数だけ更新する
+export function onCommentLikeEvent(ev) {
+  document.querySelectorAll(`[data-comment-like="${CSS.escape(ev.commentId)}"] b`).forEach((b) => { b.textContent = ev.likes; });
 }
 
 // 「詳細回答を見る」：回答の材料にしたDBの情報を、テキストのページ（HTML）で開く。PDFはそのページから保存できる
