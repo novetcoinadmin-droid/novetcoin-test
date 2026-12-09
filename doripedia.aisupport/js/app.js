@@ -449,15 +449,43 @@ function addChat(m) {
 // 候補ボタンを押せるのは質問した本人だけ（ほかの人には「確認中」とだけ見える）。時間内に選ばなければ質問は取り消される
 const CLARIFY_END = { chosen: '候補が選ばれました', expired: '候補が選ばれませんでした', cancelled: '取り消されました' };
 const remain = (iso) => Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 1000));
-const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
+const TIMER_SHOW_SEC = 30; // 残り時間は、最後の30秒になってから出す
+function clarifyTimer(c) {
+  const sec = remain(c.expiresAt);
+  return h('p', { class: 'clarify-timer', 'data-timer': c.expiresAt, hidden: sec > TIMER_SHOW_SEC ? true : null },
+    '残り ', h('b', { 'data-expires': c.expiresAt }, sec), ' 秒で、この質問は取り消されます');
+}
 function clarifyButtons(c, cls) {
   return h('div', { class: cls },
     c.options.map((label, i) => h('button', { type: 'button', class: 'clarify-opt', onclick: () => chooseClarify(c.answerId, i) }, label)),
-    h('p', { class: 'clarify-note' },
-      '残り ', h('b', { 'data-expires': c.expiresAt }, mmss(remain(c.expiresAt))),
-      '　当てはまるものが無いときは、言い方を変えてもう一度チャットに入力してください。'));
+    clarifyTimer(c),
+    h('p', { class: 'clarify-note' }, '当てはまるものが無いときは、言い方を変えてもう一度チャットに入力してください。'));
 }
+// ポップアップ（質問した本人の画面だけ）。閉じても、チャット・回答ウインドウの候補から選べる
+const CLARIFY_LEAD = 'ご質問の回答に使うドリペディアDBの情報を、特定することができませんでした。お聞きになりたいのは、次のどれですか？';
+function openClarifyPopup(c) {
+  document.querySelector('#clarifyDialog')?.remove();
+  const close = h('button', { type: 'button', class: 'btn-ghost2' }, '閉じる');
+  const dlg = h('dialog', { id: 'clarifyDialog', class: 'rules-dialog clarify-dialog', 'aria-labelledby': 'clarifyTitle', 'data-answer': c.answerId },
+    h('h2', { id: 'clarifyTitle' }, 'こういう質問ですか？'),
+    h('p', { class: 'clarify-lead' }, CLARIFY_LEAD),
+    h('ul', { class: 'clarify-list' }, c.options.map((label, i) => h('li', {},
+      h('button', { type: 'button', class: 'clarify-opt', onclick: () => chooseClarify(c.answerId, i) }, label)))),
+    clarifyTimer(c),
+    h('p', { class: 'clarify-note' }, '当てはまるものが無いときは、言い方を変えてもう一度チャットに入力してください。'),
+    h('div', { class: 'rules-actions' }, close),
+  );
+  close.addEventListener('click', () => dlg.close());
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  dlg.querySelector('.clarify-opt')?.focus();
+}
+const closeClarifyPopup = (answerId) => {
+  const dlg = document.querySelector('#clarifyDialog');
+  if (dlg && (!answerId || dlg.dataset.answer === answerId)) dlg.close();
+};
 function clarifyBox(c) {
   const live = ui.clarifying.has(c.answerId) && remain(c.expiresAt) > 0;
   const box = h('div', { class: 'clarify-box', 'data-clarify': c.answerId });
@@ -472,12 +500,14 @@ function onClarifyStart(c) {
   ui.clarifyMine = c;
   playVoice('clarify');
   renderAnswerArea();
+  openClarifyPopup(c);
 }
 function onClarifyEnd({ answerId, result }) {
   ui.clarifying.delete(answerId);
   chatLog.querySelectorAll(`[data-clarify="${CSS.escape(answerId)}"]`).forEach((el) => {
     el.replaceChildren(h('span', { class: 'clarify-done' }, `（${CLARIFY_END[result] || '確認は終了しました'}）`));
   });
+  closeClarifyPopup(answerId);
   if (ui.clarifyMine?.answerId === answerId) {
     ui.clarifyMine = null;
     if (result === 'expired') showNav({ text: '残念ですがご質問の意図を正しく理解できませんでした。再度ご質問をお願いします。', kind: 'error' });
@@ -485,7 +515,7 @@ function onClarifyEnd({ answerId, result }) {
   }
 }
 async function chooseClarify(answerId, choice) {
-  document.querySelectorAll(`[data-clarify="${CSS.escape(answerId)}"] button, .clarify-card button`).forEach((b) => { b.disabled = true; });
+  document.querySelectorAll(`[data-clarify="${CSS.escape(answerId)}"] button, .clarify-card button, #clarifyDialog .clarify-opt`).forEach((b) => { b.disabled = true; });
   try {
     const r = await post('/api/clarify', { answerId, clientId, choice });
     onAsked(r);
@@ -500,13 +530,14 @@ function renderClarifyCard(c) {
   const title = h('h3', { class: 'a-title' });
   answerContent.replaceChildren(h('div', { class: 'clarify-card' },
     title,
-    h('p', { class: 'slide-lead' }, 'ドリペディアDBで、質問にぴったりの情報を見つけられませんでした。近いものを選んでください。'),
+    h('p', { class: 'slide-lead' }, CLARIFY_LEAD),
     clarifyButtons(c, 'clarify-opts is-card')));
   decodeText(title, 'こういう質問ですか？');
 }
 // 残り時間の表示（1秒ごと）。0になったら、本人の画面では取り消しとして扱う（サーバー側でも取り消される）
 setInterval(() => {
-  document.querySelectorAll('[data-expires]').forEach((el) => { el.textContent = mmss(remain(el.dataset.expires)); });
+  document.querySelectorAll('[data-expires]').forEach((el) => { el.textContent = remain(el.dataset.expires); });
+  document.querySelectorAll('[data-timer]').forEach((el) => { el.hidden = remain(el.dataset.timer) > TIMER_SHOW_SEC; });
   for (const [id, exp] of ui.clarifying) if (remain(exp) <= 0) onClarifyEnd({ answerId: id, result: 'expired' });
 }, 1000);
 
@@ -561,6 +592,7 @@ function connect() {
     }
     chatLog.replaceChildren();
     s.chat.forEach(addChat);
+    if (ui.clarifyMine) openClarifyPopup(ui.clarifyMine);
     chatLog.scrollTop = chatLog.scrollHeight;
     // 入室したとき（ページを開いたとき）は、JES が自己紹介してから挨拶する。
     // 本人の画面にだけ表示する（全員に流すと、誰かが入るたびにナビゲーションが流れてしまうため）。
