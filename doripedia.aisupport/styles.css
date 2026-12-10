@@ -202,6 +202,16 @@ button, input { font: inherit; color: inherit; }
 .faq button:hover, .faq button:focus-visible { border-color: var(--cyan); box-shadow: var(--glow); outline: none; }
 .faq .a-num { font-size: 18px; padding: 8px 0; }
 .faq button span:last-child { padding: 10px 14px; }
+.faq .topic-head { grid-template-columns: 44px 1fr auto; }
+.faq .topic-head span:last-child { padding: 10px 14px 10px 8px; }
+.topic-name { display: grid; gap: 6px; padding: 9px 4px 9px 14px; min-width: 0; }
+.topic-bar { display: block; height: 4px; border-radius: 2px; background: rgba(120, 200, 255, 0.12); overflow: hidden; }
+.topic-bar span { display: block; height: 100%; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+.topic-count { color: var(--cyan); font-size: 14px; white-space: nowrap; }
+.topic-row.is-open .topic-head { border-color: var(--cyan); }
+.topic-qs { list-style: none; margin: 6px 0 2px; padding: 0 0 0 44px; display: grid; gap: 4px; }
+.topic-qs a { display: block; padding: 6px 10px; border-left: 2px solid var(--cyan-dim); color: #d7ecfa; font-size: 14px; text-decoration: none; overflow-wrap: anywhere; }
+.topic-qs a:hover, .topic-qs a:focus-visible { border-left-color: var(--cyan); color: #fff; outline: none; }
 
 /* 処理中 */
 .proc { display: grid; gap: 14px; padding-top: 8px; }

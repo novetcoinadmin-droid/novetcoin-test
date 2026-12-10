@@ -14,15 +14,6 @@ const $ = (sel) => document.querySelector(sel);
 const ICON_USER = ICON.user;
 const ICON_BOT = ICON.bot;
 
-// よくある質問の例：押すとそのまま質問になるので、ドリペディアDBで実際に答えられることを確かめた質問だけを置く
-// （本番で回答を確認済み。公式FAQ・ゲーム内のスキル画面・GENSOwiki・攻略サイトの情報で答える）
-const FAQ = [
-  '禍風一閃の効果は？',
-  '友達と同じマップで遊ぶ方法は？',
-  'コルキア大空洞に出るモンスターは？',
-  'グングニルの専用スキルは？',
-  'スマホ版が起動できないときは？',
-];
 
 // ---------------------------------------------------------------- 状態
 const ui = {
@@ -185,6 +176,39 @@ async function renderHotSlide() {
   }
 }
 
+// よくある質問の系統：これまでの質問を系統別に集計（押しても質問にはせず、その系統の最近の質問を開く）
+let openTopic = null;
+function holdSlide() { // 押してから15秒は、その表示のまま（表示は作り直さない）
+  if (!slideTimer) return;
+  stopSlides();
+  slideTimer = setInterval(() => { slideIndex = (slideIndex + 1) % SLIDES.length; renderSlide(); }, SLIDE_MS);
+}
+function topicSection() {
+  const list = h('ol', { class: 'topic-list' }, h('li', { class: 'hot-mini-empty' }, '読み込み中…'));
+  const draw = (topics) => {
+    if (!topics.length) return list.replaceChildren(h('li', { class: 'hot-mini-empty' }, 'まだ質問がありません。'));
+    const max = Math.max(...topics.map((t) => t.count));
+    list.replaceChildren(...topics.slice(0, 8).map((t, i) => {
+      const open = openTopic === t.id;
+      return h('li', { class: `topic-row${open ? ' is-open' : ''}` },
+        h('button', { type: 'button', class: 'topic-head', 'aria-expanded': String(open),
+          onclick: () => { openTopic = open ? null : t.id; draw(topics); holdSlide(); } },
+          h('span', { class: 'a-num' }, i + 1),
+          h('span', { class: 'topic-name' }, `${t.label}系の質問`,
+            h('span', { class: 'topic-bar' }, h('span', { style: `width:${Math.round((t.count / max) * 100)}%` }))),
+          h('span', { class: 'topic-count' }, `${t.count}件`)),
+        open ? h('ul', { class: 'topic-qs' }, t.questions.map((q) => h('li', {},
+          h('a', { href: `#/board/${q.id}` }, q.text)))) : null);
+    }));
+  };
+  apiFetch('/api/board/topics').then((r) => r.json()).then(({ topics }) => draw(topics || []))
+    .catch(() => list.replaceChildren(h('li', { class: 'hot-mini-empty' }, '集計を読み込めませんでした。')));
+  return h('section', { class: 'box faq' },
+    h('h3', {}, 'よくある質問の系統'),
+    h('p', { class: 'slide-lead' }, 'これまでにAIサポートへ寄せられた質問を、系統別にリアルタイムで集計しています。押すと、その系統の最近の質問（掲示板）を表示します。'),
+    list);
+}
+
 function renderIdle() {
   $('#answerId').textContent = '回答ID : -';
   answerContent.replaceChildren(
@@ -196,12 +220,7 @@ function renderIdle() {
         h('p', {}, '元素騎士に関する疑問・攻略・アイテム・NFTなど、気になることを何でもご質問ください。ドリペディアDBと情報ソースをもとに、AIが分かりやすく回答します。'),
       ),
     ),
-    h('section', { class: 'box faq' },
-      h('h3', {}, 'よくある質問の例'),
-      h('ol', {}, FAQ.map((q, i) => h('li', {},
-        h('button', { type: 'button', onclick: () => ask(q) }, h('span', { class: 'a-num' }, i + 1), h('span', {}, q)),
-      ))),
-    ),
+    topicSection(),
     h('section', { class: 'box' },
       h('h3', {}, '参照情報（ソース）'),
       h('ul', {},
