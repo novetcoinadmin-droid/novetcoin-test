@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="元素騎士オンラインを課金せずに進めたい人向けの攻略情報。基本職の選び方、無課金で手に入る装備、竜のコインでのSR装備集め、上級ドラゴンタワーの壁までをまとめました（非公式ファンサイト・ドリペディア）。">
 <link rel="icon" href="../../img/nav-face.jpg">
+<link rel="canonical" href="https://novetcoin.com/doripedia.aisupport/guide/free-to-play/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ドリペディア（元素騎士オンライン ファンサイト）">
+<meta property="og:title" content="どうしても無課金で進めたい場合（攻略難易度★★★★★★）｜ドリペディア 元素騎士オンライン攻略情報">
+<meta property="og:description" content="元素騎士オンラインを課金せずに進めたい人向けの攻略情報。基本職の選び方、無課金で手に入る装備、竜のコインでのSR装備集め、上級ドラゴンタワーの壁まで。">
+<meta property="og:url" content="https://novetcoin.com/doripedia.aisupport/guide/free-to-play/">
+<meta property="og:image" content="https://novetcoin.com/doripedia.aisupport/img/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <title>どうしても無課金で進めたい場合（攻略難易度★★★★★★）｜ドリペディア 元素騎士オンライン攻略情報</title>
 <style>
   :root {
@@ -148,6 +156,45 @@
   .nav button:hover { background: rgba(255,255,255,.22); }
   .back { position: fixed; top: 12px; left: 16px; z-index: 5; color: #e9e3ff; font-size: 14px; font-weight: 700; text-decoration: none; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 6px 12px; }
   .back:hover { background: rgba(255,255,255,.22); }
+  /* スマホ（縦長の画面）：スライドを縦に並べて、スクロールで読む */
+  @media (max-width: 760px), (orientation: portrait) and (max-width: 1024px) {
+    html, body { height: auto; }
+    body { background: #2b2740; }
+    .stage { position: static; overflow: visible; padding: 56px 10px 24px; }
+    .deck { position: static; width: auto; height: auto; transform: none !important; display: flex; flex-direction: column; gap: 14px; }
+    .slide { position: relative; display: flex !important; animation: none; padding: 28px 20px 40px; border-radius: 12px; }
+    .slide::before { inset: 8px; }
+    .nav { display: none; }
+    h2 { font-size: 24px; margin-bottom: 16px; }
+    h2 small { display: block; margin: 4px 0 0; font-size: 15px; }
+    .kicker { font-size: 14px; }
+    .lead { font-size: 16px; }
+    .cover { padding-top: 34px; }
+    .cover h1 { font-size: 34px; }
+    .cover .step-badge { font-size: 15px; }
+    .cover .jobs-strip { position: static; margin: 22px auto 10px; transform: none; grid-template-columns: repeat(2, 1fr); width: 100%; }
+    .cover .jobs-strip img { width: 100%; }
+    .grow { flex: none; }
+    .cards, .two, .vs, .stats, .road, .jobd, .skill-grid, .slide .grow[style*="grid-template-columns"], .slide [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+    .cards.jobs { grid-template-columns: 1fr 1fr !important; }
+    .vs .mid { padding: 4px 0; }
+    .card { padding: 14px 16px !important; }
+    .card h3 { font-size: 19px !important; }
+    .card p, .card li, .feat li { font-size: 15.5px !important; }
+    .job p { font-size: 13.5px !important; }
+    .road .stop { min-height: 0; margin-right: 0; margin-bottom: 22px; }
+    .road .stop:not(:last-child)::after { right: auto; left: 50%; top: auto; bottom: -22px; transform: translateX(-50%); border: 10px solid transparent; border-top: 12px solid var(--gold-2); }
+    .jobd .side img { max-height: none; }
+    .stat .v { font-size: 34px; }
+    table { font-size: 15px; }
+    .shot { max-height: none !important; height: auto !important; width: 100% !important; }
+    .big-num, .card .big-num { font-size: 40px; }
+    .callout { font-size: 17px; padding: 18px; }
+    .foot { position: static; margin-top: 18px; left: auto; right: auto; }
+    .back { position: fixed; background: #3a3560; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+    table th:last-child, table td:last-child { display: none; }
+    td.num { white-space: nowrap; }
+  }
   @media print {
     html, body { background: #fff; }
     .stage { position: static; display: block; }
@@ -339,7 +386,7 @@
         <span class="tag gold">少し課金するなら</span><h3 style="margin-top:10px">初心者応援ガチャ</h3>
         <img class="shot" src="assets/beginner-gacha.webp" alt="初心者応援ガチャの画面" style="margin:6px 0 10px">
         <p style="font-size:17px"><b>M</b>（課金で手に入るゲーム内ポイント）で引く。1回300M・5回1,500M・10回3,000M。SR装備が手に入る。</p>
-        <p style="font-size:14px;color:var(--sub);margin-top:6px">※このガチャの装備・アイテムはNFTにできない。期間・内容は時期で変わる（画面はvol.10）。</p>
+        <p style="font-size:14px;color:var(--sub);margin-top:6px">※このガチャの装備・アイテムはNFTにできない。期間・内容は時期で変わる（2026年12月時点の画面・vol.10）。</p>
       </div>
     </div>
     <div class="foot"><span>画面：ゲーム内のメニュー・ブック・ガチャ</span><span>10</span></div>
@@ -465,6 +512,7 @@
     history.replaceState(null, '', `#${i + 1}`);
   }
   function fit() {
+    if (matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1024px)').matches) { document.getElementById('deck').style.transform = ''; return; }
     const s = Math.min(innerWidth / 1320, (innerHeight - 50) / 760);
     document.getElementById('deck').style.transform = `translate(-50%, -50%) scale(${s})`;
   }
