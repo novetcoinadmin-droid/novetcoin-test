@@ -48,6 +48,16 @@
         </div>
       </div>
       <nav class="tabs" aria-label="メインメニュー">
+        <!-- 攻略情報（プルダウン）：攻略ページへのリンク -->
+        <div class="tab-menu" id="guideMenu">
+          <button class="tab" type="button" id="guideMenuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="guideMenuList">
+            <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5Z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg>
+            攻略情報<span class="tab-caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="tab-drop" id="guideMenuList" hidden>
+            <a href="guide/free-to-play/">どうしても無課金で進めたい場合<small>ゲーム攻略難易度：★★★★★★</small></a>
+          </div>
+        </div>
         <a class="tab" href="" data-view="support">
           <svg viewBox="0 0 24 24"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="2.5" y="13" width="4" height="6" rx="1.5"/><rect x="17.5" y="13" width="4" height="6" rx="1.5"/><path d="M20 19c0 1.5-2 2.5-5 2.5"/></svg>
           AIサポート

@@ -723,6 +723,18 @@ function route() {
   if (view === 'admin') adminView.show();
 }
 addEventListener('hashchange', route);
+
+// 攻略情報のプルダウン（押すと開く。外を押す・Escで閉じる）
+{
+  const btn = $('#guideMenuBtn');
+  const list = $('#guideMenuList');
+  if (btn && list) {
+    const set = (open) => { list.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
+    btn.addEventListener('click', (e) => { e.stopPropagation(); set(list.hidden); });
+    document.addEventListener('click', (e) => { if (!list.hidden && !$('#guideMenu').contains(e.target)) set(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !list.hidden) { set(false); btn.focus(); } });
+  }
+}
 // スマホ：「AI結果を見る」で最上部（AI回答ウインドウ）に戻る
 $('#seeAnswer').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 $('#boardBack').addEventListener('click', () => { location.hash = '#/board'; });

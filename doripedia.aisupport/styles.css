@@ -58,6 +58,18 @@ button, input { font: inherit; color: inherit; }
 }
 .tab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .tab .flame { fill: #ff5a3c; stroke: #ffb38a; }
+/* 攻略情報のプルダウン */
+.tab-menu { position: relative; display: inline-flex; }
+.tab-menu > .tab { font-family: inherit; color: inherit; }
+.tab-caret { font-size: 0.75em; margin-left: 2px; opacity: 0.8; }
+.tab-drop {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; min-width: 320px;
+  background: rgba(8, 24, 46, 0.97); border: 1.5px solid var(--cyan); border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); padding: 6px;
+}
+.tab-drop a { display: block; padding: 12px 14px; border-radius: 8px; color: #fff; text-decoration: none; font-weight: 700; font-size: 16px; line-height: 1.4; }
+.tab-drop a small { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: #ffd76a; letter-spacing: 0.05em; }
+.tab-drop a:hover, .tab-drop a:focus-visible { background: rgba(10, 70, 110, 0.9); outline: none; }
 .tab.is-active {
   border-color: var(--cyan); background: rgba(10, 60, 90, 0.75);
   box-shadow: var(--glow), inset 0 0 20px rgba(62, 232, 255, 0.25);
@@ -734,8 +746,15 @@ select:disabled { opacity: 0.5; }
   .brand-icon { width: 32px; height: 32px; }
   .brand h1 { font-size: clamp(15px, 4.6vw, 19px); white-space: nowrap; }
   .brand-sub { display: none; }
-  .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; flex-wrap: nowrap;
-    border: 1.5px solid rgba(110, 160, 255, 0.45); border-radius: 10px; overflow: hidden; }
+  .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; flex-wrap: nowrap;
+    border: 1.5px solid rgba(110, 160, 255, 0.45); border-radius: 10px; overflow: visible; }
+  .tab-menu { display: flex; }
+  .tab-menu > .tab { width: 100%; }
+  .tab-drop { position: fixed; left: 8px; right: 8px; top: auto; min-width: 0; margin-top: 50px; }
+  .tab-menu + .tab { border-left: 1px solid rgba(110, 160, 255, 0.35); }
+  /* 4つ並ぶので、スマホではアイコンを出さず文字だけにする */
+  .tabs .tab svg { display: none; }
+  .tabs .tab { font-size: clamp(11px, 3.3vw, 13.5px); padding: 6px 1px; }
   .tab { justify-content: center; gap: 4px; min-height: 42px; padding: 6px 2px; font-size: clamp(11.5px, 3.5vw, 13.5px);
     border: 0; border-radius: 0; box-shadow: none; white-space: nowrap; }
   .tab + .tab { border-left: 1px solid rgba(110, 160, 255, 0.35); }

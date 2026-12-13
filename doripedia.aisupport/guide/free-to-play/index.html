@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="元素騎士オンラインを課金せずに進めたい人向けの攻略情報。基本職の選び方、無課金で手に入る装備、竜のコインでのSR装備集め、上級ドラゴンタワーの壁までをまとめました（非公式ファンサイト・ドリペディア）。">
+<link rel="icon" href="../../img/nav-face.jpg">
+<title>どうしても無課金で進めたい場合（攻略難易度★★★★★★）｜ドリペディア 元素騎士オンライン攻略情報</title>
+<style>
+  :root {
+    --paper: #fffdf4;
+    --paper-2: #f6eed3;
+    --line: #e6d9a8;
+    --gold: #b97d00;
+    --gold-2: #d9a520;
+    --brown: #5a3b10;
+    --ink: #2d2416;
+    --sub: #7a6a4a;
+    --navy: #35315a;
+    --red: #b8432f;
+    --green: #3f7a3a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #2b2740; font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif; color: var(--ink); }
+  .stage { position: fixed; inset: 0; overflow: hidden; }
+  .deck { position: absolute; left: 50%; top: calc(50% - 20px); width: 1280px; height: 720px; transform-origin: center; }
+  .slide {
+    position: absolute; inset: 0; display: none; flex-direction: column;
+    background: var(--paper); border-radius: 14px; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,.45);
+    padding: 54px 72px 64px;
+  }
+  .slide.is-active { display: flex; animation: fade .35s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .slide::before { content: ""; position: absolute; inset: 14px; border: 3px double var(--line); border-radius: 10px; pointer-events: none; }
+  .kicker { font-size: 18px; font-weight: 700; color: var(--gold); letter-spacing: .08em; margin: 0 0 6px; }
+  h1, h2 { margin: 0; color: var(--brown); line-height: 1.25; }
+  h2 { font-size: 40px; margin-bottom: 26px; }
+  h2 small { font-size: 22px; color: var(--sub); font-weight: 600; margin-left: 10px; }
+  p { margin: 0; }
+  .lead { font-size: 22px; color: var(--sub); line-height: 1.6; }
+  .grow { flex: 1; min-height: 0; }
+  .foot { position: absolute; left: 72px; right: 72px; bottom: 24px; display: flex; justify-content: space-between; font-size: 13px; color: #a8987a; }
+
+  /* 表紙 */
+  .cover { background: radial-gradient(1200px 600px at 80% 20%, #fff7da 0%, var(--paper) 55%), var(--paper); justify-content: center; }
+  .cover h1 { font-size: 64px; letter-spacing: .02em; }
+  .cover .step-badge { align-self: flex-start; display: inline-block; background: var(--gold); color: #fff; font-weight: 800; font-size: 22px; padding: 6px 18px; border-radius: 999px; margin-bottom: 18px; }
+  .cover .lead { margin-top: 22px; max-width: 620px; }
+  .cover .jobs-strip { position: absolute; right: 48px; top: 50%; margin-top: -150px; display: grid; grid-template-columns: repeat(2, 210px); gap: 10px; transform: rotate(-2deg); }
+  .cover .jobs-strip img { width: 210px; border-radius: 8px; box-shadow: 0 6px 18px rgba(90,59,16,.18); }
+
+  /* カード */
+  .cards { display: grid; gap: 18px; align-content: center; }
+  .card { background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .card h3 { margin: 0 0 10px; font-size: 25px; color: var(--brown); }
+  .card p, .card li { font-size: 19px; line-height: 1.65; }
+  .two .card, .summary .card, .cards.wide .card { padding: 24px 26px; }
+  .card ul { margin: 0; padding-left: 1.1em; }
+  .tag { display: inline-block; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--paper-2); color: var(--brown); margin-right: 6px; }
+  .tag.gold { background: var(--gold); color: #fff; }
+  .tag.red { background: var(--red); color: #fff; }
+  .tag.green { background: var(--green); color: #fff; }
+
+  /* 職業 */
+  .jobs { grid-template-columns: repeat(4, 1fr); }
+  .job img { width: 100%; border-radius: 8px; display: block; margin-bottom: 10px; }
+  .job .to { margin-top: 8px; background: var(--gold); color: #fff; font-weight: 700; text-align: center; border-radius: 6px; padding: 6px; font-size: 15px; }
+  .job p { font-size: 15px; }
+
+  /* スキル表 */
+  .skill-grid { grid-template-columns: repeat(2, 1fr); }
+  .skill { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: center; }
+  .skill img { width: 120px; border-radius: 8px; }
+  .skill b { color: var(--gold); }
+  .note { font-size: 14px; color: var(--sub); margin-top: 14px; }
+
+  /* 職業ごと */
+  .jobd { display: grid; grid-template-columns: 330px 1fr; gap: 28px; align-items: start; }
+  .jobd .side img { width: 100%; max-height: 200px; object-fit: cover; border-radius: 10px; border: 2px solid var(--line); display: block; }
+  .stat-box { margin-top: 10px; background: var(--navy); color: #fff; border-radius: 12px; padding: 14px 18px; }
+  .stat-box .t { font-size: 14px; opacity: .8; margin-bottom: 6px; }
+  .stat-box .row { display: inline-flex; align-items: center; gap: 8px; font-size: 21px; font-weight: 800; margin: 2px 18px 2px 0; }
+  .stat-box .mark { width: 38px; text-align: center; color: #ffd76a; font-size: 26px; }
+  .feat { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .feat li { background: #fff; border: 2px solid var(--line); border-left: 6px solid var(--gold-2); border-radius: 10px; padding: 14px 18px; font-size: 20px; line-height: 1.6; }
+  .feat li.warn { border-left-color: var(--red); }
+  .feat li b { color: var(--brown); }
+  .feat small { display: block; font-size: 16px; color: var(--sub); margin-top: 2px; }
+
+  .tight .card { padding: 14px 18px; }
+  .tight .card p { font-size: 17px; line-height: 1.55; }
+  .tight .card h3 { font-size: 22px; }
+
+  .must-box { margin-top: 12px; background: #fff; border: 2px solid var(--gold-2); border-radius: 12px; padding: 10px 14px; }
+  .must-box .t { font-size: 13px; font-weight: 800; color: var(--gold); margin-bottom: 4px; }
+  .must-box p { font-size: 15px; line-height: 1.55; }
+  .must-box b { color: var(--brown); }
+
+  /* 道のり */
+  .road { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; align-items: stretch; align-content: center; margin-top: 6px; }
+  .road .stop { min-height: 300px; display: flex; flex-direction: column; }
+  .road .time { margin-top: auto !important; padding-top: 10px; }
+  .road .stop { position: relative; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 16px 14px 14px; margin-right: 26px; }
+  .road .stop:last-child { margin-right: 0; border-color: var(--red); }
+  .road .stop:not(:last-child)::after { content: ""; position: absolute; right: -24px; top: 50%; border: 11px solid transparent; border-left: 14px solid var(--gold-2); transform: translateY(-50%); }
+  .road .no { width: 34px; height: 34px; border-radius: 50%; background: var(--gold); color: #fff; font-weight: 800; display: grid; place-items: center; margin-bottom: 8px; }
+  .road .stop:last-child .no { background: var(--red); }
+  .road h3 { font-size: 21px; margin: 0 0 6px; color: var(--brown); }
+  .road p { font-size: 16px; line-height: 1.55; color: var(--ink); }
+  .road .time { margin-top: 10px; font-size: 14px; font-weight: 700; color: var(--gold); }
+  .road .stop:last-child .time { color: var(--red); }
+
+  /* 数字 */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 18px; }
+  .stat { background: var(--navy); color: #fff; border-radius: 12px; padding: 18px 20px; }
+  .stat .v { font-size: 44px; font-weight: 800; color: #ffd76a; line-height: 1.1; }
+  .stat .v small { font-size: 20px; color: #fff; margin-left: 4px; }
+  .stat .k { font-size: 15px; opacity: .85; margin-top: 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: 18px; background: #fff; border-radius: 10px; overflow: hidden; }
+  th, td { padding: 10px 14px; border-bottom: 1px solid var(--paper-2); text-align: left; }
+  th { background: var(--paper-2); color: var(--brown); font-size: 15px; }
+  td.num { font-weight: 800; color: var(--brown); }
+  .bar { height: 12px; background: var(--gold-2); border-radius: 6px; }
+  tr.off td { color: #b3a58a; }
+  tr.off .bar { background: #e2d7bb; }
+
+  /* 2列 */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+  .shot { width: 100%; border-radius: 10px; border: 2px solid var(--line); display: block; }
+  .card .big-num, .big-num { font-size: 56px; font-weight: 800; color: var(--gold); line-height: 1; }
+
+  /* 比べる */
+  .vs { display: grid; grid-template-columns: 1fr 70px 1fr; align-items: center; }
+  .vs .card { padding: 26px 28px; }
+  .vs .card h3 { font-size: 26px; }
+  .vs .card li { font-size: 19px; }
+  .vs .mid { text-align: center; font-size: 30px; font-weight: 800; color: var(--gold); }
+
+  /* まとめ */
+  .summary { background: radial-gradient(900px 500px at 20% 10%, #fff7da, var(--paper) 60%); }
+  .callout { background: var(--navy); color: #fff; border-radius: 14px; padding: 24px 28px; font-size: 22px; line-height: 1.65; }
+  .callout b { color: #ffd76a; }
+
+  /* 操作 */
+  .nav { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; color: #e9e3ff; font-size: 14px; }
+  .nav button { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 6px 14px; font-size: 14px; cursor: pointer; }
+  .nav button:hover { background: rgba(255,255,255,.22); }
+  .back { position: fixed; top: 12px; left: 16px; z-index: 5; color: #e9e3ff; font-size: 14px; font-weight: 700; text-decoration: none; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 6px 12px; }
+  .back:hover { background: rgba(255,255,255,.22); }
+  @media print {
+    html, body { background: #fff; }
+    .stage { position: static; display: block; }
+    .deck { transform: none !important; width: auto; height: auto; }
+    .slide { position: relative; display: flex !important; width: 1280px; height: 720px; page-break-after: always; box-shadow: none; animation: none; }
+    .nav, .back { display: none; }
+  }
+</style>
+</head>
+<body>
+<a class="back" href="../../">← ドリペディアに戻る</a>
+<div class="stage"><div class="deck" id="deck">
+
+  <!-- 1 表紙 -->
+  <section class="slide cover">
+    <span class="step-badge">ゲーム攻略難易度 ★★★★★★</span>
+    <h1>どうしても<br>無課金で進めたい場合</h1>
+    <p class="lead">元素騎士オンラインを課金せずに遊んだときの「進め方」と「どこで壁にぶつかるか」をまとめました。</p>
+    <div class="jobs-strip">
+      <img src="assets/job-fighter.webp" alt="ファイター">
+      <img src="assets/job-wizard.webp" alt="ウィザード">
+      <img src="assets/job-cleric.webp" alt="クレリック">
+      <img src="assets/job-thief.webp" alt="シーフ">
+    </div>
+    <div class="foot"><span>ドリペディア 攻略情報</span><span>ドリペディア</span></div>
+  </section>
+
+  <!-- 6 道のり -->
+  <section class="slide">
+    <p class="kicker">まず全体像</p>
+    <h2>無課金の道のり</h2>
+    <div class="road grow">
+      <div class="stop"><div class="no">1</div><h3>はじめる</h3><p>無課金なら、ブック装備（グローヴィ系など）を集める。<br><span style="font-size:14px;color:var(--sub)">少し課金するなら初心者応援ガチャ</span></p><div class="time">まずはここから</div></div>
+      <div class="stop"><div class="no">2</div><h3>初級DT</h3><p>自分の職業のR装備を狙う。出た装備で職業を決めるのもあり。</p><div class="time">R装備はLv20から</div></div>
+      <div class="stop"><div class="no">3</div><h3>中級DTまで</h3><p>R装備＋ブック装備で、火力職と回復役がいれば回れる。</p><div class="time">竜のコイン 月500枚前後</div></div>
+      <div class="stop"><div class="no">4</div><h3>SR装備をそろえる</h3><p>竜のコインでSRに交換。1部位1,000〜1,200枚。</p><div class="time">全部位で8〜10ヶ月</div></div>
+      <div class="stop"><div class="no">!</div><h3>上級の壁</h3><p>全部位SR・強化30・バランスPTで、ようやく1回20分近く。</p><div class="time">完全無課金PTではほぼ無理</div></div>
+    </div>
+    <div class="foot"><span>どうしても無課金で進めたい場合</span><span>2</span></div>
+  </section>
+
+  <!-- 2 基本職 -->
+  <section class="slide">
+    <p class="kicker">まずは職業えらび</p>
+    <h2>4つの基本職<small>はじめに1つを選ぶ</small></h2>
+    <div class="cards jobs grow">
+      <div class="card job"><img src="assets/job-fighter.webp" alt="ファイター"><p>剣の物理攻撃と高い防御力・HP。盾でガードできる、いちばんタフな戦士。</p><div class="to">転職：ガーディアン／マジックナイト</div></div>
+      <div class="card job"><img src="assets/job-wizard.webp" alt="ウィザード"><p>攻撃魔法の使い手。弱点属性で大ダメージを狙えるが、防御力・HPはかなり低い。</p><div class="to">転職：ウォーロック／マジックナイト</div></div>
+      <div class="card job"><img src="assets/job-cleric.webp" alt="クレリック"><p>回復魔法と強化魔法で戦いを支える聖職者。光魔法で攻撃もできる。</p><div class="to">転職：ビショップ／モンク</div></div>
+      <div class="card job"><img src="assets/job-thief.webp" alt="シーフ"><p>素早さで攻撃を避けながら戦う短剣使い。HP・防御は低めで、攻撃スキルが多彩。</p><div class="to">転職：アサシン／モンク</div></div>
+    </div>
+    <div class="foot"><span>画像・職業の説明：元素騎士オンライン公式サイトより</span><span>3</span></div>
+  </section>
+
+  <!-- 2b 職業ごとの特徴 -->
+  <section class="slide">
+    <p class="kicker">職業の特徴 1／4</p>
+    <h2>ファイター<small>序盤の殲滅力はかなり高い</small></h2>
+    <div class="jobd grow">
+      <div class="side">
+        <img src="assets/job-fighter.webp" alt="ファイター">
+        <div class="stat-box">
+          <div class="t">Lvアップ時のステータス配分（序盤）</div>
+          <div class="row"><span class="mark">◎</span>腕力</div>
+          <div class="row"><span class="mark">△</span>器用</div>
+        </div>
+        <div class="must-box"><div class="t">必ず覚えたいスキル</div><p><b>スラッシュ</b>Lv5（滅多斬り）／<b>破気撃</b>Lv5で<b>血獄撃</b>／<b>挑発</b>／<b>カウンターアタック</b></p></div>
+      </div>
+      <ul class="feat">
+        <li><b>物理攻撃職</b>。スキルのクールタイムが短く、HPを消費するスキルもある。</li>
+        <li>序盤の<b>敵の殲滅力はかなり高い</b>。</li>
+        <li><b>バーストスキル</b>は、近くのPT全員の攻撃力・魔法攻撃力を上げる。非常に優秀。</li>
+        <li><b>血獄撃</b>はファイター最大の攻撃スキル。<small>破気撃をLv5にすると血獄撃になる</small></li>
+      </ul>
+    </div>
+    <div class="foot"><span>どうしても無課金で進めたい場合</span><span>4</span></div>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">職業の特徴 2／4</p>
+    <h2>シーフ<small>デバフと急所攻撃</small></h2>
+    <div class="jobd grow">
+      <div class="side">
+        <img src="assets/job-thief.webp" alt="シーフ">
+        <div class="stat-box">
+          <div class="t">Lvアップ時のステータス配分（序盤）</div>
+          <div class="row"><span class="mark">◎</span>腕力</div>
+          <div class="row"><span class="mark">△</span>器用</div>
+        </div>
+        <div class="must-box"><div class="t">必ず覚えたいスキル</div><p><b>急所攻撃</b>Lv4まで／<b>疾風の陣</b>Lv5で<b>砂嵐の陣</b></p></div>
+      </div>
+      <ul class="feat">
+        <li><b>デバフ系</b>のスキルが多い。火力の主役は<b>急所攻撃</b>。</li>
+        <li>先に<b>モンク</b>で<b>鉄拳</b>を継承しておくと楽。</li>
+        <li><b>砂嵐の陣</b>は、自分以外にも選んで付けられるバフ。<small>ウィザードなどの火力職に付けると、攻撃が外れにくくなり、クリティカルダメージの上限も上がる</small></li>
+      </ul>
+    </div>
+    <div class="foot"><span>どうしても無課金で進めたい場合</span><span>5</span></div>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">職業の特徴 3／4</p>
+    <h2>ウィザード<small>火力は全職業で最高クラス</small></h2>
+    <div class="jobd grow">
+      <div class="side">
+        <img src="assets/job-wizard.webp" alt="ウィザード">
+        <div class="stat-box">
+          <div class="t">Lvアップ時のステータス配分（序盤）</div>
+          <div class="row"><span class="mark">◎</span>知力</div>
+          <div class="row"><span class="mark">△</span>器用</div>
+        </div>
+        <div class="must-box"><div class="t">必ず覚えたいスキル</div><p><b>導きの光</b>Lv5で<b>導師の皆伝</b>／<b>ファイアボルト</b>Lv5で<b>ヘルフレイム</b>（Lv4止めもあり）</p></div>
+      </div>
+      <ul class="feat">
+        <li><b>導師の皆伝</b>：自分か他人を選んで、MPを回復＆魔法の火力をアップ。</li>
+        <li><b>ヘルフレイム</b>：1回で3回の多段ヒット。火力は全職業で最高に近い。ただし<b>詠唱時間がとても長い</b>。</li>
+        <li>育成中は、あえて<b>Lv4で止める</b>（ファイアボルトのまま）のもあり。</li>
+        <li class="warn">スキルのリセットには<b>15万Rのリセットの宝珠</b>が必要。火力を試したくてLv5に上げると、序盤のソロのレベル上げが少し大変に。<small>対策：詠唱速度が高い装備をマーケットプレイスなどで買う</small></li>
+      </ul>
+    </div>
+    <div class="foot"><span>どうしても無課金で進めたい場合</span><span>6</span></div>
+  </section>
+
+  <section class="slide">
+    <p class="kicker">職業の特徴 4／4</p>
+    <h2>クレリック<small>装備が強いとかなり強い</small></h2>
+    <div class="jobd grow">
+      <div class="side">
+        <img src="assets/job-cleric.webp" alt="クレリック">
+        <div class="stat-box">
+          <div class="t">Lvアップ時のステータス配分（序盤）</div>
+          <div class="row"><span class="mark">◎</span>知力</div>
+          <div class="row"><span class="mark">△</span>器用</div>
+        </div>
+        <div class="must-box"><div class="t">必ず覚えたいスキル</div><p><b>セルフヒール</b>／<b>守護の泡</b>／<b>サイレンス</b>を覚えて<b>ビショップ</b>に転職</p></div>
+      </div>
+      <ul class="feat">
+        <li>ほとんどのプレイヤーは<b>ビショップ</b>に転職してメインで使う。</li>
+        <li>それでもビショップで欲しい強力なスキルが多い。<small><b>セルフヒール</b>（詠唱が短い）／<b>守護の泡</b>（1回だけ大ダメージを半減するバリア）／<b>サイレンス</b>（一定確率で相手を沈黙させ、スキルを使わせない）</small></li>
+        <li class="warn">クレリックには<b>MP回復スキルがない</b>。装備がない無課金では育てるのが難しい。</li>
+        <li><b>ビショップ</b>は蘇生・MP回復・PT全員のHPアップ・足止めの魔法・攻撃魔法など、ほぼ万能に戦える。</li>
+      </ul>
+    </div>
+    <div class="foot"><span>どうしても無課金で進めたい場合</span><span>7</span></div>
+  </section>
+
+  <!-- 4 継承スキル -->
+  <section class="slide">
+    <p class="kicker">転職したら</p>
+    <h2>おすすめの継承スキル<small>一般的なおすすめ</small></h2>
+    <div class="cards skill-grid grow">
+      <div class="card"><h3>ファイター</h3><p>マジックナイトの<b style="color:var(--gold)">アロー3種</b>を継承。</p></div>
+      <div class="card"><h3>シーフ系</h3><p>シーフの<b style="color:var(--gold)">急所攻撃</b>、モンクの<b style="color:var(--gold)">鉄拳</b>・<b style="color:var(--gold)">瞑想</b>など。<br>ドラゴンタワー専門のアサシンは、普段の狩りには向かない前提。<br><span class="tag green">無課金で金策するなら</span>モンク（HPもMPも回復できる）。</p></div>
+      <div class="card"><h3>ウィザード系</h3><p>マジックナイトの<b style="color:var(--gold)">アローどれか2種</b>と、ウォーロックの<b style="color:var(--gold)">ドレイン</b>など（HPの回復手段）。</p></div>
+      <div class="card"><h3>ビショップ</h3><p>クレリックの<b style="color:var(--gold)">セルフヒール</b>・<b style="color:var(--gold)">守護の泡</b>・<b style="color:var(--gold)">サイレンス</b>。<br><span class="tag">個人的なおすすめ</span>金策用に、ドラグバスターなどを別に育てるのもあり。</p></div>
+    </div>
+    <div class="foot"><span>どうしても無課金で進めたい場合</span><span>8</span></div>
+  </section>
+
+  <!-- 5 レベル上げ -->
+  <section class="slide">
+    <p class="kicker">レベル上げのコツ</p>
+    <h2>ソロより、パーティ</h2>
+    <div class="vs grow">
+      <div class="card"><span class="tag">ソロ</span><h3 style="margin-top:10px">ワンパン狩りを意識する</h3><ul><li>装備の耐久力の消費が軽くなる</li><li>なにより、HP・MPの節約になる</li></ul></div>
+      <div class="mid">vs</div>
+      <div class="card" style="border-color:var(--gold)"><span class="tag gold">パーティ</span><h3 style="margin-top:10px">モンスターの多い場所でも大丈夫</h3><ul><li>ウィザード・ビショップ・モンクがいれば、HPとMPの両方を回復できる</li><li><b>効率は圧倒的にパーティが上</b></li></ul></div>
+    </div>
+    <p class="lead" style="margin-top:20px">今の元素騎士は、昔よりレベル上げがずっと簡単になっています。</p>
+    <div class="foot"><span>どうしても無課金で進めたい場合</span><span>9</span></div>
+  </section>
+
+  <!-- 5a 初心者応援ガチャとブック -->
+  <section class="slide">
+    <p class="kicker">はじめ方の2つの道</p>
+    <h2>ブック装備と、初心者応援ガチャ</h2>
+    <div class="grow" style="display:grid;grid-template-columns:210px 1fr 1fr;gap:22px;align-items:start">
+      <div>
+        <img class="shot" src="assets/menu.webp" alt="メニュー画面（ブック・ガチャ）">
+        <p style="font-size:14px;color:var(--sub);margin-top:8px;line-height:1.5">右上のメニューから「ブック」「ガチャ」を開く</p>
+      </div>
+      <div class="card" style="border-color:var(--green)">
+        <span class="tag green">無課金</span><h3 style="margin-top:10px">ブック</h3>
+        <img class="shot" src="assets/book-list.webp" alt="ブックの画面" style="margin:6px 0 10px">
+        <p style="font-size:17px">対象レベルごとのモンスター退治の目標。達成すると装備などがもらえる（グローヴィ系の装備もここ）。</p>
+        <p style="font-size:14px;color:var(--sub);margin-top:6px">※今はブックの報酬が画面に表示されない。</p>
+      </div>
+      <div class="card" style="border-color:var(--gold)">
+        <span class="tag gold">少し課金するなら</span><h3 style="margin-top:10px">初心者応援ガチャ</h3>
+        <img class="shot" src="assets/beginner-gacha.webp" alt="初心者応援ガチャの画面" style="margin:6px 0 10px">
+        <p style="font-size:17px"><b>M</b>（課金で手に入るゲーム内ポイント）で引く。1回300M・5回1,500M・10回3,000M。SR装備が手に入る。</p>
+        <p style="font-size:14px;color:var(--sub);margin-top:6px">※このガチャの装備・アイテムはNFTにできない。期間・内容は時期で変わる（画面はvol.10）。</p>
+      </div>
+    </div>
+    <div class="foot"><span>画面：ゲーム内のメニュー・ブック・ガチャ</span><span>10</span></div>
+  </section>
+
+  <!-- 5b 無課金のおすすめ装備 -->
+  <section class="slide">
+    <p class="kicker">初級DTの前に</p>
+    <h2>無課金でも手に入る、おすすめ装備</h2>
+    <div class="two grow" style="grid-template-columns: 1fr 1.1fr; align-items:center">
+      <div style="display:grid;grid-template-columns:1fr;gap:12px;justify-items:center">
+        <img class="shot" style="height:205px;width:auto" src="assets/glowy-staff.webp" alt="グローヴィスタッフの詳細画面">
+        <img class="shot" style="height:205px;width:auto" src="assets/glowy-sword.webp" alt="グローヴィソードの詳細画面">
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px" class="tight">
+        <div class="card" style="border-color:var(--gold)"><span class="tag gold">いちばんのおすすめ</span><h3 style="margin-top:10px">グローヴィ系の装備（R）</h3><p><b>エルロンド地下水路</b>のブックで手に入る（ブック「遺忘のエルロンド兵」対象L16〜 と思われる）。初級DTより前に手に入り、無課金で手に入る装備の中ではかなり強い。<br><span class="tag green">入手難易度は低い</span>パーティで入れば問題なし。<br><span style="font-size:15px;color:var(--sub)">初心者応援ガチャのSRよりは弱いけれど、無課金ならおすすめ。</span></p></div>
+        <div class="card"><span class="tag">ビショップ向け</span><h3 style="margin-top:10px">アテーリア草原北のサンゲイザー</h3><p>目玉のモンスター「バーミアイ」を倒し続けると出てくるスーパーモンスター「サンゲイザー」が、たまにR装備を落とす。</p></div>
+        <p style="font-size:17px;color:var(--red);font-weight:700">※どちらも、初級DTでドロップするR装備よりは弱い。初級DTに行けるまでのつなぎ。</p>
+        <p style="font-size:14px;color:var(--sub);line-height:1.6">※現在ブック関連は報酬が表示されないため、詳細なブック情報が足りていません。武器の情報からの一部推測になります。</p>
+      </div>
+    </div>
+    <div class="foot"><span>画面：ゲーム内のアイテム詳細（グローヴィソードは強化17の値）</span><span>11</span></div>
+  </section>
+
+  <!-- 7 装備のレベル -->
+  <section class="slide">
+    <p class="kicker">装備の話</p>
+    <h2>装備できるレベル</h2>
+    <div class="cards grow" style="grid-template-columns: repeat(3,1fr)">
+      <div class="card"><span class="tag">初級DTのR装備</span><p class="big-num" style="margin:14px 0 6px">Lv20〜</p><p>ドロップ率はそれなりに高いほう。最初の装備集めはここ。</p></div>
+      <div class="card"><span class="tag">竜のコインで交換するSR</span><p class="big-num" style="margin:14px 0 6px">Lv20〜</p><p>時間をかければ確実に手に入る。</p></div>
+      <div class="card" style="border-color:var(--gold)"><span class="tag gold">ドラゴンタワーでドロップするSR以上</span><p class="big-num" style="margin:14px 0 6px">Lv25〜</p><p>コイン交換のSRより<b>高性能</b>。</p></div>
+    </div>
+    <div class="foot"><span>どうしても無課金で進めたい場合</span><span>12</span></div>
+  </section>
+
+  <!-- 8 竜のコイン -->
+  <section class="slide">
+    <p class="kicker">いちばん確実な方法</p>
+    <h2>竜のコインを貯める<small>ドラゴンタワーでドロップ</small></h2>
+    <div class="stats">
+      <div class="stat"><div class="v">12〜20<small>枚／日</small></div><div class="k">初級・中級を4人PTで4回ずつ</div></div>
+      <div class="stat"><div class="v">約500<small>枚／月</small></div><div class="k">毎日続けた場合（360〜600枚）</div></div>
+      <div class="stat"><div class="v">約2<small>ヶ月</small></div><div class="k">SR装備1部位（1,000枚）</div></div>
+    </div>
+    <table>
+      <tr><th>塔</th><th>1回あたりの竜のコイン（目安）</th><th style="width:40%"></th></tr>
+      <tr><td>初級</td><td class="num">0〜3枚</td><td><div class="bar" style="width:30%"></div></td></tr>
+      <tr><td>中級</td><td class="num">1〜4枚</td><td><div class="bar" style="width:45%"></div></td></tr>
+      <tr class="off"><td>上級</td><td class="num">2〜5枚</td><td><div class="bar" style="width:62%"></div></td></tr>
+      <tr class="off"><td>超級</td><td class="num">3〜7枚</td><td><div class="bar" style="width:90%"></div></td></tr>
+    </table>
+    <p class="note">上級・超級は効率がいいけれど、完全無課金のパーティではほぼ回れません。</p>
+    <div class="foot"><span>どうしても無課金で進めたい場合</span><span>13</span></div>
+  </section>
+
+  <!-- 9 コインで交換 -->
+  <section class="slide">
+    <p class="kicker">貯めたコインで</p>
+    <h2>SR装備と交換する</h2>
+    <div class="two grow">
+      <img class="shot" style="max-height:520px;width:auto;margin:0 auto" src="assets/dragon-coin-exchange-top-list.webp" alt="竜のコイン交換の画面（一覧の上のほう）">
+      <div>
+        <div class="card" style="margin-bottom:16px"><h3>[竜のコイン交換] スカイル</h3><p>SR装備は<b>1部位 1,000〜1,200枚</b>。竜の職業（ドラゴン系）以外でも1,000枚が必要。</p></div>
+        <div class="card" style="margin-bottom:16px"><h3>気が遠くなるほど時間がかかる</h3><p>月500枚前後なら、1部位で約2ヶ月。<br>武器・頭・胴・足をそろえると <b>8〜10ヶ月</b>。</p></div>
+        <div class="card"><h3>ほかにも交換できる</h3><p>渾天結晶・硬磁結晶などの上限解放素材、ミスリル鉱、武神の加護・魔神の加護など。</p></div>
+      </div>
+    </div>
+    <div class="foot"><span>画面：ゲーム内の竜のコイン交換</span><span>14</span></div>
+  </section>
+
+  <!-- 10 上級の壁 -->
+  <section class="slide">
+    <p class="kicker">ここで止まる</p>
+    <h2>上級ドラゴンタワーの壁</h2>
+    <div class="two grow">
+      <div class="card"><span class="tag">中級</span><h3 style="margin-top:10px">わりと何とかなる</h3><ul><li>初級DTのR装備とブック装備でOK</li><li>火力職と回復役がある程度いれば、決まった構成でなくても回れる</li></ul></div>
+      <div class="card" style="border-color:var(--red)"><span class="tag red">上級</span><h3 style="margin-top:10px">条件がそろって、ようやく</h3><ul><li>全部位SR、強化30（おしゃれ装備なし）</li><li>アサシン・ビショップ・火力職2人</li><li>ビショップが死なない立ち回り</li><li>それでも <b>1回20分近く</b></li></ul></div>
+    </div>
+    <p class="lead" style="margin-top:20px">中級と上級では、それくらい差があります。</p>
+    <div class="foot"><span>どうしても無課金で進めたい場合</span><span>15</span></div>
+  </section>
+
+  <!-- 11 知っておくこと -->
+  <section class="slide">
+    <p class="kicker">知っておくこと</p>
+    <h2>完全無課金と「プレイ to NFT」</h2>
+    <div class="cards wide grow" style="grid-template-columns:1fr 1fr">
+      <div class="card"><h3>完全無課金では出庫できない</h3><p>ドロップしたNFTをウォレットへ出す（エクスポートする）には、<b>異次元倉庫</b>に預ける必要があり、それには<b>有償R</b>が要る（1ドルで1万R）。<br>今の仕様では、完全無課金で「プレイ to NFT」はできない。</p></div>
+      <div class="card"><h3>売れるかどうかは状況しだい</h3><p>ドロップしたNFT装備が売れるかどうかは、そのときのゲームの人気・バランス・仕様で大きく変わる。<br>売れれば、そのお金でほかの装備を買うこともできる。</p></div>
+    </div>
+    <p class="note">ドリペディアでは、NFTやマーケットプレイスの価格・相場は扱いません。</p>
+    <div class="foot"><span>どうしても無課金で進めたい場合</span><span>16</span></div>
+  </section>
+
+  <!-- 12 まとめ -->
+  <section class="slide summary">
+    <p class="kicker">まとめ</p>
+    <h2>無課金でも登れる。でも、時間はかかる。</h2>
+    <div class="grow" style="display:flex;flex-direction:column;gap:24px;justify-content:center">
+      <div class="callout">無課金で上級に届くまでの努力は、現時点なら<b>200ドル程度の課金</b>でまかなえます。<span style="display:block;font-size:14px;opacity:.75;margin-top:6px">※現時点＝2026年12月、元素騎士の再開時点</span></div>
+      <div class="cards" style="grid-template-columns:1fr 1fr">
+        <div class="card"><h3>無課金の道も、不可能ではない</h3><p>初級・中級で竜のコインを貯めて、少しずつSRに置き換えていけば進める。</p></div>
+        <div class="card"><h3>レベル上げは昔より簡単</h3><p>今の元素騎士は、昔よりレベル上げがずっと楽。パーティで遊ぶとさらに早い。</p></div>
+      </div>
+    </div>
+    <p style="font-size:15px;color:var(--sub);margin-top:14px">※この情報は個人の経験によるものです。</p>
+    <div class="foot"><span>どうしても無課金で進めたい場合</span><span>17</span></div>
+  </section>
+
+</div></div>
+
+<div class="nav"><button id="prev">← 前へ</button><span id="count"></span><button id="next">次へ →</button></div>
+
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  let i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+  const count = document.getElementById('count');
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle('is-active', k === i));
+    count.textContent = `${i + 1} / ${slides.length}`;
+    history.replaceState(null, '', `#${i + 1}`);
+  }
+  function fit() {
+    const s = Math.min(innerWidth / 1320, (innerHeight - 50) / 760);
+    document.getElementById('deck').style.transform = `translate(-50%, -50%) scale(${s})`;
+  }
+  document.getElementById('prev').onclick = () => show(i - 1);
+  document.getElementById('next').onclick = () => show(i + 1);
+  addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+  });
+  let sx = null;
+  addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; });
+  addEventListener('touchend', (e) => { if (sx == null) return; const d = e.changedTouches[0].clientX - sx; if (Math.abs(d) > 50) show(i + (d < 0 ? 1 : -1)); sx = null; });
+  addEventListener('hashchange', () => { const n = (parseInt(location.hash.slice(1), 10) || 1) - 1; if (n !== i) show(n); });
+  addEventListener('resize', fit);
+  fit(); show(i);
+</script>
+</body>
+</html>
