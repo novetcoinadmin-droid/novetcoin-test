@@ -70,6 +70,12 @@ button, input { font: inherit; color: inherit; }
 .tab-drop a { display: block; padding: 12px 14px; border-radius: 8px; color: #fff; text-decoration: none; font-weight: 700; font-size: 16px; line-height: 1.4; }
 .tab-drop a small { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: #ffd76a; letter-spacing: 0.05em; }
 .tab-drop a:hover, .tab-drop a:focus-visible { background: rgba(10, 70, 110, 0.9); outline: none; }
+.tab-drop-group { margin-top: 4px; padding-top: 6px; border-top: 1px solid rgba(62, 232, 255, 0.35); }
+.tab-drop-head { padding: 6px 14px 2px; font-size: 13px; font-weight: 800; color: var(--cyan); letter-spacing: 0.08em; }
+.tab-drop .tab-drop-sub { display: block; margin-left: 14px; padding: 8px 14px 8px 18px; border-left: 2px solid rgba(62, 232, 255, 0.45); border-radius: 0 8px 8px 0; color: #fff; font-weight: 700; font-size: 15px; line-height: 1.35; text-decoration: none; }
+.tab-drop .tab-drop-sub small { display: block; margin-top: 1px; font-size: 12px; font-weight: 600; color: #bfe9ff; letter-spacing: 0; }
+.tab-drop .tab-drop-sub.is-soon { color: rgba(255, 255, 255, 0.45); cursor: default; }
+.tab-drop .tab-drop-sub.is-soon small { color: rgba(191, 233, 255, 0.45); }
 .tab.is-active {
   border-color: var(--cyan); background: rgba(10, 60, 90, 0.75);
   box-shadow: var(--glow), inset 0 0 20px rgba(62, 232, 255, 0.25);

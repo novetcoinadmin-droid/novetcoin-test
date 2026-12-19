@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="元素騎士オンラインのファイターを、おしゃれ装備なしで育てる初心者向けの攻略情報。参考動画、装備、スキルツリーの振り方、HPが半分以下で強くなる仕組みまで。">
+<link rel="icon" href="../../img/nav-face.jpg">
+<link rel="canonical" href="https://novetcoin.com/doripedia.aisupport/guide/fighter-beginner/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ドリペディア（元素騎士オンライン ファンサイト）">
+<meta property="og:title" content="ファイター：初心者向け（おしゃれ無し）｜ドリペディア 元素騎士オンライン攻略情報">
+<meta property="og:description" content="元素騎士オンラインのファイターを、おしゃれ装備なしで育てる初心者向けの攻略情報。参考動画、装備、スキルツリーの振り方、HPが半分以下で強くなる仕組みまで。">
+<meta property="og:url" content="https://novetcoin.com/doripedia.aisupport/guide/fighter-beginner/">
+<meta property="og:image" content="https://novetcoin.com/doripedia.aisupport/img/og-image.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<title>ファイター：初心者向け（おしゃれ無し）｜ドリペディア 元素騎士オンライン攻略情報</title>
+<style>
+
+  :root {
+    --paper: #fffdf4;
+    --paper-2: #f6eed3;
+    --line: #e6d9a8;
+    --gold: #b97d00;
+    --gold-2: #d9a520;
+    --brown: #5a3b10;
+    --ink: #2d2416;
+    --sub: #7a6a4a;
+    --navy: #35315a;
+    --red: #b8432f;
+    --green: #3f7a3a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #2b2740; font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif; color: var(--ink); }
+  .stage { position: fixed; inset: 0; overflow: hidden; }
+  .deck { position: absolute; left: 50%; top: calc(50% - 20px); width: 1280px; height: 720px; transform-origin: center; }
+  .slide {
+    position: absolute; inset: 0; display: none; flex-direction: column;
+    background: var(--paper); border-radius: 14px; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,.45);
+    padding: 54px 72px 64px;
+  }
+  .slide.is-active { display: flex; animation: fade .35s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .slide::before { content: ""; position: absolute; inset: 14px; border: 3px double var(--line); border-radius: 10px; pointer-events: none; }
+  .kicker { font-size: 18px; font-weight: 700; color: var(--gold); letter-spacing: .08em; margin: 0 0 6px; }
+  h1, h2 { margin: 0; color: var(--brown); line-height: 1.25; }
+  h2 { font-size: 40px; margin-bottom: 26px; }
+  h2 small { font-size: 22px; color: var(--sub); font-weight: 600; margin-left: 10px; }
+  p { margin: 0; }
+  .lead { font-size: 22px; color: var(--sub); line-height: 1.6; }
+  .grow { flex: 1; min-height: 0; }
+  .foot { position: absolute; left: 72px; right: 72px; bottom: 24px; display: flex; justify-content: space-between; font-size: 13px; color: #a8987a; }
+
+  /* 表紙 */
+  .cover { background: radial-gradient(1200px 600px at 80% 20%, #fff7da 0%, var(--paper) 55%), var(--paper); justify-content: center; }
+  .cover h1 { font-size: 64px; letter-spacing: .02em; }
+  .cover .step-badge { align-self: flex-start; display: inline-block; background: var(--gold); color: #fff; font-weight: 800; font-size: 22px; padding: 6px 18px; border-radius: 999px; margin-bottom: 18px; }
+  .cover .lead { margin-top: 22px; max-width: 620px; }
+  .cover .jobs-strip { position: absolute; right: 48px; top: 50%; margin-top: -150px; display: grid; grid-template-columns: repeat(2, 210px); gap: 10px; transform: rotate(-2deg); }
+  .cover .jobs-strip img { width: 210px; border-radius: 8px; box-shadow: 0 6px 18px rgba(90,59,16,.18); }
+
+  /* カード */
+  .cards { display: grid; gap: 18px; align-content: center; }
+  .card { background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .card h3 { margin: 0 0 10px; font-size: 25px; color: var(--brown); }
+  .card p, .card li { font-size: 19px; line-height: 1.65; }
+  .two .card, .summary .card, .cards.wide .card { padding: 24px 26px; }
+  .card ul { margin: 0; padding-left: 1.1em; }
+  .tag { display: inline-block; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--paper-2); color: var(--brown); margin-right: 6px; }
+  .tag.gold { background: var(--gold); color: #fff; }
+  .tag.red { background: var(--red); color: #fff; }
+  .tag.green { background: var(--green); color: #fff; }
+
+  /* 職業 */
+  .jobs { grid-template-columns: repeat(4, 1fr); }
+  .job img { width: 100%; border-radius: 8px; display: block; margin-bottom: 10px; }
+  .job .to { margin-top: 8px; background: var(--gold); color: #fff; font-weight: 700; text-align: center; border-radius: 6px; padding: 6px; font-size: 15px; }
+  .job p { font-size: 15px; }
+
+  /* スキル表 */
+  .skill-grid { grid-template-columns: repeat(2, 1fr); }
+  .skill { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: center; }
+  .skill img { width: 120px; border-radius: 8px; }
+  .skill b { color: var(--gold); }
+  .note { font-size: 14px; color: var(--sub); margin-top: 14px; }
+
+  /* 職業ごと */
+  .jobd { display: grid; grid-template-columns: 330px 1fr; gap: 28px; align-items: start; }
+  .jobd .side img { width: 100%; max-height: 200px; object-fit: cover; border-radius: 10px; border: 2px solid var(--line); display: block; }
+  .stat-box { margin-top: 10px; background: var(--navy); color: #fff; border-radius: 12px; padding: 14px 18px; }
+  .stat-box .t { font-size: 14px; opacity: .8; margin-bottom: 6px; }
+  .stat-box .row { display: inline-flex; align-items: center; gap: 8px; font-size: 21px; font-weight: 800; margin: 2px 18px 2px 0; }
+  .stat-box .mark { width: 38px; text-align: center; color: #ffd76a; font-size: 26px; }
+  .feat { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .feat li { background: #fff; border: 2px solid var(--line); border-left: 6px solid var(--gold-2); border-radius: 10px; padding: 14px 18px; font-size: 20px; line-height: 1.6; }
+  .feat li.warn { border-left-color: var(--red); }
+  .feat li b { color: var(--brown); }
+  .feat small { display: block; font-size: 16px; color: var(--sub); margin-top: 2px; }
+
+  .tight .card { padding: 14px 18px; }
+  .tight .card p { font-size: 17px; line-height: 1.55; }
+  .tight .card h3 { font-size: 22px; }
+
+  .must-box { margin-top: 12px; background: #fff; border: 2px solid var(--gold-2); border-radius: 12px; padding: 10px 14px; }
+  .must-box .t { font-size: 13px; font-weight: 800; color: var(--gold); margin-bottom: 4px; }
+  .must-box p { font-size: 15px; line-height: 1.55; }
+  .must-box b { color: var(--brown); }
+
+  /* 道のり */
+  .road { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; align-items: stretch; align-content: center; margin-top: 6px; }
+  .road .stop { min-height: 300px; display: flex; flex-direction: column; }
+  .road .time { margin-top: auto !important; padding-top: 10px; }
+  .road .stop { position: relative; background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 16px 14px 14px; margin-right: 26px; }
+  .road .stop:last-child { margin-right: 0; border-color: var(--red); }
+  .road .stop:not(:last-child)::after { content: ""; position: absolute; right: -24px; top: 50%; border: 11px solid transparent; border-left: 14px solid var(--gold-2); transform: translateY(-50%); }
+  .road .no { width: 34px; height: 34px; border-radius: 50%; background: var(--gold); color: #fff; font-weight: 800; display: grid; place-items: center; margin-bottom: 8px; }
+  .road .stop:last-child .no { background: var(--red); }
+  .road h3 { font-size: 21px; margin: 0 0 6px; color: var(--brown); }
+  .road p { font-size: 16px; line-height: 1.55; color: var(--ink); }
+  .road .time { margin-top: 10px; font-size: 14px; font-weight: 700; color: var(--gold); }
+  .road .stop:last-child .time { color: var(--red); }
+
+  /* 数字 */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 18px; }
+  .stat { background: var(--navy); color: #fff; border-radius: 12px; padding: 18px 20px; }
+  .stat .v { font-size: 44px; font-weight: 800; color: #ffd76a; line-height: 1.1; }
+  .stat .v small { font-size: 20px; color: #fff; margin-left: 4px; }
+  .stat .k { font-size: 15px; opacity: .85; margin-top: 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: 18px; background: #fff; border-radius: 10px; overflow: hidden; }
+  th, td { padding: 10px 14px; border-bottom: 1px solid var(--paper-2); text-align: left; }
+  th { background: var(--paper-2); color: var(--brown); font-size: 15px; }
+  td.num { font-weight: 800; color: var(--brown); }
+  .bar { height: 12px; background: var(--gold-2); border-radius: 6px; }
+  tr.off td { color: #b3a58a; }
+  tr.off .bar { background: #e2d7bb; }
+
+  /* 2列 */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+  .shot { width: 100%; border-radius: 10px; border: 2px solid var(--line); display: block; }
+  .card .big-num, .big-num { font-size: 56px; font-weight: 800; color: var(--gold); line-height: 1; }
+
+  /* 比べる */
+  .vs { display: grid; grid-template-columns: 1fr 70px 1fr; align-items: center; }
+  .vs .card { padding: 26px 28px; }
+  .vs .card h3 { font-size: 26px; }
+  .vs .card li { font-size: 19px; }
+  .vs .mid { text-align: center; font-size: 30px; font-weight: 800; color: var(--gold); }
+
+  /* まとめ */
+  .summary { background: radial-gradient(900px 500px at 20% 10%, #fff7da, var(--paper) 60%); }
+  .callout { background: var(--navy); color: #fff; border-radius: 14px; padding: 24px 28px; font-size: 22px; line-height: 1.65; }
+  .callout b { color: #ffd76a; }
+
+  /* 操作 */
+  .nav { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; color: #e9e3ff; font-size: 14px; }
+  .nav button { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 6px 14px; font-size: 14px; cursor: pointer; }
+  .nav button:hover { background: rgba(255,255,255,.22); }
+  .back { position: fixed; top: 12px; left: 16px; z-index: 5; color: #e9e3ff; font-size: 14px; font-weight: 700; text-decoration: none; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); border-radius: 8px; padding: 6px 12px; }
+  .back:hover { background: rgba(255,255,255,.22); }
+  /* スマホ（縦長の画面）：スライドを縦に並べて、スクロールで読む */
+  @media (max-width: 760px), (orientation: portrait) and (max-width: 1024px) {
+    html, body { height: auto; }
+    body { background: #2b2740; }
+    .stage { position: static; overflow: visible; padding: 56px 10px 24px; }
+    .deck { position: static; width: auto; height: auto; transform: none !important; display: flex; flex-direction: column; gap: 14px; }
+    .slide { position: relative; display: flex !important; animation: none; padding: 28px 20px 40px; border-radius: 12px; }
+    .slide::before { inset: 8px; }
+    .nav { display: none; }
+    h2 { font-size: 24px; margin-bottom: 16px; }
+    h2 small { display: block; margin: 4px 0 0; font-size: 15px; }
+    .kicker { font-size: 14px; }
+    .lead { font-size: 16px; }
+    .cover { padding-top: 34px; }
+    .cover h1 { font-size: 34px; }
+    .cover .step-badge { font-size: 15px; }
+    .cover .jobs-strip { position: static; margin: 22px auto 10px; transform: none; grid-template-columns: repeat(2, 1fr); width: 100%; }
+    .cover .jobs-strip img { width: 100%; }
+    .grow { flex: none; }
+    .cards, .two, .vs, .stats, .road, .jobd, .skill-grid, .slide .grow[style*="grid-template-columns"], .slide [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+    .cards.jobs { grid-template-columns: 1fr 1fr !important; }
+    .vs .mid { padding: 4px 0; }
+    .card { padding: 14px 16px !important; }
+    .card h3 { font-size: 19px !important; }
+    .card p, .card li, .feat li { font-size: 15.5px !important; }
+    .job p { font-size: 13.5px !important; }
+    .road .stop { min-height: 0; margin-right: 0; margin-bottom: 22px; }
+    .road .stop:not(:last-child)::after { right: auto; left: 50%; top: auto; bottom: -22px; transform: translateX(-50%); border: 10px solid transparent; border-top: 12px solid var(--gold-2); }
+    .jobd .side img { max-height: none; }
+    .stat .v { font-size: 34px; }
+    table { font-size: 15px; }
+    .shot { max-height: none !important; height: auto !important; width: 100% !important; }
+    .big-num, .card .big-num, .card p.big-num { font-size: 40px !important; line-height: 1.1 !important; }
+    .callout { font-size: 17px; padding: 18px; }
+    .foot { position: static; margin-top: 18px; left: auto; right: auto; }
+    .back { position: fixed; background: #3a3560; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+    table th:last-child, table td:last-child { display: none; }
+    td.num { white-space: nowrap; }
+  }
+  @media print {
+    html, body { background: #fff; }
+    .stage { position: static; display: block; }
+    .deck { transform: none !important; width: auto; height: auto; }
+    .slide { position: relative; display: flex !important; width: 1280px; height: 720px; page-break-after: always; box-shadow: none; animation: none; }
+    .nav, .back { display: none; }
+  }
+
+  .fighter-cover { background: radial-gradient(900px 520px at 85% 30%, #e3ecff 0%, #f5f3ea 45%, var(--paper) 70%), var(--paper); }
+  .fighter-cover .step-badge { background: var(--navy); }
+  .fighter-cover h1 .sub { font-size: 34px; color: var(--sub); }
+  .cover-shot { position: absolute; right: 56px; top: 50%; margin-top: -150px; width: 520px; border-radius: 12px; border: 3px solid #fff; box-shadow: 0 12px 30px rgba(30,30,70,.35); transform: rotate(2deg); }
+  .video-box { display: flex; justify-content: center; align-items: center; min-height: 0; }
+  .video-box video { height: 100%; max-height: 470px; max-width: 100%; border-radius: 12px; background: #000; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  table.eq { font-size: 15px; }
+  table.eq td, table.eq th { padding: 7px 10px; }
+  table.eq td:first-child { font-weight: 700; color: var(--brown); white-space: nowrap; }
+  table.eq .lv { font-size: 12px; color: var(--sub); font-weight: 400; }
+  table.eq td:last-child { font-size: 13px; color: var(--sub); }
+  .card.sword { display: grid; grid-template-columns: 150px 1fr; gap: 16px; align-items: center; }
+  .card.sword img { width: 150px; border-radius: 10px; display: block; }
+  .card.sword p { font-size: 16px !important; }
+  @media (max-width: 760px), (orientation: portrait) and (max-width: 1024px) {
+    .fighter-cover h1 .sub { font-size: 20px; }
+    .cover-shot { position: static; width: 100%; margin: 18px 0 6px; transform: none; }
+    .video-box video { height: auto; width: 100%; max-height: none; }
+    table.eq { font-size: 13px; }
+    table.eq th:last-child, table.eq td:last-child { display: table-cell !important; }
+    .card.sword { grid-template-columns: 96px 1fr; }
+    .card.sword img { width: 96px; }
+  }
+
+</style>
+</head>
+<body>
+<a class="back" href="../../">← ドリペディアに戻る</a>
+<div class="stage"><div class="deck" id="deck">
+
+  <!-- 1 表紙 -->
+  <section class="slide cover fighter-cover">
+    <span class="step-badge">職業別</span>
+    <h1>ファイター<br><span class="sub">初心者向け（おしゃれ無し）</span></h1>
+    <p class="lead">おしゃれ装備なしのファイターで、どこまで戦えるか。参考動画・装備・スキルの振り方をまとめました。</p>
+    <img class="cover-shot" src="assets/skill-tree.webp" alt="ファイターのスキルツリー">
+    <div class="foot"><span>ドリペディア 攻略情報</span><span>ドリペディア</span></div>
+  </section>
+
+  <!-- 2 参考動画 -->
+  <section class="slide">
+    <p class="kicker">参考動画</p>
+    <h2>おしゃれ装備なしでも、これくらい戦える<small>地響きの神殿 → コルキア大空洞</small></h2>
+    <div class="video-box grow">
+      <video controls playsinline preload="metadata" poster="assets/video-poster.webp">
+        <source src="assets/fighter-beginner.mp4" type="video/mp4">
+      </video>
+    </div>
+    <p class="note">前半（砂漠のようなマップ）が地響きの神殿、後半（薄暗いマップ）がコルキア大空洞。参考にするマップくらいなら、おしゃれ装備がなくても戦えます。</p>
+    <div class="foot"><span>動画：ドリペディア管理人のプレイ（キャラクター名・所持Rはぼかしています）</span><span>2</span></div>
+  </section>
+
+  <!-- 3 装備 -->
+  <section class="slide">
+    <p class="kicker">動画のときの装備</p>
+    <h2>装備<small>おしゃれ装備はなし</small></h2>
+    <div class="two grow" style="grid-template-columns:1.15fr 1fr;align-items:start">
+      <img class="shot" src="assets/equip-status.webp" alt="武具装備の画面（ファイター）">
+      <table class="eq">
+        <tr><th>装備</th><th>レア</th><th>入手先（ドリペディアDB）</th></tr>
+        <tr><td>エンヴィアブレイド <span class="lv">Lv38</span></td><td>SR</td><td>DT（コラプション・エメラルドテイル）／GPSコイン</td></tr>
+        <tr><td>ジャルグダイア <span class="lv">Lv30</span></td><td>SR</td><td>DT（ブルータリティ・グレイウイング）</td></tr>
+        <tr><td>ビジタークラウン <span class="lv">Lv30</span></td><td>SR</td><td>DT（ブルータリティ・グレイウイング）</td></tr>
+        <tr><td>ルデッヒブレスト <span class="lv">Lv30</span></td><td>SR</td><td>竜のコイン交換</td></tr>
+        <tr><td>レイダイトブーツ <span class="lv">Lv30</span></td><td>SR</td><td>竜のコイン交換</td></tr>
+        <tr><td>腕力のリング <span class="lv">Lv30</span></td><td>SR</td><td>NFT合成</td></tr>
+        <tr><td>ウィングドバックパック <span class="lv">Lv30</span></td><td>R</td><td>—</td></tr>
+        <tr><td>俺が何をした？ <span class="lv">Lv30</span></td><td>R</td><td>—</td></tr>
+      </table>
+    </div>
+    <div class="foot"><span>画面：ゲーム内の武具装備（動画の最初の場面）</span><span>3</span></div>
+  </section>
+
+  <!-- 4 スキルツリー -->
+  <section class="slide">
+    <p class="kicker">スキルの振り方</p>
+    <h2>スキルツリー<small>スキルランク30</small></h2>
+    <div class="two grow" style="grid-template-columns:1.45fr 1fr;align-items:start">
+      <img class="shot" src="assets/skill-tree.webp" alt="ファイターのスキルツリー（スキルランク30）">
+      <ul class="feat">
+        <li><b>Lv5まで上げて名前が変わったスキル</b><small>滅多斬り（スラッシュ）・血獄撃（破気撃）・魂震練気斬（練気斬）・渾身薙ぎ（なぎ払い）・戦士の誇り（戦士の心得）</small></li>
+        <li>攻撃力+40も取って、<b>攻撃寄り</b>に振っている。</li>
+        <li class="warn">[継承]攻撃力+40に1ポイント使っているが、<b>本当はカウンターアタックを2にしたかった</b>。</li>
+      </ul>
+    </div>
+    <div class="foot"><span>画面：ゲーム内のスキルツリー</span><span>4</span></div>
+  </section>
+
+  <!-- 5 HPが半分以下 -->
+  <section class="slide">
+    <p class="kicker">狩りのコツ</p>
+    <h2>HPが半分以下になると、さらに速くなる</h2>
+    <div class="cards grow" style="grid-template-columns:1fr 1fr">
+      <div class="card" style="border-color:var(--gold)"><span class="tag gold">戦士の誇り</span><h3 style="margin-top:10px">攻撃力が上がる</h3><p>HPが50%未満のとき、追加で<b>攻撃力が10%上昇</b>する（常に効果がある）。</p></div>
+      <div class="card" style="border-color:var(--gold)"><span class="tag gold">血獄撃</span><h3 style="margin-top:10px">一撃が追加される</h3><p>HPが50%未満のとき、さらに<b>威力400の一撃</b>が追加される。</p></div>
+    </div>
+    <p class="lead" style="margin-top:20px">HPが半分以下になると攻撃力が上がるので、<b>狩りのスピードがさらに上がります</b>。<br><span style="font-size:17px">滅多斬り・魂震練気斬は反動でHPを少し消費するので、戦っているうちにHPは下がっていきます。</span></p>
+    <div class="foot"><span>スキルの効果：ドリペディアDB（攻略サイトの情報）より</span><span>5</span></div>
+  </section>
+
+  <!-- 6 補足 -->
+  <section class="slide summary">
+    <p class="kicker">補足</p>
+    <h2>HPもMPも、自然には回復しにくい</h2>
+    <div class="callout">この装備には<b>HPとMPの回復速度がない</b>。SRおしゃれ装備の特殊スキルでHPやMPを回復すると、<b>多少は続けて戦える</b>ようになります。</div>
+    <div class="two grow" style="margin-top:18px">
+      <div class="card sword"><img src="assets/sword-kishidou.webp" alt="騎士道の剣"><div><span class="tag">SRおしゃれ・右手</span><h3 style="margin-top:8px">騎士道の剣</h3><p>専用スキル「<b>騎士の栄光</b>」：敵の注意を引きつつ、1分間パーティーの防御を5%上げ、<b>10秒ごとに6回、HPを110ずつ回復</b>。</p></div></div>
+      <div class="card sword"><img src="assets/sword-shinbatsu.webp" alt="神罰の剣"><div><span class="tag">SRおしゃれ・右手</span><h3 style="margin-top:8px">神罰の剣</h3><p>専用スキル「<b>守護の聖印</b>」：3分間パーティーの闇属性耐性を50上げ、<b>10秒ごとに18回、MPを15ずつ回復</b>。</p></div></div>
+    </div>
+    <p style="font-size:15px;color:var(--sub);margin-top:12px">※この情報は個人の経験によるものです。スキルの数値はドリペディアDB（GENSOwikiの情報）より。</p>
+    <div class="foot"><span>画像：マーケットプレイスの装備ページ</span><span>6</span></div>
+  </section>
+
+</div></div>
+
+<div class="nav"><button id="prev">← 前へ</button><span id="count"></span><button id="next">次へ →</button></div>
+
+<script>
+
+  const slides = [...document.querySelectorAll('.slide')];
+  let i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+  const count = document.getElementById('count');
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle('is-active', k === i));
+    document.querySelectorAll('video').forEach((v) => { if (!v.closest('.is-active')) v.pause(); });
+    count.textContent = `${i + 1} / ${slides.length}`;
+    history.replaceState(null, '', `#${i + 1}`);
+  }
+  function fit() {
+    if (matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1024px)').matches) { document.getElementById('deck').style.transform = ''; return; }
+    const s = Math.min(innerWidth / 1320, (innerHeight - 50) / 760);
+    document.getElementById('deck').style.transform = `translate(-50%, -50%) scale(${s})`;
+  }
+  document.getElementById('prev').onclick = () => show(i - 1);
+  document.getElementById('next').onclick = () => show(i + 1);
+  addEventListener('keydown', (e) => {
+    if (e.target.closest && e.target.closest('video')) return; // 動画の操作中はページ送りしない
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+  });
+  let sx = null;
+  addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; });
+  addEventListener('touchend', (e) => { if (sx == null) return; const d = e.changedTouches[0].clientX - sx; if (Math.abs(d) > 50) show(i + (d < 0 ? 1 : -1)); sx = null; });
+  addEventListener('hashchange', () => { const n = (parseInt(location.hash.slice(1), 10) || 1) - 1; if (n !== i) show(n); });
+  addEventListener('resize', fit);
+  fit(); show(i);
+
+</script>
+</body>
+</html>
