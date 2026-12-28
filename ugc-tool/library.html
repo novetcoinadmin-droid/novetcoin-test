@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>共有ライブラリ（開発中）</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<header class="top"><a class="name" href="index.html">UGC制作</a><span class="mock">開発中</span><span class="gap"></span><a class="btn small" href="editor.html">編集画面</a></header>
+<main class="page">
+  <section>
+    <h1>共有ライブラリ</h1>
+    <p class="note" style="margin-top:6px">装備の「形」を持ち寄る場所です。色や模様は入っていません。編集画面に読み込んで、自分の装備に仕上げてください。</p>
+  </section>
+  <section class="filters">
+    <span class="seg" id="sort" role="group" aria-label="並び順"></span>
+    <span style="flex:1"></span>
+    <button class="btn" id="mine">非公開の続きを開く</button>
+    <button class="btn main" id="post">素材を保存・公開する</button>
+  </section>
+  <section><div class="chips" id="slots" role="group" aria-label="部位でしぼる"></div><div class="chips" id="types" role="group" aria-label="種類でしぼる"></div></section>
+  <section class="cards" id="list" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))"></section>
+  <p class="note">編集画面で書き出すと、形と仕上がりの画像がここに入ります。今はこの端末のブラウザの中だけに保存され、ほかの人には見えません。「見本」の作品・数字・作者名は、画面を確かめるためのものです。</p>
+</main>
+<dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="js/library.js"></script>
+</body>
+</html>

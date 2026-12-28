@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>UGC制作（開発中）</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<header class="top"><a class="name" href="index.html">UGC制作</a><span class="mock">開発中</span><span class="gap"></span><a class="btn small" href="library.html">共有ライブラリ</a></header>
+<main class="page">
+  <section class="hero">
+    <div>
+      <h1>元素騎士の装備を、ブラウザで作ろう</h1>
+      <p class="lead">3Dを作ったことがなくても大丈夫。形を選んで、装備して、画像を貼るだけ。PCでもスマホでも使えます。</p>
+      <div class="links"><a class="btn main" href="editor.html">作りはじめる</a><a class="btn" href="editor.html?template=sword">剣で試してみる</a></div>
+    </div>
+    <div class="view" id="view"></div>
+  </section>
+  <section>
+    <h2>できあがるまで</h2>
+    <ol class="flow">
+      <li><h3>1. 形を選ぶ</h3><p>近い形を選んで3面図や5面図を入れると、その形が図に合わせて直ります。自分の3Dファイルも使えます。</p></li>
+      <li><h3>2. 装備する</h3><p>選ぶとすぐ素体に付きます。回して見ながら、大きさと位置を直します。</p></li>
+      <li><h3>3. テクスチャを仕上げる</h3><p>平らな所に画像を貼る、陰影と色を整える、参考画像の色に合わせる、の3つから選べます。</p></li>
+      <li><h3>4. 書き出す</h3><p>公式の規格に合ったファイルを保存して、元素メーカーで開きます。</p></li>
+    </ol>
+  </section>
+  <section>
+    <h2>作れる部位</h2>
+    <p>頭・身体・足・右手・左手・肩・背中が作れます。顔は準備中です。</p>
+  </section>
+  <section>
+    <h2>3Dファイルを持っていないとき</h2>
+    <p style="margin-bottom:10px">AIで3Dを作れるサイトがあります。GLB形式で保存して、編集画面で読み込んでください。</p>
+    <div class="links" id="services"></div>
+    <p class="note" style="margin-top:10px">各種リンク先の利用規約・利用条件にご注意ください。</p>
+  </section>
+</main>
+<script type="module">
+  import { SERVICES } from './js/data.js';
+  import { createViewer } from './js/viewer.js';
+  document.getElementById('services').innerHTML = SERVICES.map(([n, u]) => `<a class="btn" href="${u}" target="_blank" rel="noopener">${n}</a>`).join('');
+  const item = (asset, weapon) => ({ asset, weapon, tint: '#ffffff', t: [0, 0, 0], r: [0, 0, 0], s: 1, visible: true });
+  try { (await createViewer(document.getElementById('view'))).update({ sex: 'female', items: { rhand: item('sword', 'Sword'), lhand: item('shield', 'Shield'), head: { ...item('hat'), noHair: false }, shoulder: item('pauldron') } }); } catch (e) { console.error(e); document.getElementById('view').hidden = true; }
+</script>
+</body>
+</html>
