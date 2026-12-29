@@ -97,6 +97,8 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
   // その高さでの左右の位置。0＝左端 1＝右端。丸い形は左右が同じだけ細くなるので端に合わせ、片側だけ欠けた形は、欠けた所をそのまま欠けとみなす
   const across = (x, y) => { const v = spanAt(y); if (!v) return 0.5; const t = Math.max(0, Math.min(v[0] - X0, X1 - v[1])); return clamp((x - X0 - t) / Math.max(1e-6, X1 - X0 - t * 2), 0, 1); };
   const sided = (key, x, y) => { const at = rowOf(y); if (!L || !Q) return pick((L || Q)[key], at); const t = across(x, y), m = t * t * (3 - 2 * t); return pick(L[key], at) * (1 - m) + pick(Q[key], at) * m; }; // 左側は左の絵、右側は右の絵、まん中はなめらかにつなぐ
+  // 輪郭から作るとき：横の絵で片側だけ出っぱる物（鎖の宝石など）は、本体から分けて、その物だけを前後にずらす
+  const lone = !keep && !plate && side && looseOf(L || Q, img, k, px, pad);
   const sec = sectionOf(views, fp, k, px, side && [L, Q].filter(Boolean), notes);
 
   // 輪郭からの距離と、その部分の太さ
@@ -105,9 +107,9 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
   for (let y = 0; y < H; y += 1) {
     const t = level(y), flat = pick(tpl.thick, t), cut = tpl.cut[Math.round(clamp(t, 0, N - 1))], part = sec ? pick(sec.weight, rowOf(y)) : 0;
     for (let x = 0; x < W; x += 1) {
-      const i = y * W + x, thick = side ? sided('half', x, y) : flat; mid[i] = side ? sided('mid', x, y) : 0;
+      const i = y * W + x, thick = side ? sided('half', x, y) : flat; mid[i] = side ? sided('mid', x, y) : 0; const own = lone && lone(x, y); if (own) mid[i] = own.mid;
       if (part > 0) mid[i] += part * pick(sec.mid, across(x, y) * (sec.mid.length - 1)) * (side ? thick : sec.half);
-      if (D[i] <= 0) continue; const s = 1 - clamp(D[i] / R[i], 0, 1), q = s * 4, j = Math.min(3, Math.floor(q)); body[i] = Math.min(thick, R[i] * px * (side ? 2.2 : 1.15) + 0.03); h[i] = body[i] * (cut[j] + (cut[j + 1] - cut[j]) * (q - j));
+      if (D[i] <= 0) continue; const s = 1 - clamp(D[i] / R[i], 0, 1), q = s * 4, j = Math.min(3, Math.floor(q)); body[i] = Math.min(own ? own.half : thick, R[i] * px * (side ? 2.2 : 1.15) + 0.03); h[i] = body[i] * (cut[j] + (cut[j + 1] - cut[j]) * (q - j));
       if (part > 0) { // 上（下）から見た輪郭のとおりに、真横に切った形を作る
         const full = side ? thick : sec.half, f = pick(sec.open, across(x, y) * (sec.open.length - 1)); let round = 1;
         if (!side) { const e = Math.min(run(i, -W), run(i, W), Math.max(1, sec.foot - y)) / sec.soft; round = e < 1 ? Math.sqrt(1 - (1 - e) ** 2) : 1; } // 側面の絵が無いときは、上と下の端を丸める
@@ -155,6 +157,7 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
   let near = Float32Array.from(D); for (let n = 0; n < 4; n += 1) near = blur(near, W, H); // 輪郭からの距離（内側の向きを知るため）
   const clear = (t, out) => t && bleed(t, Math.max(1, Math.round(t.height / 500)), out), tex = { front: clear(img, keep ? 2000 : undefined), back: clear(back, keep ? 2000 : undefined), left: clear(left), right: clear(right), top: clear(top, 2000), bottom: clear(bottom, 2000), frontRim: soften(img), backRim: back && soften(back) };
   const seen = (top || bottom) && heights(m.pos, m.index, sc);
+  const same = !keep && !plate && back && mirrored(img, back); // 背面が、正面をちょうど裏返した輪郭なら、そのままの位置で写す
   // 輪郭の外へ出た所は、ふちの色で埋める
   const held = (mx, my) => { const y = clamp(my, pad + 0.5, pad + ROWS - 0.5), v = spanAt(y); if (!v) return [mx, y, false]; const gap = Math.min(1.5, (v[1] - v[0]) / 4), x = clamp(mx, v[0] + gap, v[1] - gap); return [x, y, Math.abs(x - mx) > 2]; };
   // p：元の形での場所。どの絵を使うかはこれで決める　look(向き)：その絵の、どこの色を使うか（ブロックで直したときだけ）
@@ -171,7 +174,7 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
     }
     let rim = tidy ? !side && Math.abs(nx) < 0.5 : !plate && wide > 0.5 && deep && Math.abs(nx) < 0.75; if (look) { const q = look(front ? 'front' : 'back'), [x, y, out] = held(gx - q[2] / px, gy - q[1] / px); mx = x; my = y; rim ||= out; }
     const { X, Y, at2 } = place(), soft = rim ? 'Rim' : ''; if (front || !back) return pixel(tex[`front${soft}`], X, Y);
-    const f0 = at2(fp, 0), f1 = at2(fp, 1), b0 = at2(bp, 0), b1 = at2(bp, 1); let u = 1 - X; if (f0 !== null && b0 !== null) u = (b1 - clamp((X * img.width - f0) / (f1 - f0 || 1), 0, 1) * (b1 - b0)) / back.width; // 背面の絵は左右が逆。端と端を合わせる
+    if (same) return pixel(tex[`back${soft}`], 1 - X, Y); const f0 = at2(fp, 0), f1 = at2(fp, 1), b0 = at2(bp, 0), b1 = at2(bp, 1); let u = 1 - X; if (f0 !== null && b0 !== null) u = (b1 - clamp((X * img.width - f0) / (f1 - f0 || 1), 0, 1) * (b1 - b0)) / back.width; // 背面の絵は左右が逆。端と端を合わせる
     return pixel(tex[`back${soft}`], u, Y);
   };
   const paint = ({ positions: A, index: J, uvs }, base, mold) => {
@@ -243,6 +246,16 @@ function depthOf(img, tpl, toward) {
   const even = (a) => a.map((_, i) => { let s = 0, c = 0; for (let q = -1; q <= 1; q += 1) if (a[i + q] !== undefined) { s += a[i + q]; c += 1; } return s / c; });
   return { half: even(half), mid: even(even(mid)) };
 }
+// 高さごとに、横の絵の本体（柄や刃）と、片側だけ出っぱった物を分ける。返り値：(x, y) → { half, mid }（分ける必要が無い所は null）
+function looseOf(S, img, k, px, pad) {
+  const gap = Math.round(N * 0.12), main = S.mid.map((_, i) => { const l = S.mid.slice(Math.max(0, i - gap), i + gap + 1).sort((a, b) => a - b); return l[l.length >> 1]; }), runs = profile2(img);
+  // 正面の絵の、本体の列：下から順に、前の高さといちばん重なる切れ目をたどる
+  const wide = (q) => q[1] - q[0], start = Math.floor(N * 0.4); const body = new Array(N).fill(null); const follow = (from, step) => { let was = null; for (let i = from; i >= 0 && i < N; i += step) { const l = runs[i]; if (!l.length) continue; const q = was ? l.reduce((m, v) => { const o = (z) => Math.min(z[1], was[1]) - Math.max(z[0], was[0]); return o(v) > o(m) ? v : m; }) : l.reduce((m, v) => (wide(v) > wide(m) ? v : m)); body[i] = q; was = q; } }; follow(start, -1); follow(start, 1);
+  const rows = S.mid.map((m, i) => { const off = m - main[i], half = S.half[i], own = half - Math.abs(off); if (Math.abs(off) < half * 0.22 || own < 0.03 || runs[i].length < 2) return null; return { main: { half: own, mid: main[i] }, off, half, m }; });
+  return (x, y) => { const i = clamp(Math.round((1 - (y - pad) / ROWS) * N - 0.5), 0, N - 1), q = rows[i]; if (!q || !body[i]) return null; const X = (x - pad) * k; if (X >= body[i][0] - k && X <= body[i][1] + k) return q.main; const other = runs[i].find((v) => X >= v[0] - k && X <= v[1] + k), half = Math.min(q.half, other ? (wide(other) * px) / k / 2 : q.half); return { half, mid: q.m + Math.sign(q.off) * (q.half - half) }; };
+}
+// 背面の輪郭が、正面を左右に返したものと、ほぼ同じか
+function mirrored(a, b) { if (Math.abs(a.width / a.height - b.width / b.height) > 0.02) return false; let both = 0, any = 0; for (let y = 0; y < 200; y += 1) for (let x = 0; x < 100; x += 1) { const on = (t, u) => t.data[(Math.floor(((y + 0.5) / 200) * t.height) * t.width + Math.floor(u * t.width)) * 4 + 3] >= 128, p = on(a, (x + 0.5) / 100), q = on(b, 1 - (x + 0.5) / 100); if (p && q) both += 1; if (p || q) any += 1; } return both > any * 0.85; }
 // 上から（無ければ下から）の絵の輪郭で、いちばん太い部分を真横に切った形を知る（丸いか、四角いか）
 //   open・mid：左端から右端への、厚みと前後のずれ（最大の厚みを1とする）　half：最大の厚みの半分（cm）　weight：高さごとに、この形をどれだけ使うか
 function sectionOf(views, fp, k, px, sides, notes) {

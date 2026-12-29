@@ -17,11 +17,17 @@ export function removeBackground({ width: W, height: H, data }, tol = 40) {
     }
     // 囲まれた背景（弓と弦の間など）も、ほぼ同じ色なら消す。ただし小さいものは、武器の白いテカリや模様なので残す
     let body = 0; for (let i = 0; i < n; i += 1) if (!seen[i]) body += 1;
+    const least = Math.min(...bg) < 236 ? 0.003 : 0.03; // 背景に色が付いていれば、白い模様とまちがえないので、小さなすき間も消す
     const same = (i) => !seen[i] && far(i, ...bg) < tol * 0.35;
     for (let s = 0; s < n; s += 1) {
       if (!same(s)) continue; const part = [s]; seen[s] = 2;
       for (let q = 0; q < part.length; q += 1) { const i = part[q], x = i % W; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < n && same(j)) { seen[j] = 2; part.push(j); } }
-      if (part.length > body * 0.03) for (const i of part) seen[i] = 1;
+      if (part.length <= body * least) continue;
+      if (part.length <= body * 0.03) { // 小さめのすき間は、背景とほぼ同じ色で、細長い影やテカリでないときだけ
+        const r = Math.max(2, Math.round(Math.max(W, H) * 0.004)), inside = part.filter((i) => [r, -r, r * W, -r * W].every((o) => seen[i + o] === 2)).length; let gap = 0; for (const i of part) gap += far(i, ...bg);
+        if (inside < part.length * 0.3 || gap / part.length > tol * 0.17) continue;
+      }
+      for (const i of part) seen[i] = 1;
     }
     for (let i = 0; i < n; i += 1) d[i * 4 + 3] = seen[i] === 1 ? 0 : 255;
   }
