@@ -118,6 +118,22 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
     }
   }
   for (let n = 0; n < 3; n += 1) { const b = blur(h, W, H); for (let i = 0; i < b.length; i += 1) h[i] = D[i] > 0 ? b[i] : 0; }
+  // ならすと、細い部品ほど薄くなる。本体（柄や刃）と、ぶら下がった飾りは、部品ごとに横の絵の厚みへ戻す。正面にだけ見える炎や羽は、横の絵では厚みが分からないので、そのまま
+  if (lone) {
+    const up = new Float32Array(W * H).fill(1), add = new Float32Array(W * H), thin = []; // thin：本体の、先細りの所　near：近くの高さで、いちばん広い本体の幅
+    const broad = Array.from({ length: H }, (_, y) => { let m = 0; for (let x = 0; x < W; x += 1) if (D[y * W + x] > 0) { let e = x; while (e < W && D[y * W + e] > 0) e += 1; if (lone.main(x, e - 1, y)) m = Math.max(m, e - x); x = e; } return m; }), near = broad.map((_, y) => Math.max(...broad.slice(Math.max(0, y - 16), y + 17))), wideAt = (y) => clamp(near[y] / (X1 - X0) / 0.2 - 1.5, 0, 1);
+    for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) if (D[y * W + x] > 0) {
+      let e = x, top = x; while (e < W && D[y * W + e] > 0) { if (h[y * W + e] > h[y * W + top]) top = e; e += 1; }
+      const own = lone(top, y), goal = lone.main(x, e - 1, y) || own ? (own ? own.half : sided('half', top, y)) : 0, need = goal / Math.max(1e-4, h[y * W + top]), most = MOST - (MOST - 1.35) * (own ? 0 : wideAt(y)), f = clamp(need, 1, most); for (let q = x; q < e; q += 1) up[y * W + q] = f;
+      // 先細りの所は、太い所のふちとまちがえて厚みがほとんど無くなるので、その高さの幅で丸みを付け直す
+      const lack = goal ? clamp((need - most) / (most * 0.3), 0, 1) : 0, main = !own && goal > 0; if (main) thin[y] = Math.max(thin[y] || 0, lack); if (lack > 0) { let far = 0; for (let q = x; q < e; q += 1) far = Math.max(far, D[y * W + q]); for (let q = x; q < e; q += 1) { const t = 1 - D[y * W + q] / far; add[y * W + q] = goal * TAPER * lack * Math.sqrt(1 - t * t) * (main ? -1 : 1); } }
+      x = e;
+    }
+    // 本体は、上と下の端から続いている先細りだけ（刃の途中で直すと、波打って見える）。使う所は正の数、使わない所は0にする
+    const ok = new Map(), ys = Object.keys(thin).map(Number); for (const l of [ys, [...ys].reverse()]) { let n = 0; const part = []; for (const y of l) { if (!thin[y] && (n += 1) > 2) break; part.push(y); } part.forEach((y, i) => { const fade = 16 * wideAt(y); ok.set(y, Math.max(ok.get(y) || 0, fade < 1 ? 1 : Math.min(1, (part.length - i) / fade))); }); } // 広い刃では、終わりをなだらかにつなぐ
+    for (let i = 0; i < add.length; i += 1) if (add[i] < 0) add[i] = -add[i] * (ok.get(Math.floor(i / W)) || 0);
+    const was = h.slice(); for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const i = y * W + x; if (D[i] <= 0) continue; let t = 0, c = 0, g = 0; for (let q = -2; q <= 2; q += 1) { const j = i + q * W; if (D[j] > 0) { t += up[j]; c += 1; if (Math.abs(q) < 2) g += add[j] / 3; } } h[i] = Math.max(was[i] * (t / c), g); }
+  }
   for (let i = 0; i < h.length; i += 1) if (D[i] > 0) h[i] = Math.max(h[i], 0.035);
 
   // 握る所を原点にする
@@ -259,7 +275,9 @@ function looseOf(S, img, k, px, pad) {
   // 正面の絵の、本体の列：下から順に、前の高さといちばん重なる切れ目をたどる
   const wide = (q) => q[1] - q[0], start = Math.floor(N * 0.4); const body = new Array(N).fill(null); const follow = (from, step) => { let was = null; for (let i = from; i >= 0 && i < N; i += step) { const l = runs[i]; if (!l.length) continue; const q = was ? l.reduce((m, v) => { const o = (z) => Math.min(z[1], was[1]) - Math.max(z[0], was[0]); return o(v) > o(m) ? v : m; }) : l.reduce((m, v) => (wide(v) > wide(m) ? v : m)); body[i] = q; was = q; } }; follow(start, -1); follow(start, 1);
   const rows = S.mid.map((m, i) => { const off = m - main[i], half = S.half[i], own = half - Math.abs(off); if (Math.abs(off) < half * 0.22 || own < 0.03 || runs[i].length < 2) return null; return { main: { half: own, mid: main[i] }, off, half, m }; });
-  return (x, y) => { const i = clamp(Math.round((1 - (y - pad) / ROWS) * N - 0.5), 0, N - 1), q = rows[i]; if (!q || !body[i]) return null; const X = (x - pad) * k; if (X >= body[i][0] - k && X <= body[i][1] + k) return q.main; const other = runs[i].find((v) => X >= v[0] - k && X <= v[1] + k), half = Math.min(q.half, other ? (wide(other) * px) / k / 2 : q.half); return { half, mid: q.m + Math.sign(q.off) * (q.half - half) }; };
+  const find = (x, y) => { const i = clamp(Math.round((1 - (y - pad) / ROWS) * N - 0.5), 0, N - 1), q = rows[i]; if (!q || !body[i]) return null; const X = (x - pad) * k; if (X >= body[i][0] - k && X <= body[i][1] + k) return q.main; const other = runs[i].find((v) => X >= v[0] - k && X <= v[1] + k), half = Math.min(q.half, other ? (wide(other) * px) / k / 2 : q.half); return { half, mid: q.m + Math.sign(q.off) * (q.half - half) }; };
+  find.main = (x0, x1, y) => { const b = body[clamp(Math.round((1 - (y - pad) / ROWS) * N - 0.5), 0, N - 1)]; return !!b && (x1 - pad) * k > b[0] && (x0 - pad) * k < b[1]; }; // その横一列の切れ目が、本体か
+  return find;
 }
 // 背面の輪郭が、正面を左右に返したものと、ほぼ同じか
 function mirrored(a, b) { if (Math.abs(a.width / a.height - b.width / b.height) > 0.02) return false; let both = 0, any = 0; for (let y = 0; y < 200; y += 1) for (let x = 0; x < 100; x += 1) { const on = (t, u) => t.data[(Math.floor(((y + 0.5) / 200) * t.height) * t.width + Math.floor(u * t.width)) * 4 + 3] >= 128, p = on(a, (x + 0.5) / 100), q = on(b, 1 - (x + 0.5) / 100); if (p && q) both += 1; if (p || q) any += 1; } return both > any * 0.85; }
@@ -285,6 +303,7 @@ function heights(P, I, sc) {
   const slack = (hi[1] - lo[1]) * 0.03 + 0.05;
   return { at, open(p, above) { const [u, v] = at(p), o = Math.min(G - 1, Math.floor(v * G)) * G + Math.min(G - 1, Math.floor(u * G)); return above ? p[1] > up[o] - slack : p[1] < down[o] + slack; } };
 }
+const MOST = 1.7, TAPER = 0.95; // 厚みを戻すときの上限（倍。幅の広い刃は、でこぼこも大きくなるので 1.35 まで）と、先細りの所の厚み（横の絵に対する割合）
 const FAR = 70;
 // 真横から見て、いちばん手前にある面かどうかを調べる
 function flanks(P, I, sc) {
