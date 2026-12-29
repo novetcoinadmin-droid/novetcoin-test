@@ -81,15 +81,6 @@ export function typeOf({ slot, type, weapon, kind, asset }) {
 // しぼり込みのボタンに出す件数。0件のものは出さない（選んでいるものは残す）
 export const tally = (list, key, all, now) => all.map((v) => [v, list.filter((x) => key(x) === v).length]).filter(([v, n]) => n || v === now);
 
-// 共有素材の見本。数字も作者もすべて見本
-export const SHARED = [
-  { id: 's1', asset: 'hat', name: '見本：帽子', author: '作者A', slot: 'head', type: '帽子', likes: 42, views: 310, uses: 58, date: 5 },
-  { id: 's2', asset: 'pauldron', name: '見本：肩当て', author: '作者B', slot: 'shoulder', type: '肩当て', likes: 77, views: 640, uses: 31, date: 3 },
-  { id: 's3', asset: 'wagasa', name: '見本：和傘', author: '作者A', slot: 'back', type: '傘', likes: 18, views: 95, uses: 12, date: 4 },
-  { id: 's4', asset: 'shield', name: '見本：盾', author: '作者C', slot: 'lhand', type: '盾', likes: 63, views: 402, uses: 90, date: 2 },
-  { id: 's6', asset: 'wings', name: '見本：羽', author: '作者B', slot: 'back', type: '羽', likes: 51, views: 288, uses: 44, date: 6 },
-  { id: 's5', asset: 'sword', name: '見本：両刃の剣', author: '作者D', slot: 'rhand', type: '片手剣', likes: 25, views: 120, uses: 20, date: 1 },
-];
 export const SORTS = [['date', '新着'], ['likes', 'いいね'], ['views', '閲覧'], ['uses', '使用']];
 
 export const SERVICES = [['Tripo AI', 'https://www.tripo3d.ai/'], ['Meshy AI', 'https://www.meshy.ai/'], ['Hyper3D Rodin', 'https://hyper3d.ai/'], ['Sloyd', 'https://www.sloyd.ai/']];

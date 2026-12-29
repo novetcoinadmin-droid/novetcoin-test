@@ -1,5 +1,5 @@
-// 読み込んだ素材と仮保存を、この端末のブラウザの中に残す。どこにも送らない
-//   files: 素材と画像　drafts: 仮保存（どの素材をどう使ったか）　shared: 共有ライブラリ（書き出した形と、そのときの画面。サーバーができるまでは、この端末の中だけ）
+// 読み込んだ素材と仮保存を、この端末のブラウザの中に残す
+//   files: 素材と画像　drafts: 仮保存（どの素材をどう使ったか）　shared: 共有ライブラリ（書き出した形と、そのときの画面。公開したものは、サーバーにもある（net.js））
 const open = () => new Promise((ok, ng) => { const r = indexedDB.open('ugc-mock', 3); r.onupgradeneeded = () => { for (const n of ['files', 'drafts', 'shared']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }; r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); }; r.onerror = () => ng(r.error); r.onblocked = () => ng(new Error('ほかのタブで開いている編集画面を閉じてください')); });
 async function run(name, mode, fn) { const db = await open(); try { return await new Promise((ok, ng) => { const t = db.transaction(name, mode), q = fn(t.objectStore(name)); t.oncomplete = () => ok(q.result); t.onerror = () => ng(t.error); t.onabort = () => ng(t.error); }); } finally { db.close(); } }
 export const putFile = (id, data) => run('files', 'readwrite', (s) => s.put(data, id));

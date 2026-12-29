@@ -19,12 +19,12 @@
   <section class="filters">
     <span class="seg" id="sort" role="group" aria-label="並び順"></span>
     <span style="flex:1"></span>
-    <button class="btn" id="mine">非公開の続きを開く</button>
-    <button class="btn main" id="post">素材を保存・公開する</button>
+    <a class="btn" href="editor.html?folder=1">自分用のフォルダを開く</a>
   </section>
   <section><div class="chips" id="slots" role="group" aria-label="部位でしぼる"></div><div class="chips" id="types" role="group" aria-label="種類でしぼる"></div></section>
+  <p class="warn" id="bad" role="alert" hidden></p><p id="none" role="status">読み込んでいます…</p>
   <section class="cards" id="list" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))"></section>
-  <p class="note">編集画面で書き出すと、形と仕上がりの画像がここに入ります。今はこの端末のブラウザの中だけに保存され、ほかの人には見えません。「見本」の作品・数字・作者名は、画面を確かめるためのものです。</p>
+  <p class="note">編集画面で書き出すと、形と仕上がりの画像がここに公開されます。書き出すときに「公開しない」を選ぶと、この端末の中だけに残ります。</p>
 </main>
 <dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
 <div class="toast" id="toast" role="status" hidden></div>

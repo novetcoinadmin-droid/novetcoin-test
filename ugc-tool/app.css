@@ -239,3 +239,8 @@ details.cuts { display: block; } .row.cutrow.nudged { grid-template-columns: 9em
 /* 画像から作る：3面図・5面図 */
 #sheetBox { margin-top: 10px; } .vact select { width: 100%; min-height: 40px; padding: 4px 6px; font: inherit; font-size: 13px; }
 .pic3.lone { width: min(100%, 420px); margin: 0 auto; }
+
+/* 保存・開く、共有ライブラリへの公開 */
+.tabs { width: 100%; } .tabs button { flex: 1; padding: 4px 8px; } .who:is(div) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.mark { display: inline-block; margin-right: 6px; padding: 0 8px; border-radius: 99px; background: #33507a; color: #fff; font-style: normal; font-size: 12px; } .mark.done { background: var(--cyan); color: var(--night); font-weight: 700; } .soon { color: var(--amber); font-weight: 700; }
+.pub { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--cyan); border-radius: var(--r); } #kForm { display: grid; gap: 12px; } .card.busy { opacity: .5; }
