@@ -174,7 +174,7 @@ function shapePanel(it, s, bar) {
     <h3>入れた図（${have}／${n}）</h3><div class="views">${all.map((k) => { const { name, say } = VIEWS.find((x) => x.id === k), v = sh.views[k]; return `<div class="view"><b>${name}<small class="${k === 'front' ? 'must' : k === 'back' && sh.base === 'bcape' ? 'tip' : ''}">${k === 'front' ? '必要' : k === 'back' && sh.base === 'bcape' ? 'おすすめ' : 'あると正確'}</small></b><label class="vpic ${v ? 'has' : ''}" ${v ? `data-vpic="${k}"` : ''}><input type="file" data-view="${k}" accept="image/*" aria-label="${name}の画像を選ぶ（${speak(say, sh.base)}）">${v ? '' : `${viewPic(k, sh.base)}<span>＋</span>`}</label>${v ? `<span class="vact"><select data-swap="${k}" aria-label="${name}に入っている図の、本当の向き">${all.map((q) => `<option value="${q}" ${q === k ? 'selected' : ''}>${VIEWS.find((x) => x.id === q).name}</option>`).join('')}</select><button class="btn small" data-vfix="${k}">直す</button><button class="btn small" data-vdel="${k}" aria-label="${name}の画像を消す">消す</button></span>` : `<small>${speak(say, sh.base)}</small>`}</div>`; }).join('')}</div>
     <p class="note vkey"><i></i>図の黄色い所が、${nounOf(sh.base)}の正面です。${have > 1 ? '向きがちがうときは、図の下で正しい向きを選ぶと入れ替わります。' : ''}</p>
     <details class="more ask"><summary>図がないとき：AI（GPTやGemini、MuseAIなど）に描いてもらう</summary><ol class="how"><li>ボタンを押して、出てきた文をコピーする</li><li>AIに${nounOf(sh.base)}の絵を添付し、文を貼り付けて送る</li><li>できた図を保存して、上から入れる</li></ol><div class="links"><button class="btn small" data-ask="sheet">${n}面図を1枚で</button>${ids.map((k) => `<button class="btn small" data-ask="${k}">${VIEWS.find((x) => x.id === k).name}だけ</button>`).join('')}</div></details>
-    ${fresh && sh.rate ? rateBox(sh.rate) : ''}
+    ${fresh && sh.rate ? rateBox(sh.rate, sh.fix) : ''}
     <div class="acts">${sh.made ? '<button class="btn small" id="unmake">基本の形に戻す</button>' : '<button class="btn small" data-step="2">画像を使わず、基本の形のまま進む</button>'}</div>
     <div class="next">${fresh ? '<button class="btn main" data-step="2">次へ：装備する</button>' : `<button class="btn ${sh.views.front ? 'main' : ''}" id="make" ${sh.views.front ? '' : 'disabled'}>${!sh.views.front ? '図を入れてください（正面は必要）' : sh.made ? 'もう一度、この画像の形にする' : 'この画像の形にする'}</button>`}</div>`;
   $('#itName').textContent = it.name;
@@ -411,7 +411,7 @@ panel.addEventListener('click', async (e) => {
   if (to) return keepAt(() => change(() => palTo(to.dataset.to || null)));
   if (e.target.id === 'refOff') return change(() => { const { pal, ...rest } = item().look; item().look = rest; fins[state.slot] = 'ref'; });
   if (e.target.id === 'undodge') { change(() => undodge(item())); return toast('元の形に戻しました'); }
-  if (e.target.id === 'unmake') return change(() => { const it = item(); it.asset = it.shape.base; it.stickers = []; delete it.mold; delete it.dodge; delete it.fit; delete it.tune; it.shape = { ...it.shape, made: '', rate: undefined }; });
+  if (e.target.id === 'unmake') return change(() => { const it = item(); it.asset = it.shape.base; it.stickers = []; delete it.mold; delete it.dodge; delete it.fit; delete it.tune; it.shape = { ...it.shape, made: '', rate: undefined, tune: undefined, fixed: undefined, fix: undefined }; });
   if (tp) { const t = TEMPLATES.find((x) => x.id === tp.dataset.t); return put(t.id, t.name, state.slot, false, t.slots[state.slot]); }
   if (pk) { state.pick = Number(pk.dataset.pick); refresh(); drawPanel(); return; }
   if (e.target.closest('#relay')) return startLay(item().stickers[state.pick].img, state.pick); if (e.target.closest('#laySnap')) { snapLay(); return drawPanel(); } if (e.target.closest('#layGo')) return putLay(); if (e.target.closest('#layEnd')) return endTool();
@@ -485,22 +485,25 @@ function askForm(r, it, slot, key) {
   };
 }
 // 絵との一致度。作った形を、絵と同じ向きから写して見くらべた結果（score.js）
-function rateBox({ shape, color, list }) {
+function rateBox({ shape, color, list }, fix) {
   const pc = (v) => `${Math.round(v * 100)}%`, say = shape >= 0.9 ? '形は、画像にとても近いです' : shape >= 0.75 ? '形は、だいたい画像に近いです' : '形に、画像とちがう所が多くあります';
-  return `<div class="rate"><p><b>画像との一致度</b>　形 <strong>${pc(shape)}</strong>　色 <strong>${pc(color)}</strong></p><p class="note">${say}。${shape < 0.75 ? '画像に近い形を選び直すと、良くなることがあります。' : ''}</p><p class="note">${list.map((x) => `${VIEWS.find((v) => v.id === x.id).name}：形 ${pc(x.shape)}${x.color === null ? '' : `・色 ${pc(x.color)}`}`).join('<br>')}<br>画像の無い向きは、くらべていません。${list.some((x) => x.color === null) ? '盾の横は薄いので、形だけくらべています。' : ''}</p></div>`;
+  // 自動で直したとき：前の点と、まだちがう所
+  const where = (x) => `${VIEWS.find((v) => v.id === x.id).name}の${['上', '中ほど', '下'][x.at]}（${x.kind === 'shape' ? '形' : '色'}）`, up = fix && (Math.round(shape * 100) > Math.round(fix.from.shape * 100) || Math.round(color * 100) > Math.round(fix.from.color * 100));
+  const fixed = !fix ? '' : `<p class="note">${up ? `90%に届かなかったので、画像とちがう所を自動で直しました（直す前：形 ${pc(fix.from.shape)}・色 ${pc(fix.from.color)}）。` : '90%に届かなかったので、画像とちがう所を直してみましたが、これより良くなりませんでした。'}${fix.left.length ? `<br>まだちがう所：${fix.left.map(where).join('、')}` : ''}</p>`;
+  return `<div class="rate"><p><b>画像との一致度</b>　形 <strong>${pc(shape)}</strong>　色 <strong>${pc(color)}</strong></p><p class="note">${say}。${shape < 0.75 ? '画像に近い形を選び直すと、良くなることがあります。' : ''}</p><p class="note">${list.map((x) => `${VIEWS.find((v) => v.id === x.id).name}：形 ${pc(x.shape)}${x.color === null ? '' : `・色 ${pc(x.color)}`}`).join('<br>')}<br>画像の無い向きは、くらべていません。${list.some((x) => x.color === null) ? '盾の横は薄いので、形だけくらべています。' : ''}</p>${fixed}</div>`;
 }
 let making = false;
 async function makeForm() {
   if (making) return; making = true; const slot = state.slot, it = item(), key = JSON.stringify(it.shape.views), b = $('#make'), names = { shape: '形を変えています…', uv: '表面を切り開いています…', paint: '絵を貼っています…' };
   b.disabled = true; b.textContent = names.shape;
-  let worker;
+  let worker, fixing = null;
   try {
     const views = {}; for (const { id: k } of VIEWS) if (it.shape.views[k]) { const p = await viewPixels(it.shape.views[k]); views[k] = { width: p.width, height: p.height, data: p.data }; }
-    const r = await new Promise((ok, ng) => { worker = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' }); worker.onerror = (e) => { e.preventDefault(); ng(new Error('この端末では処理できませんでした。ブラウザを新しくしてください。')); }; worker.onmessage = ({ data: d }) => { if (d.error) ng(new Error(d.error)); else if (d.done) ok(d.done); else if ($('#make')) $('#make').textContent = names[d.step]; }; worker.postMessage({ template: templateMesh(it.shape.base), views, base: it.shape.base }); });
+    const r = await new Promise((ok, ng) => { worker = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' }); worker.onerror = (e) => { e.preventDefault(); ng(new Error('この端末では処理できませんでした。ブラウザを新しくしてください。')); }; worker.onmessage = ({ data: d }) => { if (d.error) ng(new Error(d.error)); else if (d.done) ok(d.done); else if ($('#make')) { if (d.step === 'fix') fixing = d.fix; $('#make').textContent = fixing ? `画像とちがう所を直しています…（${fixing.n}回目／今は 形${Math.round(fixing.shape * 100)}%・色${Math.round(fixing.color * 100)}%）` : names[d.step]; } }; worker.postMessage({ template: templateMesh(it.shape.base), views, base: it.shape.base }); });
     if (isGarment(it.shape.base)) { if (state.items[slot] === it) { const { bi, bw, cls, bare, positions, index, uvs } = r.mesh; r.mesh = await stand({ positions, index, bi, bw, cls, bare }, uvs); drawPanel(); askForm(r, it, slot, key); } return; } // 服は、形を確かめてもらってから体に合わせる
     const id = await (GEAR.has(it.shape.base) ? addFile : addMade)(r); // 盾と帽子は、読み込んだ3Dファイルと同じように部位へ置く
     if (state.items[slot] !== it) return; // 途中で外したり、別の形にしたとき
-    change(() => { it.asset = id; it.stickers = []; delete it.dodge; it.shape = { ...it.shape, made: key, kept: r.kept, rate: r.rate }; if (it.mold) it.mold = { ...it.mold, cut: undefined, areas: undefined }; }); if (isMold(it.mold)) repaint(true); toast(r.notes?.length ? r.notes.join('') : `画像の形になりました${r.rate ? `（一致度：形 ${Math.round(r.rate.shape * 100)}%・色 ${Math.round(r.rate.color * 100)}%）` : ''}`); viewer?.focus(slot); if (r.apart) tooFar();
+    change(() => { it.asset = id; it.stickers = []; delete it.dodge; it.shape = { ...it.shape, made: key, kept: r.kept, rate: r.rate, tune: r.tune, fixed: r.fixed, fix: r.fix }; if (it.mold) it.mold = { ...it.mold, cut: undefined, areas: undefined }; }); if (isMold(it.mold)) repaint(true); toast(r.notes?.length ? r.notes.join('') : `画像の形になりました${r.rate ? `（一致度：形 ${Math.round(r.rate.shape * 100)}%・色 ${Math.round(r.rate.color * 100)}%）` : ''}`); viewer?.focus(slot); if (r.apart) tooFar();
   } catch (e) { drawPanel(); shapeError(e.message); } finally { worker?.terminate(); making = false; }
 }
 
@@ -595,7 +598,7 @@ async function openPainter(it) {
   const { mesh } = await loadAsset(it.asset), key = `${it.shape.base}|${it.shape.made}`; if (painter?.key === key && painter.pos === mesh.positions) return painter; painter?.worker.terminate(); painter = null;
   const views = {}, from = JSON.parse(it.shape.made); for (const { id: k } of VIEWS) if (from[k]) { const p = await viewPixels(from[k]); views[k] = { width: p.width, height: p.height, data: p.data }; }
   const worker = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' }), ask = (msg) => new Promise((ok, ng) => { worker.onerror = (e) => { e.preventDefault(); ng(new Error('この端末では処理できませんでした。')); }; worker.onmessage = ({ data: d }) => (d.error ? ng(new Error('絵を貼り直せませんでした。')) : ok(d)); worker.postMessage(msg); });
-  await ask({ template: templateMesh(it.shape.base), from: it.shape.kept ?? ['btrident', 'bdrape', 'blance'].includes(it.shape.base) ? it.shape.base : '', views, redo: { positions: mesh.positions, index: mesh.index, uvs: mesh.uvs } }); painter = { key, pos: mesh.positions, worker, ask }; return painter;
+  await ask({ template: templateMesh(it.shape.base), from: it.shape.kept ?? ['btrident', 'bdrape', 'blance'].includes(it.shape.base) ? it.shape.base : '', tune: it.shape.tune, fixed: it.shape.fixed, views, redo: { positions: mesh.positions, index: mesh.index, uvs: mesh.uvs } }); painter = { key, pos: mesh.positions, worker, ask }; return painter;
 }
 async function paintLoop() {
   painting = true;

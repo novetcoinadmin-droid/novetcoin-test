@@ -83,7 +83,7 @@ export function bestTurn(cut, base, tpl, side) {
 // 左右の片方だけのときは、左右対称とみなす。形には 正面（輪郭）・左右（厚み）・上下（真横に切った形）を使う
 // redo：もう作った形 { positions, index, uvs } を渡すと、形は作り直さず、絵を塗る用意だけをする
 // 返り値の paint(形, 種類, mold) で、ブロックの数字に合わせて絵だけを塗り直せる
-export async function makeShape(template, views, say = () => {}, redo = null, plate = false, keep = null) { // keep：basics.js の keepOf。渡すと、選んだ形の部品を残し、寸法だけを絵に合わせる
+export async function makeShape(template, views, say = () => {}, redo = null, plate = false, keep = null, tune = null) { // keep：basics.js の keepOf。渡すと、選んだ形の部品を残し、寸法だけを絵に合わせる
   // plate：盾のような板。前と後ろの絵を、ふちまで使う
   await S.ready; say('shape');
   const bare = plate && !keep; // 盾を、輪郭から作る
@@ -143,6 +143,8 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
   // 握る所を原点にする
   const gy = pad + (1 - (nearestTo(map, tpl.grip * N) + 0.5) / N) * ROWS, rowSpans = []; for (let q = -5; q <= 5; q += 1) { const s = spans(img, clamp(Math.floor((gy - pad + q) * k), 0, img.height - 1)); if (s.length) rowSpans.push(s.reduce((m, v) => (v[1] - v[0] > m[1] - m[0] ? v : m))); }
   const gx = pad + (rowSpans.length ? rowSpans.reduce((s, v) => s + (v[0] + v[1]) / 2, 0) / rowSpans.length : img.width / 2) / k;
+  // tune：{ core, thin } まん中の本体（幅の core 倍まで）の外にある飾りの厚みを、thin 倍にする。絵とくらべて、近くなる数字を選ぶ（shape-worker.js）
+  if (tune && lone) for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const i = y * W + x; if (D[i] <= 0) continue; const own = lone(x, y); if (own && own.half < 9 && Math.abs(own.mid - pick((L || Q).mid, rowOf(y))) > 1e-6) continue; const t = clamp((Math.abs(x - gx) / ((X1 - X0) / 2) - tune.core) / 0.12, 0, 1); h[i] = Math.max(0.035, h[i] * (1 - (1 - tune.thin) * t * t * (3 - 2 * t))); }
   const center = (x, y) => sample(mid, W, H, x, y);
   const at = (x, y, dir) => { const t = dir * sample(h, W, H, x, y); return [t + center(x, y), (gy - y) * px, (gx - x) * px]; };
 
@@ -167,7 +169,10 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
   let low = I, m = redo && { pos: redo.positions, index: redo.index }, atlas = redo && { uvs: redo.uvs };
   if (!redo && keep) { say('uv'); m = resize(template, tpl, to, { ...keep, plate, runs: keep.line && profile2(img).map((l) => l.map((v) => [(gx - (v[1] / k + pad)) * px, (gx - (v[0] / k + pad)) * px])) }, fp.map((s) => s && [(gx - (s[1] / k + pad)) * px, (gx - (s[0] / k + pad)) * px]), (r) => (gy - pad - (1 - (r + 0.5) / N) * ROWS) * px, side && ((r) => [L && Q ? (pick(L.half, r) + pick(Q.half, r)) / 2 : pick((L || Q).half, r), L && Q ? (pick(L.mid, r) + pick(Q.mid, r)) / 2 : pick((L || Q).mid, r)]), sc); atlas = unwrap(m.pos, m.index); }
   else if (!redo) { say('uv'); if (I.length / 3 > TARGET) { low = S.simplify(I, P, 3, TARGET * 3, 1, ['Prune'])[0]; if (low.length > TARGET * 3 || low.length < TARGET) low = S.simplify(I, P, 3, TARGET * 3, 1, ['Permissive'])[0]; }
-  m = compact(P, low); atlas = unwrap(m.pos, m.index); }
+  m = compact(P, low); // 面を減らすと先が短く欠けるので、上と下の端を、絵の端まで伸ばす
+    const ends = [(gy - pad) * px * sc, (gy - pad - ROWS) * px * sc], span = (ends[0] - ends[1]) * 0.06; let up = -9e9, down = 9e9; for (let i = 1; i < m.pos.length; i += 3) { up = Math.max(up, m.pos[i]); down = Math.min(down, m.pos[i]); }
+    const more = clamp(ends[0] - up, 0, span), less = clamp(down - ends[1], 0, span); for (let i = 1; i < m.pos.length; i += 3) { const y = m.pos[i]; m.pos[i] += more * clamp((y - up + span) / span, 0, 1) - less * clamp((down + span - y) / span, 0, 1); }
+    atlas = unwrap(m.pos, m.index); }
 
   // 仕上がりの画像の1点ごとに、どの絵の、どこの色を使うかを決める
   //   前＝正面、後ろ＝背面、左右の横＝側面左・側面右、上と下を向いた面＝上から・下から。絵が無い厚い横の面は、ふちの色をなじませて塗る（そのまま写すと、色が線のように伸びる）
@@ -310,6 +315,8 @@ function heights(P, I, sc) {
 }
 const MOST = 1.7, TAPER = 0.95; // 厚みを戻すときの上限（倍。幅の広い刃は、でこぼこも大きくなるので 1.35 まで）と、先細りの所の厚み（横の絵に対する割合）
 const FAR = 70;
+// 正面の絵に、本体から離れた飾り（炎・三日月・羽など）が、どれくらいの高さにわたってあるか（0〜1）
+export const ornate = (img) => profile2(img).filter((l) => l.length > 1).length / N;
 // 真横から見て、いちばん手前にある面かどうかを調べる
 function flanks(P, I, sc) {
   const A = 96, B = 420, lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; P.forEach((v, i) => { const x = v / sc; lo[i % 3] = Math.min(lo[i % 3], x); hi[i % 3] = Math.max(hi[i % 3], x); });
