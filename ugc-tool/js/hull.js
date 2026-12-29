@@ -21,7 +21,13 @@ function sturdy(img) {
   for (const v of [0, 1]) { pass(v, H, W, 1, W); pass(v, W, H, W, 1); }
   const out = new Uint8ClampedArray(W * H * 4); for (let i = 0; i < m.length; i += 1) out[i * 4 + 3] = m[i] && data[i * 4 + 3] >= 128 ? 255 : 0; return { width: W, height: H, data: out };
 }
-export async function makeHat(views, say = () => {}, { ratio: thick = 1, p: round = 2 } = {}) {
+// 正面と側面の、どの出っぱりが同じ物かを決める。本体どうし・飾りどうしを組にする（全部を掛け合わせると、曲がった先などが2つに増える）
+function couple(A, B) {
+  if (!A.length || !B.length) return []; const big = (l) => l.reduce((m, v) => (v[1] > m[1] ? v : m)), a = big(A), b = big(B), out = [[a, b]], rest = B.filter((v) => v !== b).sort((x, y) => y[1] - x[1]);
+  for (const v of A.filter((q) => q !== a).sort((x, y) => y[1] - x[1])) { const w = rest.shift(); out.push([v, w || (v[1] > a[1] * 0.6 ? b : [b[0], Math.min(b[1], v[1])])]); } // 左右の角のように、同じくらいの大きさなら同じ奥行き
+  for (const w of rest) out.push([[a[0], Math.min(a[1], w[1])], w]); return out;
+}
+export async function makeHat(views, say = () => {}, { ratio: thick = 1, p: round = 2, pair = true } = {}) {
   await S.ready; say('shape');
   const { front, back, left, right, top, bottom } = views, wide = front.width / front.height, side = left || right, plan = top || bottom, ratio = plan ? clamp(plan.height / plan.width, 0.4, 2) : thick, deep = side ? side.width / side.height : wide * ratio;
   if (Math.max(wide, deep) > 12) throw new ShapeError('形がうまく読み取れませんでした。武器がはっきり写った画像を選んでください。');
@@ -37,7 +43,7 @@ export async function makeHat(views, say = () => {}, { ratio: thick = 1, p: roun
   const F = new Float32Array(nx * ny * nz).fill(-1.5), rows = [], F0 = sturdy(front), S0 = side && sturdy(side);
   for (let j = 0; j < ny; j += 1) {
     const y = Y(j); if (y < 0 || y > 1) continue; const A = spansAt(F0, 1 - y).map(([a, b]) => [((a + b) / 2 - 0.5) * wide, ((b - a) / 2) * wide]), B = side ? spansAt(S0, 1 - y).map(([a, b]) => [((a + b) / 2 - 0.5) * deep * toward, ((b - a) / 2) * deep]) : null; rows[j] = { A, B };
-    const list = A.flatMap(([ax, ah]) => (B || [[0, ah * ratio]]).map(([bz, bh]) => { const e = Math.min((ah / wide) / (bh / deep), (bh / deep) / (ah / wide)), t = clamp((0.75 - e) / 0.4, 0, 1); return [ax, ah, bz, bh, p + (12 - p) * t * t]; })); // 幅と奥行きが大きく違う所は、かたむいたつばの一部。丸めずに、上から見た輪郭で切り取る
+    const list = (pair && B ? couple(A, B) : A.flatMap((a) => (B || [[0, a[1] * ratio]]).map((b) => [a, b]))).map(([[ax, ah], [bz, bh]]) => { const e = Math.min((ah / wide) / (bh / deep), (bh / deep) / (ah / wide)), t = clamp((0.75 - e) / 0.4, 0, 1); return [ax, ah, bz, bh, p + (12 - p) * t * t]; }); // 幅と奥行きが大きく違う所は、かたむいたつばの一部。丸めずに、上から見た輪郭で切り取る
     for (let k = 0; k < nz; k += 1) for (let i = 0; i < nx; i += 1) { let d = -1.5; for (const [ax, ah, bz, bh, p] of list) { const u = Math.abs(X(i) - ax) / ah, v = Math.abs(Z(k) - bz) / bh, r = p < 2.05 ? Math.hypot(u, v) : (u ** p + v ** p) ** (1 / p); d = Math.max(d, ((1 - r) * Math.min(ah, bh)) / c); } d = Math.min(d, mask[k * nx + i]); F[(k * ny + j) * nx + i] = clamp(d, -1.5, 1.5); }
   }
   // 段々をならし、本体から離れた小さなかけらを除く
@@ -66,13 +72,15 @@ export async function makeHat(views, say = () => {}, { ratio: thick = 1, p: roun
 
   // 絵を塗る。面の向きに合う絵から、同じ場所の色を写す
   say('paint'); const clear = (t) => t && bleed(t, Math.max(1, Math.round(t.height / 500)), 2000), T = { front: clear(front), back: clear(back), left: clear(left), right: clear(right), top: clear(top), bottom: clear(bottom) }, soft = soften(front);
+  const inside = (t, u, v) => { const e = 0.008 * t.height; return [[0, 0], [e, 0], [-e, 0], [0, e], [0, -e]].every(([i, j]) => { const X = Math.floor(u * t.width + i), Y = Math.floor(v * t.height + j); return X >= 0 && Y >= 0 && X < t.width && Y < t.height && t.data[(Y * t.width + X) * 4 + 3] >= 200; }); }; // ふちの黒い線より内側か
   // 側面の絵が無いとき：正面の絵を、横へ巻くように写す（真横から写すと、色が線のように伸びる）
   const around = (x, y, z) => { const r = rows[clamp(Math.round(y / cy + 1.5), 0, ny - 1)]; if (!r?.A.length) return x; const [ax, ah] = r.A.reduce((b, s) => (Math.abs(x - s[0]) - s[1] < Math.abs(x - b[0]) - b[1] ? s : b)), t = Math.atan2(Math.abs(x - ax), Math.abs(z)), k = t < 1.05 ? Math.sin(t) : 0.866 + ((t - 1.05) / 0.521) * 0.1; return Math.abs(x - ax) < ah * 0.5 ? x : ax + Math.sign(x - ax) * ah * Math.min(k, 0.966); };
   const color = ([x, y, z], [a, b, d]) => {
     const up = clamp((Math.abs(b) - 0.55) / 0.2, 0, 1), v = 1 - y, u = x / wide + 0.5, s = z / deep + 0.5, out = [0, 0, 0, 255]; let sumW = 0; const add = (px, w) => { if (w < 0.002) return; sumW += w; for (let q = 0; q < 3; q += 1) out[q] += px[q] * w; };
-    if (up > 0 && b > 0 && T.top) add(pixel(T.top, u, s), up); else if (up > 0 && b < 0 && T.bottom) add(pixel(T.bottom, u, 1 - s), up); else if (up > 0 && (b < 0 || Math.abs(b) > 0.85)) { const q = pixel(soft, u, v); add(b < 0 ? q.map((e) => e * 0.72) : q, b < 0 ? up : up * 0.7); }
+    if (up > 0 && b > 0 && T.top) add(pixel(T.top, u, s), up); else if (up > 0 && b < 0 && T.bottom) add(pixel(T.bottom, u, 1 - s), up); else if (up > 0 && b < 0) add(pixel(soft, u, v).map((e) => e * 0.72), up); else if (up > 0 && !side) { if (b > 0.85) add(pixel(soft, u, v), up * 0.7); } else if (up > 0) { const f = 1 - up, X3 = x / wide, Z3 = z / deep, l = Math.hypot(X3, Z3) || 1; a = a * f + (X3 / l) * up; d = d * f + (Z3 / l) * up; }
     const rest = 1 - sumW; if (rest > 0.002) {
-      const w = [Math.max(0, d), Math.max(0, -d), side ? Math.max(0, -a) : 0, side ? Math.max(0, a) : 0].map((e) => e ** 8), n = w[0] + w[1] + w[2] + w[3], X2 = side ? x : around(x, y, z), g = X2 / wide + 0.5;
+      const w = [Math.max(0, d), Math.max(0, -d), side ? Math.max(0, -a) : 0, side ? Math.max(0, a) : 0].map((e) => e ** 8), X2 = side ? x : around(x, y, z), g = X2 / wide + 0.5; if (side) { const has = [inside(front, g, v), back && inside(back, 1 - g, v), left ? inside(left, s, v) : inside(right, 1 - s, v), right ? inside(right, 1 - s, v) : inside(left, s, v)]; if (has.some(Boolean)) has.forEach((on, i) => { if (!on) w[i] *= 0.001; }); } // その場所が描かれていない絵は使わない
+      const n = w[0] + w[1] + w[2] + w[3];
       if (n < 1e-9) add(pixel(T.front, g, v), rest); else { add(pixel(T.front, g, v), (w[0] / n) * rest); if (w[1]) add(T.back ? pixel(T.back, 1 - g, v) : pixel(T.front, g, v), (w[1] / n) * rest); if (w[2]) add(left ? pixel(T.left, s, v) : pixel(T.right, 1 - s, v), (w[2] / n) * rest); if (w[3]) add(right ? pixel(T.right, 1 - s, v) : pixel(T.left, s, v), (w[3] / n) * rest); }
     }
     for (let q = 0; q < 3; q += 1) out[q] /= sumW || 1; return out;
