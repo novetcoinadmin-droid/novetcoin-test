@@ -155,13 +155,20 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
   const tidy = keep && !plate; // 面の向きだけで、使う絵を決める
   const { back, left, right, top, bottom } = views, bp = back && profile(back), lp = left && profile(left), rp = right && profile(right);
   let near = Float32Array.from(D); for (let n = 0; n < 4; n += 1) near = blur(near, W, H); // 輪郭からの距離（内側の向きを知るため）
-  const clear = (t, out) => t && bleed(t, Math.max(1, Math.round(t.height / 500)), out), tex = { front: clear(img, keep ? 2000 : undefined), back: clear(back, keep ? 2000 : undefined), left: clear(left), right: clear(right), top: clear(top, 2000), bottom: clear(bottom, 2000), frontRim: soften(img), backRim: back && soften(back) };
-  const seen = (top || bottom) && heights(m.pos, m.index, sc);
+  const clear = (t, out) => t && bleed(t, Math.max(1, Math.round(t.height / 500)), out), tex = { front: clear(img, keep ? 2000 : undefined), back: clear(back, keep ? 2000 : undefined), left: clear(left, !keep && !plate ? 2000 : undefined), right: clear(right, !keep && !plate ? 2000 : undefined), top: clear(top, 2000), bottom: clear(bottom, 2000), frontRim: soften(img), backRim: back && soften(back) };
+  const seen = (top || bottom) && heights(m.pos, m.index, sc), beside = !keep && !plate && side && flanks(m.pos, m.index, sc), runs = beside && profile2(img), alone = beside && runs.map((_, i) => runs.slice(Math.max(0, i - 4), i + 5).every((l) => l.length < 2)); // alone：正面の絵で、離れた飾りが無い高さ // beside：輪郭から作った武器の、真横から見えている面
   const same = !keep && !plate && back && mirrored(img, back); // 背面が、正面をちょうど裏返した輪郭なら、そのままの位置で写す
   // 輪郭の外へ出た所は、ふちの色で埋める
   const held = (mx, my) => { const y = clamp(my, pad + 0.5, pad + ROWS - 0.5), v = spanAt(y); if (!v) return [mx, y, false]; const gap = Math.min(1.5, (v[1] - v[0]) / 4), x = clamp(mx, v[0] + gap, v[1] - gap); return [x, y, Math.abs(x - mx) > 2]; };
   // p：元の形での場所。どの絵を使うかはこれで決める　look(向き)：その絵の、どこの色を使うか（ブロックで直したときだけ）
-  const colorAt = (p, [nx, ny, nz], look) => {
+  const colorAt = (p, n, look) => {
+    const a = beside ? clamp((Math.abs(n[2]) / (Math.abs(n[0]) + 1e-6) - 0.75) / 0.6, 0, 1) : 0, c = facing(p, n, look); if (!a || !beside.open(p, n[2] > 0)) return c;
+    // 横を向いた面は、横の絵の同じ高さ・同じ前後の所の色。正面との境目は、少しずつまぜる。ほかの部品の陰になる面には使わない
+    const kind = (n[2] > 0 && left) || !right ? 'left' : 'right', q = look ? look(n[2] > 0 ? 'left' : 'right') : p, d = pixel(tex[kind], clamp((kind === 'left' ? L : Q).col(q[0]), 0, 1), clamp((gy - q[1] / px - pad) / ROWS, 0, 1)); if (!c) return d;
+    // 横の絵では、手前の飾りと奥の刃の区別がつかない。離れた飾りがある高さで、正面の色と大きくちがうときは、別の部品の色とみて使わない
+    const gap = Math.hypot(c[0] - d[0], c[1] - d[1], c[2] - d[2]), row = clamp(Math.floor((1 - (gy - q[1] / px - pad) / ROWS) * N), 0, N - 1), b = a * (alone[row] ? 1 : clamp((FAR + 40 - gap) / 40, 0, 1)); return c.map((v, e) => v * (1 - b) + d[e] * b);
+  };
+  const facing = (p, [nx, ny, nz], look) => {
     if (seen && Math.abs(ny) > (plate ? 0.9 : 0.55)) { const c = ny > 0 ? top : bottom; if (c && seen.open(p, ny > 0)) { const name = ny > 0 ? 'top' : 'bottom', [u, v] = seen.at(look ? look(name) : p); return pixel(tex[name], u, ny > 0 ? v : 1 - v); } } // ほかの部分の陰になっている面には使わない
     let mx = gx - p[2] / px, my = gy - p[1] / px; const wide = sample(body, W, H, mx, my), off = p[0] - center(mx, my), front = Math.abs(nx) > 0.35 ? nx > 0 : off >= 0;
     const i = clamp(Math.round(my), 1, H - 2) * W + clamp(Math.round(mx), 1, W - 2), dx = near[i + 1] - near[i - 1], sideways = Math.abs(dx) > Math.abs(near[i + W] - near[i - W]) * 0.9, deep = Math.abs(off) < wide * 0.6;
@@ -244,7 +251,7 @@ function depthOf(img, tpl, toward) {
   const p = profile(img), px = tpl.long / img.height, g = p[clamp(Math.floor(tpl.grip * N), 0, N - 1)], zero = g ? (g[0] + g[1]) / 2 : img.width / 2, half = [], mid = [];
   p.forEach((s, i) => { half.push(s ? Math.max(0.03, ((s[1] - s[0]) / 2) * px) : half[i - 1] ?? 0.05); mid.push(s ? ((s[0] + s[1]) / 2 - zero) * px * toward : mid[i - 1] ?? 0); });
   const even = (a) => a.map((_, i) => { let s = 0, c = 0; for (let q = -1; q <= 1; q += 1) if (a[i + q] !== undefined) { s += a[i + q]; c += 1; } return s / c; });
-  return { half: even(half), mid: even(even(mid)) };
+  return { half: even(half), mid: even(even(mid)), col: (x) => (zero + (x / px) * toward) / img.width };
 }
 // 高さごとに、横の絵の本体（柄や刃）と、片側だけ出っぱった物を分ける。返り値：(x, y) → { half, mid }（分ける必要が無い所は null）
 function looseOf(S, img, k, px, pad) {
@@ -277,6 +284,14 @@ function heights(P, I, sc) {
   for (let f = 0; f < I.length; f += 3) { const q = [0, 1, 2].map((e) => [0, 1, 2].map((c) => P[I[f + e] * 3 + c] / sc)); raster(q.map((p) => at(p).map((v) => v * G)), G, G, (x, y, a, b, c) => { const o = y * G + x, v = a * q[0][1] + b * q[1][1] + c * q[2][1]; if (v > up[o]) up[o] = v; if (v < down[o]) down[o] = v; }); }
   const slack = (hi[1] - lo[1]) * 0.03 + 0.05;
   return { at, open(p, above) { const [u, v] = at(p), o = Math.min(G - 1, Math.floor(v * G)) * G + Math.min(G - 1, Math.floor(u * G)); return above ? p[1] > up[o] - slack : p[1] < down[o] + slack; } };
+}
+const FAR = 70;
+// 真横から見て、いちばん手前にある面かどうかを調べる
+function flanks(P, I, sc) {
+  const A = 96, B = 420, lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; P.forEach((v, i) => { const x = v / sc; lo[i % 3] = Math.min(lo[i % 3], x); hi[i % 3] = Math.max(hi[i % 3], x); });
+  const at = (p) => [clamp((p[0] - lo[0]) / (hi[0] - lo[0] || 1), 0, 1), clamp((hi[1] - p[1]) / (hi[1] - lo[1] || 1), 0, 1)], up = new Float32Array(A * B).fill(-9e9), down = new Float32Array(A * B).fill(9e9);
+  for (let f = 0; f < I.length; f += 3) { const q = [0, 1, 2].map((e) => [0, 1, 2].map((c) => P[I[f + e] * 3 + c] / sc)); raster(q.map((p) => { const [u, v] = at(p); return [u * A, v * B]; }), A, B, (x, y, a, b, c) => { const o = y * A + x, v = a * q[0][2] + b * q[1][2] + c * q[2][2]; if (v > up[o]) up[o] = v; if (v < down[o]) down[o] = v; }); }
+  const slack = (hi[2] - lo[2]) * 0.05 + 0.03; return { open(p, toLeft) { const [u, v] = at(p), o = Math.min(B - 1, Math.floor(v * B)) * A + Math.min(A - 1, Math.floor(u * A)); return toLeft ? p[2] > up[o] - slack : p[2] < down[o] + slack; } };
 }
 export function pixel({ width: W, height: H, data }, u, v) { const x = clamp(u * W - 0.5, 0, W - 1), y = clamp(v * H - 0.5, 0, H - 1), i = Math.floor(x), j = Math.floor(y), p = Math.min(W - 1, i + 1), q = Math.min(H - 1, j + 1), a = x - i, b = y - j, o = [0, 0, 0, 255]; for (let k = 0; k < 3; k += 1) o[k] = (data[(j * W + i) * 4 + k] * (1 - a) + data[(j * W + p) * 4 + k] * a) * (1 - b) + (data[(q * W + i) * 4 + k] * (1 - a) + data[(q * W + p) * 4 + k] * a) * b; return o; }
 const nearestTo = (map, x) => map.reduce((b, v, i) => (Math.abs(v - x) < Math.abs(map[b] - x) ? i : b), 0);
