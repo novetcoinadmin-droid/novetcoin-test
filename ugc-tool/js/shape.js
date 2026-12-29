@@ -86,6 +86,7 @@ export function bestTurn(cut, base, tpl, side) {
 export async function makeShape(template, views, say = () => {}, redo = null, plate = false, keep = null) { // keep：basics.js の keepOf。渡すと、選んだ形の部品を残し、寸法だけを絵に合わせる
   // plate：盾のような板。前と後ろの絵を、ふちまで使う
   await S.ready; say('shape');
+  const bare = plate && !keep; // 盾を、輪郭から作る
   const tpl = readTemplate(template), fit = (v, h) => { const k = v.height / h, w = Math.max(3, Math.round(v.width / k)); return { k, w }; };
   const img = views.front, { k, w } = fit(img, ROWS), pad = 3, W = w + pad * 2, H = ROWS + pad * 2, a = new Float32Array(W * H);
   for (let y = 0; y < ROWS; y += 1) for (let x = 0; x < w; x += 1) { let s = 0, c = 0; const m = Math.max(1, Math.round(k)); for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1) { const X = Math.min(img.width - 1, Math.floor(x * k + i)), Y = Math.min(img.height - 1, Math.floor(y * k + j)); s += img.data[(Y * img.width + X) * 4 + 3]; c += 1; } a[(y + pad) * W + x + pad] = s / c / 255; }
@@ -109,13 +110,16 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
     for (let x = 0; x < W; x += 1) {
       const i = y * W + x, thick = side ? sided('half', x, y) : flat; mid[i] = side ? sided('mid', x, y) : 0; const own = lone && lone(x, y); if (own) mid[i] = own.mid;
       if (part > 0) mid[i] += part * pick(sec.mid, across(x, y) * (sec.mid.length - 1)) * (side ? thick : sec.half);
-      if (D[i] <= 0) continue; const s = 1 - clamp(D[i] / R[i], 0, 1), q = s * 4, j = Math.min(3, Math.floor(q)); body[i] = Math.min(own ? own.half : thick, R[i] * px * (side ? 2.2 : 1.15) + 0.03); h[i] = body[i] * (cut[j] + (cut[j + 1] - cut[j]) * (q - j));
+      if (D[i] <= 0) continue; const s = 1 - clamp(D[i] / R[i], 0, 1), q = s * 4, j = Math.min(3, Math.floor(q)); body[i] = Math.min(own ? own.half : thick, R[i] * px * (bare ? 0.9 : side ? 2.2 : 1.15) + 0.03); h[i] = body[i] * (cut[j] + (cut[j + 1] - cut[j]) * (q - j));
       if (part > 0) { // 上（下）から見た輪郭のとおりに、真横に切った形を作る
         const full = side ? thick : sec.half, f = pick(sec.open, across(x, y) * (sec.open.length - 1)); let round = 1;
         if (!side) { const e = Math.min(run(i, -W), run(i, W), Math.max(1, sec.foot - y)) / sec.soft; round = e < 1 ? Math.sqrt(1 - (1 - e) ** 2) : 1; } // 側面の絵が無いときは、上と下の端を丸める
         body[i] += (full - body[i]) * part; h[i] += (full * f * round - h[i]) * part;
       }
     }
+  }
+  if (bare) { // 盾の面は広いので、しわが目立たないように、内側だけで多めにならす（まわりの何も無い所は平均に入れない）
+    const on = Float32Array.from(D, (v) => (v > 0 ? 1 : 0)), part = blur(on, W, H); for (let n = 0; n < 24; n += 1) { const b = blur(h, W, H); for (let i = 0; i < b.length; i += 1) if (on[i]) { const v = b[i] / part[i], hold = clamp(D[i] / 5, 0, 1); h[i] += (v - h[i]) * hold; } }
   }
   for (let n = 0; n < 3; n += 1) { const b = blur(h, W, H); for (let i = 0; i < b.length; i += 1) h[i] = D[i] > 0 ? b[i] : 0; }
   // ならすと、細い部品ほど薄くなる。本体（柄や刃）と、ぶら下がった飾りは、部品ごとに横の絵の厚みへ戻す。正面にだけ見える炎や羽は、横の絵では厚みが分からないので、そのまま
@@ -173,7 +177,7 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
   let near = Float32Array.from(D); for (let n = 0; n < 4; n += 1) near = blur(near, W, H); // 輪郭からの距離（内側の向きを知るため）
   const clear = (t, out) => t && bleed(t, Math.max(1, Math.round(t.height / 500)), out), tex = { front: clear(img, keep ? 2000 : undefined), back: clear(back, keep ? 2000 : undefined), left: clear(left, !keep && !plate ? 2000 : undefined), right: clear(right, !keep && !plate ? 2000 : undefined), top: clear(top, 2000), bottom: clear(bottom, 2000), frontRim: soften(img), backRim: back && soften(back) };
   const seen = (top || bottom) && heights(m.pos, m.index, sc), beside = !keep && !plate && side && flanks(m.pos, m.index, sc), runs = beside && profile2(img), alone = beside && runs.map((_, i) => runs.slice(Math.max(0, i - 4), i + 5).every((l) => l.length < 2)); // alone：正面の絵で、離れた飾りが無い高さ // beside：輪郭から作った武器の、真横から見えている面
-  const same = !keep && !plate && back && mirrored(img, back); // 背面が、正面をちょうど裏返した輪郭なら、そのままの位置で写す
+  const same = !keep && back && mirrored(img, back); // 背面が、正面をちょうど裏返した輪郭なら、そのままの位置で写す
   // 輪郭の外へ出た所は、ふちの色で埋める
   const held = (mx, my) => { const y = clamp(my, pad + 0.5, pad + ROWS - 0.5), v = spanAt(y); if (!v) return [mx, y, false]; const gap = Math.min(1.5, (v[1] - v[0]) / 4), x = clamp(mx, v[0] + gap, v[1] - gap); return [x, y, Math.abs(x - mx) > 2]; };
   // p：元の形での場所。どの絵を使うかはこれで決める　look(向き)：その絵の、どこの色を使うか（ブロックで直したときだけ）
@@ -184,16 +188,17 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
     // 横の絵では、手前の飾りと奥の刃の区別がつかない。離れた飾りがある高さで、正面の色と大きくちがうときは、別の部品の色とみて使わない
     const gap = Math.hypot(c[0] - d[0], c[1] - d[1], c[2] - d[2]), row = clamp(Math.floor((1 - (gy - q[1] / px - pad) / ROWS) * N), 0, N - 1), b = a * (alone[row] ? 1 : clamp((FAR + 40 - gap) / 40, 0, 1)); return c.map((v, e) => v * (1 - b) + d[e] * b);
   };
-  const facing = (p, [nx, ny, nz], look) => {
+  const facing = (p, [nx, ny, nz], look, flat) => {
     if (seen && Math.abs(ny) > (plate ? 0.9 : 0.55)) { const c = ny > 0 ? top : bottom; if (c && seen.open(p, ny > 0)) { const name = ny > 0 ? 'top' : 'bottom', [u, v] = seen.at(look ? look(name) : p); return pixel(tex[name], u, ny > 0 ? v : 1 - v); } } // ほかの部分の陰になっている面には使わない
     let mx = gx - p[2] / px, my = gy - p[1] / px; const wide = sample(body, W, H, mx, my), off = p[0] - center(mx, my), front = Math.abs(nx) > 0.35 ? nx > 0 : off >= 0;
     const i = clamp(Math.round(my), 1, H - 2) * W + clamp(Math.round(mx), 1, W - 2), dx = near[i + 1] - near[i - 1], sideways = Math.abs(dx) > Math.abs(near[i + W] - near[i - W]) * 0.9, deep = Math.abs(off) < wide * 0.6;
     const place = () => { const X = (mx - pad) / w, Y = (my - pad) / ROWS, r = clamp((1 - Y) * N - 0.5, 0, N - 1); return { X, Y, at2: (list, e) => { const a = list[Math.floor(r)], b = list[Math.ceil(r)] || a; return a ? a[e] + ((b || a)[e] - a[e]) * (r % 1) : null; } }; };
-    const face = clamp((Math.abs(nz) - 0.6) / 0.25, 0, 1); if (side && (tidy ? Math.abs(nz) > Math.abs(nx) : (plate ? Math.abs(nx) < 0.3 && face > 0 : sideways || face === 1) && wide > 0.26 && Math.abs(off) < wide * (0.55 + face * 0.6))) { // 横の面。左側には側面左、右側には側面右。片方しか無ければ、反対側にも同じ絵を裏返して使う
+    const face = clamp((Math.abs(nz) - 0.6) / 0.25, 0, 1); if (side && !flat && (tidy ? Math.abs(nz) > Math.abs(nx) : (plate ? Math.abs(nx) < 0.3 && face > 0 : sideways || face === 1) && wide > 0.26 && Math.abs(off) < wide * (0.55 + face * 0.6))) { // 横の面。左側には側面左、右側には側面右。片方しか無ければ、反対側にも同じ絵を裏返して使う
       const toLeft = tidy || face > 0 ? nz > 0 : dx > 0, kind = (toLeft && left) || !right ? 'left' : 'right', t = views[kind], list = kind === 'left' ? lp : rp; let far = off;
       if (look) { const q = look(toLeft ? 'left' : 'right'); my = clamp(gy - q[1] / px, pad + 0.5, pad + ROWS - 0.5); far = q[0] - center(mx, my); }
       const { Y, at2 } = place(), d0 = at2(list, 0), d1 = at2(list, 1), s = clamp(far / (sided('half', mx, my) || 1) / 2 + 0.5, look ? 0.03 : 0, look ? 0.97 : 1); // s：0＝後ろ 1＝前
-      return pixel(tex[kind], d0 === null ? 0.5 : (d0 + (kind === 'left' ? s : 1 - s) * (d1 - d0)) / t.width, Y);
+      const c = pixel(tex[kind], d0 === null ? 0.5 : (d0 + (kind === 'left' ? s : 1 - s) * (d1 - d0)) / t.width, Y); if (!bare) return c;
+      const f = facing(p, [nx, ny, nz], look, true), k = clamp((FAR + 40 - Math.hypot(c[0] - f[0], c[1] - f[1], c[2] - f[2])) / 40, 0, 1); return f.map((v, e) => v + (c[e] - v) * k); // 羽に本体の色がうつらないように、正面と近い色のときだけ使う
     }
     let rim = tidy ? !side && Math.abs(nx) < 0.5 : !plate && wide > 0.5 && deep && Math.abs(nx) < 0.75; if (look) { const q = look(front ? 'front' : 'back'), [x, y, out] = held(gx - q[2] / px, gy - q[1] / px); mx = x; my = y; rim ||= out; }
     const { X, Y, at2 } = place(), soft = rim ? 'Rim' : ''; if (front || !back) return pixel(tex[`front${soft}`], X, Y);

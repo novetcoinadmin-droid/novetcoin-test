@@ -487,7 +487,7 @@ function askForm(r, it, slot, key) {
 // 絵との一致度。作った形を、絵と同じ向きから写して見くらべた結果（score.js）
 function rateBox({ shape, color, list }) {
   const pc = (v) => `${Math.round(v * 100)}%`, say = shape >= 0.9 ? '形は、画像にとても近いです' : shape >= 0.75 ? '形は、だいたい画像に近いです' : '形に、画像とちがう所が多くあります';
-  return `<div class="rate"><p><b>画像との一致度</b>　形 <strong>${pc(shape)}</strong>　色 <strong>${pc(color)}</strong></p><p class="note">${say}。${shape < 0.75 ? '画像に近い形を選び直すと、良くなることがあります。' : ''}</p><p class="note">${list.map((x) => `${VIEWS.find((v) => v.id === x.id).name}：形 ${pc(x.shape)}・色 ${pc(x.color)}`).join('<br>')}<br>画像の無い向きは、くらべていません。</p></div>`;
+  return `<div class="rate"><p><b>画像との一致度</b>　形 <strong>${pc(shape)}</strong>　色 <strong>${pc(color)}</strong></p><p class="note">${say}。${shape < 0.75 ? '画像に近い形を選び直すと、良くなることがあります。' : ''}</p><p class="note">${list.map((x) => `${VIEWS.find((v) => v.id === x.id).name}：形 ${pc(x.shape)}${x.color === null ? '' : `・色 ${pc(x.color)}`}`).join('<br>')}<br>画像の無い向きは、くらべていません。${list.some((x) => x.color === null) ? '盾の横は薄いので、形だけくらべています。' : ''}</p></div>`;
 }
 let making = false;
 async function makeForm() {
