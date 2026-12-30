@@ -473,7 +473,7 @@ const FAR = (why) => `<div class="warn" id="farBox"><b>選んだ形と、画像�
 function bindFar() { if (!$('#farShape')) return; $('#farShape').onclick = () => { dlg.close(); choosing = picking = true; state.items[state.slot].step = 1; refresh(); drawPanel(); panel.scrollTop = 0; }; $('#farService').onclick = () => { dlg.close(); open.service(); }; }
 function tooFar() { show('形を確かめてください', FAR(), '<button class="btn main" id="farKeep">このまま使う</button>'); bindFar(); $('#farKeep').onclick = () => dlg.close(); }
 function askForm(r, it, slot, key) {
-  show('形はこれでいいですか？', `${r.why?.length ? FAR(r.why) : ''}<div class="pic3 lone" id="formPic"></div><p class="note">選んだ形を、画像に合わせて直しました。指やマウスで回して、前・横・後ろを見てください。</p>`, '<button class="btn" id="formNo">いいえ</button><button class="btn main" id="formYes">はい</button>');
+  show('形はこれでいいですか？', `${r.why?.length ? FAR(r.why) : ''}<div class="pic3 lone" id="formPic"></div><p class="note">選んだ形を、画像に合わせて直しました。指やマウスで回して、前・横・後ろを見てください。</p>${r.notes?.length ? `<p class="note">${r.notes.join('<br>')}</p>` : ''}${r.rate ? rateBox(r.rate, r.fix) : ''}`, '<button class="btn" id="formNo">いいえ</button><button class="btn main" id="formYes">はい</button>');
   let close = () => {}; try { close = compare(null, $('#formPic'), { mesh: r.mesh, rich: r.image }); } catch (e) { console.error(e); }
   const shut = () => { if (!$('#formPic')?.isConnected || !dlg.open) { close(); dlg.removeEventListener('close', shut); } }; dlg.addEventListener('close', shut); bindFar();
   $('#formNo').onclick = () => { dlg.close(); toast('画像を直すか、別の形を選んで、もう一度作れます'); };
@@ -481,7 +481,7 @@ function askForm(r, it, slot, key) {
     close(); show('元素騎士UGC用に処理します', `<ul class="steps"><li class="now">体に合わせて、一緒に動くようにする</li></ul><p class="note">自動で進みます。そのままお待ちください。</p>`, '');
     await new Promise((ok) => setTimeout(ok, 700)); if (state.items[slot] !== it) return dlg.close();
     const id = await addMade({ mesh: r.mesh, image: r.image }); if (state.items[slot] !== it) return dlg.close(); posing = '';
-    change(() => { it.asset = id; it.stickers = []; delete it.fit; delete it.trace; it.tune = { from: id, hand: {}, kept: id, bare: r.mesh.bare.some((v) => v) }; it.shape = { ...it.shape, made: key }; it.step = 2; }); dlg.close(); drawPanel(); panel.scrollTop = 0; viewer?.focus(slot); toast('元素騎士UGC用の処理が終わりました');
+    change(() => { it.asset = id; it.stickers = []; delete it.fit; delete it.trace; it.tune = { from: id, hand: {}, kept: id, bare: r.mesh.bare.some((v) => v) }; it.shape = { ...it.shape, made: key, rate: r.rate, fix: r.fix }; it.step = 2; }); dlg.close(); drawPanel(); panel.scrollTop = 0; viewer?.focus(slot); toast('元素騎士UGC用の処理が終わりました');
   };
 }
 // 画像から作った小物：形を見せて「はい・いいえ」

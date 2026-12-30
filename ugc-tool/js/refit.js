@@ -13,7 +13,7 @@ const smooth = (l, w = 4) => l.map((_, i) => { let s = 0, n = 0; for (let q = -w
 const median = (l) => [...l].sort((a, b) => a - b)[l.length >> 1], sampled = (f, n = N) => Array.from({ length: n + 1 }, (_, i) => f(i / n)), close = (f) => sampled((t) => f(clamp(t, 0.008, 0.99)), 400); // close：幅が急に変わる所（すそ）も、混ぜずに測る
 
 // ---------- 影 ----------
-const maskOf = ({ width: W, height: H, data }) => { const m = new Uint8Array(W * H); for (let i = 0; i < m.length; i += 1) m[i] = data[i * 4 + 3] >= 128 ? 1 : 0; return { W, H, m }; };
+const maskOf = ({ width: W, height: H, data }) => { const m = new Uint8Array(W * H); for (let i = 0; i < m.length; i += 1) m[i] = data[i * 4 + 3] >= 128 ? 1 : 0; return { W, H, m, data }; };
 // 形を正面（axis 0）か横（axis 2）から見た影。端はぴったり。1cm＝PXピクセル
 export function shadow(P, I, axis, use = () => true) {
   let a0 = Infinity, a1 = -Infinity, y0 = Infinity, y1 = -Infinity; const fs = []; for (let f = 0; f < I.length; f += 3) { if (!use(f / 3)) continue; fs.push(f); for (let k = 0; k < 3; k += 1) { const v = I[f + k] * 3; a0 = Math.min(a0, P[v + axis]); a1 = Math.max(a1, P[v + axis]); y0 = Math.min(y0, P[v + 1]); y1 = Math.max(y1, P[v + 1]); } }
@@ -30,33 +30,66 @@ export const likeness = ({ positions, index }, front, axis, flip) => alike(maskO
 
 // ---------- 身体を測る ----------
 // 胴のまん中 cx、腕の線（付け根 O・向き・長さ）、わきの下、すそ、胴の左右の幅、腕の太さ
+// 腕と胴の間に囲まれて残った白い背景を消す。左右に対であり、外がわに腕（太い部分）がある所だけ（白い そで や服の模様は消さない）
+export function openGaps({ width: W, height: H, data: D }) {
+  const n = W * H, id = new Int32Array(n), list = [], pale = (i) => D[i * 4 + 3] > 127 && Math.min(D[i * 4], D[i * 4 + 1], D[i * 4 + 2]) > 240; let body = 0; for (let i = 0; i < n; i += 1) if (D[i * 4 + 3] > 127) body += 1;
+  for (let s = 0; s < n; s += 1) { if (id[s] || !pale(s)) continue; const part = [s]; id[s] = list.length + 1; let x0 = W, x1 = 0, y0 = H, y1 = 0, sum = 0, xs = 0; for (let q = 0; q < part.length; q += 1) { const i = part[q], x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); xs += x; sum += Math.hypot(254 - D[i * 4], 254 - D[i * 4 + 1], 254 - D[i * 4 + 2]); for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < n && !id[j] && pale(j)) { id[j] = list.length + 1; part.push(j); } } list.push({ part, x: xs / part.length / W - 0.5, y0, y1, x0, x1, far: sum / part.length }); }
+  const ok = list.filter((g) => { if (g.part.length < body * 0.004 || g.part.length > body * 0.1 || g.far > 7 || Math.abs(g.x) < 0.08 || g.y1 - g.y0 < (g.x1 - g.x0) * 1.2) return false; const y = (g.y0 + g.y1) >> 1, s = Math.sign(g.x); let x = s > 0 ? g.x1 + 1 : g.x0 - 1, k = 0; while (x >= 0 && x < W && D[(y * W + x) * 4 + 3] > 127) { x += s; k += 1; } return k > W * 0.05; });
+  for (const g of ok) if (ok.some((o) => o !== g && Math.abs(o.x + g.x) < 0.06 && Math.abs(o.y0 - g.y0) < H * 0.08 && o.part.length / g.part.length < 2 && g.part.length / o.part.length < 2)) for (const i of g.part) { const x = i % W, y = (i / W) | 0; for (let v = Math.max(0, y - 2); v <= Math.min(H - 1, y + 2); v += 1) for (let u = Math.max(0, x - 2); u <= Math.min(W - 1, x + 2); u += 1) { const j = (v * W + u) * 4; if (D[j] + D[j + 1] + D[j + 2] > 500) D[j + 3] = 0; } }
+}
+// 輪郭の外に残った、背景の白いふちをけずる（貼ったときに、白い点線になって見えるため）
+export function peel({ width: W, height: H, data: D }) {
+  const lum = new Float32Array(W * H); for (let i = 0; i < lum.length; i += 1) lum[i] = (D[i * 4] + D[i * 4 + 1] + D[i * 4 + 2]) / 3; const R = 4;
+  for (let n = 0; n < 4; n += 1) { const cut = []; for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) { const i = y * W + x; if (D[i * 4 + 3] < 128 || lum[i] < 95 || ![1, -1, W, -W].some((o) => D[(i + o) * 4 + 3] < 128)) continue; let low = 255; for (let v = Math.max(0, y - R); v <= Math.min(H - 1, y + R); v += 1) for (let u = Math.max(0, x - R); u <= Math.min(W - 1, x + R); u += 1) { const j = v * W + u; if (D[j * 4 + 3] > 127) low = Math.min(low, lum[j]); } if (lum[i] - low > 45) cut.push(i); } if (!cut.length) break; for (const i of cut) D[i * 4 + 3] = 0; }
+}
+// 腕が胴にくっついて描かれた絵：すその下に出ている そで口 の太さで、腕と胴のさかいに切れ目を入れる
+function partArms(M) {
+  const { W, H } = M, rows = Array.from({ length: H }, (_, y) => runsOf(M, y)), cx = W / 2; if (hanging(rows, cx, H)) return M;
+  const mid = rows.map((r) => r.some(([a, b]) => a <= cx && b >= cx)), hem = mid.lastIndexOf(true), low = []; for (let y = hem + 1; y < H; y += 1) { const r = rows[y]; if (r.length === 2 && r[0][1] < cx - W * 0.15 && r[1][0] > cx + W * 0.15) low.push(r); } if (hem < H * 0.5 || low.length < H * 0.025) return M;
+  const wide = median(low.flatMap((r) => r.map(([a, b]) => b - a))), full = rows.map((r) => (r.length ? r.at(-1)[1] - r[0][0] : 0)), top = full.findIndex((w) => w > W * 0.5), pit = Math.round(top + wide * 1.5); if (top < 0 || pit > hem - H * 0.12) return M;
+  const half = (rows[hem].at(-1)[1] - rows[hem][0][0]) / 2 - wide, m = M.m.slice(); for (let y = pit; y <= hem; y += 1) { const r = rows[y]; if (!r.length) continue; for (const x of [Math.max(cx - half, r[0][0] + wide * 0.5), Math.min(cx + half, r.at(-1)[1] - wide * 0.5)]) for (let u = -2; u <= 2; u += 1) m[y * W + Math.round(x) + u] = 0; } return hanging(Array.from({ length: H }, (_, y) => runsOf({ W, m }, y)), cx, H) ? { ...M, m } : M;
+}
+function hanging(rows, cx, H) {
+  const arms = [-1, 1].map((s) => { const l = []; rows.forEach((r, y) => { const k = r.findIndex(([a, b]) => a - cx < H * 0.03 && cx - b < H * 0.03); if (k < 0) return; const o = s < 0 ? r.slice(0, k) : r.slice(k + 1); if (o.length) l.push([y, o[0][0], o.at(-1)[1]]); }); return l; }); if (arms.some((l) => l.length < H * 0.12)) return null;
+  // いちばん長く続く所だけを使う。腕だけが胴より下に出ている所は、胴が無くても続きとして数える
+  const long = arms.map((l) => { let best = [], c = []; for (const p of l) { if (c.length && p[0] - c.at(-1)[0] > H * 0.02) c = []; c.push(p); if (c.length > best.length) best = c; } return best; }); if (long.some((l) => l.length < H * 0.1)) return null;
+  const line = long.map((l, i) => { const s = i ? 1 : -1; let { 0: y } = l.at(-1), [, a, b] = l.at(-1); const all = [...l]; for (y += 1; y < H; y += 1) { const r = rows[y].filter(([p, q]) => q > a - H * 0.03 && p < b + H * 0.03 && (s < 0 ? p < cx : q > cx)); if (!r.length) break; [a, b] = [r[0][0], r.at(-1)[1]]; all.push([y, a, b]); }
+    const n = all.length, my = all.reduce((t, p) => t + p[0], 0) / n, mx = all.reduce((t, p) => t + (p[1] + p[2]) / 2, 0) / n, m = all.reduce((t, p) => t + (p[0] - my) * ((p[1] + p[2]) / 2 - mx), 0) / all.reduce((t, p) => t + (p[0] - my) ** 2, 0), top = all.slice(0, Math.max(3, Math.round(H * 0.04))); return { runs: new Map(all.map((p) => [p[0], p])), m, out: m * s, wide: median(top.map((p) => (p[2] - p[1]) / 2)), end: (all.findLast((p) => p[2] - p[1] > 1.2 * median(top.map((q) => (q[2] - q[1]) / 2))) || all.at(-1))[0], pit: all[0][0], c: mx - m * my }; });
+  const out = clamp((line[0].out + line[1].out) / 2, 0.09, 9); if (out > 1.1) return null; const sl = 1 / out, up = Math.sin(Math.atan(sl)); return { sl, pit: Math.min(line[0].pit, line[1].pit), arms: line.map((l) => ({ ...l, r: l.wide * up })) };
+}
 function measureBody(M) {
   const { W, H, m } = M, on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && m[Math.floor(y) * W + Math.floor(x)], rows = Array.from({ length: H }, (_, y) => runsOf(M, y)); let cx = W / 2;
   { const low = rows.slice(Math.floor(H * 0.55), Math.floor(H * 0.9)).map((r) => r.reduce((b, s) => (!b || Math.abs((s[0] + s[1]) / 2 - W / 2) < Math.abs((b[0] + b[1]) / 2 - W / 2) ? s : b), null)).filter(Boolean).map((s) => (s[0] + s[1]) / 2); if (low.length) { const c = median(low); if (Math.abs(c - W / 2) < W * 0.08) cx = c; } }
   // 腕の傾き：外側の列で、いちばん長くつながっている所のまん中をたどる
   const reach = Math.min(cx, W - cx), line = [1, -1].map((s) => { const pts = []; for (let k = 0.62; k <= 0.93; k += 0.02) { const x = Math.floor(cx + s * reach * k); let best = [0, 0], a = -1; for (let y = 0; y <= H; y += 1) { const o = y < H && m[y * W + x]; if (o && a < 0) a = y; if (!o && a >= 0) { if (y - a > best[1] - best[0]) best = [a, y]; a = -1; } } if (best[1]) pts.push([reach * k, (best[0] + best[1]) / 2]); } if (pts.length < 4) return null; const mx = pts.reduce((t, p) => t + p[0], 0) / pts.length, my = pts.reduce((t, p) => t + p[1], 0) / pts.length, sl = pts.reduce((t, p) => t + (p[0] - mx) * (p[1] - my), 0) / pts.reduce((t, p) => t + (p[0] - mx) ** 2, 0); return { sl, y0: my - sl * mx }; });
-  const L = line.filter(Boolean); if (!L.length) throw new ShapeError('形がうまく読み取れませんでした。服だけがはっきり写った画像を選んでください。'); let sl = L.reduce((t, l) => t + l.sl, 0) / L.length, y0 = L.reduce((t, l) => t + l.y0, 0) / L.length; if (Math.abs(sl) < 0.25) { y0 += sl * reach * 0.78; sl = 0; }
+  const L = line.filter(Boolean); if (!L.length && !hanging(rows, cx, H)) throw new ShapeError('形がうまく読み取れませんでした。服だけがはっきり写った画像を選んでください。'); let sl = L.length ? L.reduce((t, l) => t + l.sl, 0) / L.length : 0, y0 = L.length ? L.reduce((t, l) => t + l.y0, 0) / L.length : 0; if (Math.abs(sl) < 0.25) { y0 += sl * reach * 0.78; sl = 0; }
+  // 腕を下ろした絵（胴と腕の間にすき間が見える）：すき間のある行だけで、腕のまん中の線を引く。列でたどると、腕の線に胴がまざる
+  const hang = hanging(rows, cx, H);
   // 胴：まん中とつながっている所。前の開いた服のすき間はつなぐ
   const half = rows.map((r) => { if (!r.length) return null; let l = null, e = null; for (const [a, b] of r) if (a - cx < W * 0.09 && cx - b < W * 0.09) { l = l === null ? a : Math.min(l, a); e = e === null ? b : Math.max(e, b); } return l === null ? null : [cx - l, e - cx]; });
   let hem = H - 1; while (hem > 0 && !half[hem]) hem -= 1; const wide = half.map((h) => (h ? (h[0] + h[1]) / 2 : 0)), gap = Math.max(2, Math.round(H * 0.035)); let pit = -1; for (let y = hem - gap; y > H * 0.08; y -= 1) if (wide[y] - wide[y + gap] > reach * 0.16 && y < H * 0.85) { pit = y + gap; break; }
-  const base = median(wide.slice(Math.floor(hem * 0.5), hem + 1).filter(Boolean).concat(pit > 0 ? wide.slice(pit, Math.min(hem, pit + gap * 3)) : [])), arms = pit > 0 && reach > base * 1.2; if (!arms) pit = Math.round(hem * 0.3);
-  const chest = median(wide.slice(pit, Math.max(pit + 1, Math.min(hem, pit + gap * 2)))) || base, dir = [Math.cos(Math.atan(sl)), Math.sin(Math.atan(sl))], axis = arms ? clamp(y0 + sl * chest, H * 0.02, pit) : hem * 0.12;
-  const long = (s) => { let t = 0; for (let k = 0; k < W; k += 1) if (on(cx + s * (chest + dir[0] * k), axis + dir[1] * k)) t = k; return t; }, len = arms ? [long(1), long(-1)] : [0, 0];
-  const across = (s, l) => { const O = [cx + s * chest, axis], raw = sampled((t) => { const q = l * clamp(t, 0, 0.995), p = [O[0] + s * dir[0] * q, O[1] + dir[1] * q], go = (g) => { let n = 0, miss = 0; while (n < H && miss < 4) { if (on(p[0] - s * dir[1] * g * n, p[1] + dir[0] * g * n)) miss = 0; else miss += 1; n += 1; } return Math.max(0, n - miss); }; const u = go(-1), d = go(1), lim = l * 0.6; return [Math.min(u, lim), Math.min(d, lim)]; }); const cut = Math.ceil(N * 0.14); for (let i = 0; i < cut; i += 1) raw[i] = raw[cut]; return { c: raw.map(([u, d]) => (d - u) / 2), r: raw.map(([u, d]) => Math.max(1, (d + u) / 2)) }; };
-  const A = arms ? [across(1, len[0]), across(-1, len[1])] : null, rad = A && A[0].r.map((r, i) => (r + A[1].r[i]) / 2), tip = (g) => A.map((a) => { const w = (t) => at(a.r, t) + g * at(a.c, t); return w(0.985) / Math.max(w(0.8), w(0.86), w(0.92)); }), hand = !!rad && [0, 1].every((i) => tip(1)[i] < 0.78 && tip(-1)[i] < 0.78); // 手：先が、上下とも丸く細くなる
+  const base = median(wide.slice(Math.floor(hem * 0.5), hem + 1).filter(Boolean).concat(pit > 0 ? wide.slice(pit, Math.min(hem, pit + gap * 3)) : [])), arms = !!hang || (pit > 0 && reach > base * 1.2); if (hang) { pit = hang.pit; sl = hang.sl; } if (!arms) pit = Math.round(hem * 0.3);
+  const chest = median(wide.slice(pit, Math.max(pit + 1, Math.min(hem, pit + gap * 2)))) || base, dir = [Math.cos(Math.atan(sl)), Math.sin(Math.atan(sl))]; let axis = arms ? clamp(y0 + sl * chest, H * 0.02, pit) : hem * 0.12, ox = chest; // ox：腕の付け根の、まん中からの距離
+  if (hang) { const O = [-1, 1].map((s, i) => { const l = hang.arms[i], x = (y) => l.m * y + l.c; let y = pit; while (y > 0 && on(x(y), y)) y -= 1; y += dir[1] * l.r; return [Math.abs(x(y) - cx), y]; }); ox = (O[0][0] + O[1][0]) / 2; axis = clamp((O[0][1] + O[1][1]) / 2, H * 0.02, pit); }
+  const long = (s) => { let t = 0; for (let k = 0; k < W; k += 1) if (on(cx + s * (ox + dir[0] * k), axis + dir[1] * k)) t = k; return t; }, len = hang ? [1, 0].map((i) => (hang.arms[i].end - axis) / dir[1]) : arms ? [long(1), long(-1)] : [0, 0];
+  const across = (s, l) => { const O = [cx + s * ox, axis], raw = sampled((t) => { const q = l * clamp(t, 0, 0.995), p = [O[0] + s * dir[0] * q, O[1] + dir[1] * q], go = (g) => { let n = 0, miss = 0; while (n < H && miss < 4) { if (on(p[0] - s * dir[1] * g * n, p[1] + dir[0] * g * n)) miss = 0; else miss += 1; n += 1; } return Math.max(0, n - miss); }; const u = go(-1), d = go(1), lim = l * 0.6; return [Math.min(u, lim), Math.min(d, lim)]; }); const cut = Math.ceil(N * 0.14); if (hang) { const p = Math.min(N - 2, Math.ceil((((pit - axis) / dir[1]) / l + 0.05) * N)), dp = raw[p][1]; for (let i = 0; i < p; i += 1) raw[i][1] = Math.min(raw[i][1], Math.max(dp, raw[i][0])); const R = hang.arms[s > 0 ? 1 : 0].runs; for (let i = p; i <= N; i += 1) { const y = axis + (dir[1] * l * i) / N, q = R.get(Math.round(Math.min(y, axis + dir[1] * l * 0.985))); if (!q) continue; const h = s * ((q[1] + q[2]) / 2 - (O[0] + (s * dir[0] * l * i) / N)); raw[i] = [((q[2] - q[1]) / 2 + h) * dir[1], ((q[2] - q[1]) / 2 - h) * dir[1]]; } } else for (let i = 0; i < cut; i += 1) raw[i] = raw[cut]; /* わきより上は、胴とつながっているので、内がわを広く測りすぎない */ return { c: raw.map(([u, d]) => (d - u) / 2), r: raw.map(([u, d]) => Math.max(1, (d + u) / 2)) }; };
+  const A = arms ? [across(1, len[0]), across(-1, len[1])] : null, rad = A && A[0].r.map((r, i) => (r + A[1].r[i]) / 2), flesh = () => { let n = 0, k = 0; A.forEach((a, i) => { const d = i ? -1 : 1; for (let t = 0.9; t < 0.975; t += 0.01) for (const g of [-0.5, 0, 0.5]) { const l = len[i] * t, o = at(a.c, t) + g * at(a.r, t), x = Math.floor(cx + d * (ox + dir[0] * l) - d * dir[1] * o), y = Math.floor(axis + dir[1] * l + dir[0] * o); if (!on(x, y)) continue; const j = (y * W + x) * 4, [r, v, b] = [M.data[j], M.data[j + 1], M.data[j + 2]]; n += 1; if (r > 165 && r > v + 8 && v > b + 4 && r - b > 24 && r - b < 105 && r - v < 75) k += 1; } }); return k > n * 0.5; }, tip = (g) => A.map((a) => { const w = (t) => at(a.r, t) + g * at(a.c, t); return w(0.985) / Math.max(w(0.8), w(0.86), w(0.92)); }), hand = hang ? !!M.data && flesh() : !!rad && [0, 1].every((i) => tip(1)[i] < 0.78 && tip(-1)[i] < 0.78); // 手：先が、上下とも丸く細くなる
+  // そで と胴の色がちがう服か（わきの下に、そで の色を写さないようにするため）
+  const mean = (list) => { const o = [0, 0, 0]; let n = 0; for (const [x, y] of list) if (on(x, y)) { const j = (Math.floor(y) * W + Math.floor(x)) * 4; n += 1; for (let e = 0; e < 3; e += 1) o[e] += M.data[j + e]; } return o.map((v) => v / (n || 1)); }, steps = [...Array(24).keys()];
+  const twoTone = !!hang && !!M.data && (() => { const a = mean([1, -1].flatMap((d, i) => steps.map((k) => { const l = len[i] * (0.15 + k * 0.02), o = at(A[i].c, 0.15 + k * 0.02); return [cx + d * (ox + dir[0] * l) - d * dir[1] * o, axis + dir[1] * l + dir[0] * o]; }))), b = mean([1, -1].flatMap((d) => steps.map((k) => [cx + d * chest * 0.75, pit + (hem - pit) * k * 0.02]))); return Math.hypot(...a.map((v, e) => v - b[e])) > 70; })();
   const side = (k) => smooth(close((v) => { const y = Math.round(mix(axis, hem, v)); let q = Math.max(y, pit); while (!half[q] && q < hem) q += 1; return half[q]?.[k] || base; }), 3);
-  return { cx, axis, hem, pit, chest, reach: chest + (len[0] + len[1]) / 2, len, dir, sl, arms, A, rad, hand, left: side(0), right: side(1), W, H };
+  return { cx, axis, hem, pit, chest, reach: ox + (len[0] + len[1]) / 2, ox, len, steep: !!hang, twoTone, edge: (v) => { let y = clamp(Math.round(v * H), 0, H - 1); while (!half[y] && y < hem) y += 1; return half[y] || [base, base]; }, dir, sl, arms, A, rad, hand, left: side(0), right: side(1), W, H };
 }
 // 横から見た、高さごとの [前後のまん中, 厚みの半分]（まん中からのずれ。ピクセル）
 function measureSide(M) { const H = M.H, rows = Array.from({ length: H }, (_, y) => { const r = runsOf(M, y); return r.length ? [(r[0][0] + r.at(-1)[1]) / 2 - M.W / 2, (r.at(-1)[1] - r[0][0]) / 2] : null; }), full = close((v) => { let y = Math.round(v * (H - 1)); while (!rows[y] && y > 0) y -= 1; return rows[y] || [0, 1]; }); return { c: full.map((r) => r[0]), r: full.map((r) => r[1]), W: M.W, H }; }
 
 function refitBody(T, views) {
   const { positions: P0, index: I, own, parts, bare } = T, P = Float32Array.from(P0), n = P.length / 3, box = parts.map(() => [9, 9, -9, -9, 0, 0]); for (let v = 0; v < n; v += 1) { const b = box[own[v]], x = P[v * 3]; b[4] += P[v * 3 + 1]; b[5] += 1; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], Math.abs(x)); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], Math.abs(x)); }
-  const arm = box.map((b) => b[0] * b[2] > 0 && b[3] > 1.75 && b[1] > 0.3 && b[4] / b[5] > 7.7), glove = box.map((b, i) => arm[i] && b[1] > 3.95), skin = box.map((b, i) => !!bare && arm[i] && b[3] > bare), pic = measureBody(maskOf(views.front));
+  const arm = box.map((b) => b[0] * b[2] > 0 && b[3] > 1.75 && b[1] > 0.3 && b[4] / b[5] > 7.7), glove = box.map((b, i) => arm[i] && b[1] > 3.95), skin = box.map((b, i) => !!bare && arm[i] && b[3] > bare), pic = measureBody(partArms(maskOf(views.front)));
   const seen = (f) => { const k = own[I[f * 3]]; return !(arm[k] && !pic.hand && (glove[k] || skin[k])); }, tpl = measureBody(shadow(P0, I, 0, seen));
   const M = shadow(P0, I, 0, seen), cmY = (px) => M.y1 - px / PX, hemT = cmY(tpl.hem + 1), axT = 8.56, free = !!bare && !pic.hand, chestT = tpl.chest / PX, endT = tpl.reach / PX;
   const byChest = chestT / pic.chest, byArm = pic.arms ? endT / pic.reach : byChest, s = free ? byChest : Math.sqrt(byChest * byArm), kx = smooth(sampled((v) => clamp(((at(pic.left, v) + at(pic.right, v)) * s * PX) / (at(tpl.left, v) + at(tpl.right, v)), 0.75, 1.55)), 5), raw = [];
-  const kr = pic.arms ? smooth(pic.rad.map((r, i) => { const k = (r * s * PX) / tpl.rad[i]; raw.push(Math.abs(Math.log(k))); return clamp(k, 0.75, 1.6); }), 7) : null;
+  const kr = pic.arms ? smooth(pic.rad.map((_, j) => { const i = pic.steep ? Math.min(j, Math.round(N * 0.86)) : j, r = pic.rad[i], k = (r * s * PX) / tpl.rad[i]; raw.push(Math.abs(Math.log(k))); return clamp(k, 0.75, 1.6); }), 4) : null;
   // 丈：腕の線から すそ まで
   const lenP = (pic.hem - pic.axis) * s, hemN = clamp(axT - clamp(lenP, (axT - hemT) * 0.72, (axT - hemT) * 1.4), 3, 6.1), Q = (7.6 - hemN) / (7.6 - hemT); raw.push(Math.abs(Math.log(lenP / (axT - hemT))) * 20);
   // 半そで：そでの長さも変える（下に腕の形があるので、すき間はできない）
@@ -67,18 +100,29 @@ function refitBody(T, views) {
     const k = own[v]; let [x, y, z] = P.subarray(v * 3, v * 3 + 3); const sg = x < 0 ? 1 : 0, a = Math.abs(x), e = (axT - y) / (axT - hemT);
     if (arm[k]) {
       const t = (a - chestT) / (endT - chestT), G = pic.A?.[sg], F = tpl.A[sg], hid = (glove[k] || skin[k]) && !pic.hand; cls[v] = glove[k] ? 2 : 1; plain[v] = hid || !G ? 1 : 0;
-      if (G) { const l = pic.len[sg] * Math.max(-0.25, Math.min(0.97, t)), q = clamp(((M.y1 - y) * PX - tpl.axis - at(F.c, t)) / at(F.r, t), -1, 1) * 0.96, o = at(G.c, t) + q * at(G.r, t), d = sg ? -1 : 1; uv[v * 2] = (pic.cx + d * (pic.chest + pic.dir[0] * l) - d * pic.dir[1] * o) / pic.W; uv[v * 2 + 1] = (pic.axis + pic.dir[1] * l + pic.dir[0] * o) / pic.H; }
+      if (G) { const l = pic.len[sg] * Math.max(-0.25, Math.min(0.95, t)), q = clamp(((M.y1 - y) * PX - tpl.axis - at(F.c, t)) / at(F.r, t), -1, 1) * 0.9, o = at(G.c, t) + q * at(G.r, t), d = sg ? -1 : 1; uv[v * 2] = (pic.cx + d * (pic.ox + pic.dir[0] * l) - d * pic.dir[1] * o) / pic.W; uv[v * 2 + 1] = (pic.axis + pic.dir[1] * l + pic.dir[0] * o) / pic.H; }
       if (kr && !glove[k] && !(skin[k] && free)) { const g = mix(1, at(kr, t), soft(a, 0.9, 1.5) * (pic.hand ? 1 - soft(a, 4.1, 4.4) : 1)); y = axT + (y - axT) * g; z = -0.2 + (z + 0.2) * g; }
       if (endN && !skin[k]) x = Math.sign(x) * (a > 0.95 ? 0.95 + (a - 0.95) * stretch : a);
     } else {
-      const hT = Math.max(0.2, at(x < tc ? tpl.left : tpl.right, e) / PX), hP = at(x < tc ? pic.left : pic.right, e), q = clamp((x - tc) / hT, -1, 1) * 0.97; uv[v * 2] = (pic.cx + q * hP) / pic.W; uv[v * 2 + 1] = (e > 0 ? mix(pic.axis, pic.hem, clamp(e, 0, 1) * 0.985) : pic.axis * (1 - clamp((y - axT) / (9.5 - axT), 0, 0.96))) / pic.H;
+      const i = x < tc ? 0 : 1; const row = (e > 0 ? mix(pic.axis, pic.hem, clamp(e, 0, 1) * 0.985) : pic.axis * (1 - clamp((y - axT) / (Math.max(9.2, M.y1) - axT), 0, 0.96))) / pic.H, own1 = tpl.edge(((M.y1 - y) * PX) / tpl.H)[i], own2 = pic.edge(row)[i]; // 首まわりは、絵の えり の幅に合わせる
+      const low = pic.twoTone ? (pic.pit + pic.H * 0.02) / pic.H : 0; const hT = Math.max(0.2, Math.min(at(i ? tpl.right : tpl.left, e), e < 0 ? own1 : 1e9) / PX), hP = Math.min(at(i ? pic.right : pic.left, e), own2), q0 = clamp((x - tc) / hT, -1, 1) * 0.93, q = e > 0 && low > row ? q0 * (1 - 0.16 * soft(Math.abs(q0), 0.5, 0.93)) : q0; /* わきの高さの横は、絵では そで にかくれている。そで の色を写さないように、少し内がわを使う */ uv[v * 2] = (pic.cx + q * hP) / pic.W; uv[v * 2 + 1] = row;
       const up = 1 - soft(y, 8.35, 9.15), gx = mix(1, at(kx, e), up), gz = mix(1, at(kz, e), up); x *= gx; z = -0.02 + (z + 0.02) * gz; if (y < 7.6) y = 7.6 - (7.6 - y) * Q;
     }
     P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z;
   }
   // 直せる範囲をこえている所（利用者に、理由として見せる）
   const why = [], long = lenP / (axT - hemT), sleeve = pic.arms ? byArm / byChest : 9; if (long > 1.75 || long < 0.55) why.push('丈'); if (!pic.arms) why.push('そで'); else if (free ? pic.reach * s > 3.9 : sleeve > 1.45) why.push('そでの長さ'); if (raw.reduce((t, r) => t + r, 0) / raw.length > 0.5) why.push('そでの太さ');
-  return { P, uv, side, plain, cls, why, info: { sleeve, long, far: raw.reduce((t, r) => t + r, 0) / raw.length, hand: pic.hand, arms: pic.arms, tilt: pic.sl, s, Q, stretch, kx: [kx[0], kx[40], kx[80]], kr: kr && [kr[10], kr[40], kr[75]] } };
+  return { P, uv, side, plain, cls, why, tilt: { sl: pic.arms ? pic.sl : 0, out: pic.arms && pic.sl > 0.9 ? clamp(pic.ox * s - SHOULDER[0], 0, 0.4) : 0, pit: pic.twoTone ? axT - ((pic.pit - pic.axis) / (pic.hem - pic.axis)) * (axT - hemN) : 99, wide: (tpl.chest / PX) * kx[0] }, info: { sleeve, long, far: raw.reduce((t, r) => t + r, 0) / raw.length, hand: pic.hand, arms: pic.arms, tilt: pic.sl, s, Q, stretch, kx: [kx[0], kx[40], kx[80]], kr: kr && [kr[10], kr[40], kr[75]] } };
+}
+
+// くらべるための姿（画面にも書き出しにも使わない）：両腕を、絵と同じ角度に下ろし、正面を +X に向ける。絵に無い手は、くらべないのではずす
+const SHOULDER = [0.95, 8.56];
+export const tiltOf = (front) => { const m = measureBody(partArms(maskOf(front))); return { sl: m.arms ? m.sl : 0, hand: m.hand }; };
+export function lookBody({ positions: P, normals: N, index: I, uvs: U, cls, bare }, { sl, out = 0, pit = 99, wide = 1 }) {
+  const a = Math.atan(sl), q = new Float32Array(P.length), turn = (v) => (cls[v] ? soft(Math.abs(P[v * 3]), SHOULDER[0] - 0.35, SHOULDER[0] + 0.45) * a : 0), spin = (x, y, z, t, s) => [Math.cos(t) * x + s * Math.sin(t) * y, Math.cos(t) * y - s * Math.sin(t) * x, z];
+  for (let v = 0; v < P.length / 3; v += 1) { const s = Math.sign(P[v * 3]) || 1, [x, y, z] = spin(P[v * 3] - s * SHOULDER[0], P[v * 3 + 1] - SHOULDER[1], P[v * 3 + 2], turn(v), s); q.set([z, y + SHOULDER[1], -(x + s * (SHOULDER[0] + (out * turn(v)) / (a || 1)))], v * 3); }
+  const index = [], normals = [], uvs = [], arm = [], skip = []; for (let f = 0; f < I.length; f += 3) { if (bare[I[f]] && bare[I[f + 1]] && bare[I[f + 2]]) continue; arm.push(cls[I[f]] ? 1 : 0); skip.push([0, 1, 2].some((e) => { const v = I[f + e]; return !cls[v] && P[v * 3 + 1] > pit && P[v * 3 + 1] < 8.7 && Math.abs(P[v * 3]) > wide * 0.86; }) ? 1 : 0); for (let e = 0; e < 3; e += 1) { const v = I[f + e], s = Math.sign(P[v * 3]) || 1, [x, y, z] = spin(N[(f + e) * 3], N[(f + e) * 3 + 1], N[(f + e) * 3 + 2], turn(v), s); index.push(v); normals.push(z, y, -x); uvs.push(U[(f + e) * 2], U[(f + e) * 2 + 1]); } }
+  const used = new Map(), positions = [], idx = index.map((v) => { if (!used.has(v)) { used.set(v, used.size); positions.push(q[v * 3], q[v * 3 + 1], q[v * 3 + 2]); } return used.get(v); }); return { positions: Float32Array.from(positions), index: Uint32Array.from(idx), normals: Float32Array.from(normals), uvs: Float32Array.from(uvs), arm, skip };
 }
 
 // ---------- 足を測る ----------
@@ -134,11 +178,11 @@ function paint(P, I, uvs, normals, R, views, front = 1) {
 
 // 返り値の mesh は、腕を横に広げた姿勢のまま（rest）。画面側で立ち姿に直す
 export function refitWear(base, views, say = () => {}) {
-  say('shape'); const T = restWear(base), W = views.front.width / views.front.height; if (W > 5 || W < 0.15) throw new ShapeError('形がうまく読み取れませんでした。服だけがはっきり写った画像を選んでください。');
+  say('shape'); const T = restWear(base); if (T.slot === 'body') { for (const k of ['front', 'back']) if (views[k]) openGaps(views[k]); for (const k of Object.keys(views)) if (views[k]) peel(views[k]); } const W = views.front.width / views.front.height; if (W > 5 || W < 0.15) throw new ShapeError('形がうまく読み取れませんでした。服だけがはっきり写った画像を選んでください。');
   const R = T.slot === 'body' ? refitBody(T, views) : refitLeg(T, views, base);
   const { P } = R, bi = [], bw = []; if (T.lean) { bi.push(...T.bi); bw.push(...T.bw); } else T.own.forEach((k, v) => { for (const [i, g] of T.parts[k].w([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]])) { bi.push(i); bw.push(g); } });
   say('uv'); const { uvs } = unwrap(P, T.index), index = Uint32Array.from(T.index), normals = cornerNormals(P, index); say('paint');
-  return { mesh: { positions: P, index, normals, uvs, bi: Uint8Array.from(bi), bw: Float32Array.from(bw), cls: R.cls, bare: R.plain }, image: paint(P, index, uvs, normals, R, views), notes: [], rest: true, why: R.why, info: R.info };
+  return { mesh: { positions: P, index, normals, uvs, bi: Uint8Array.from(bi), bw: Float32Array.from(bw), cls: R.cls, bare: R.plain }, image: paint(P, index, uvs, normals, R, views), notes: [], rest: true, tilt: R.tilt, why: R.why, info: R.info };
 }
 
 // ---------- 手での微調整（身体・足） ----------
