@@ -6,7 +6,7 @@ import { BASICS, buildBasic } from './basics.js';
 import { GEAR, toRaw, isCloth, isBack } from './gear.js';
 import { makeCloth } from './cloth.js';
 import { makeBack } from './back.js';
-import { WEAR, buildWear } from './wear.js';
+import { WEAR, buildWear, renew } from './wear.js';
 import { getFile, putFile } from './store.js';
 import { isAcc, accMesh, accPaint } from './acc.js';
 
@@ -53,7 +53,7 @@ export async function addSkin(from, image) {
   await putFile(id, { mesh: old.mesh, image }).catch((e) => console.warn('端末に残せませんでした', e)); return id;
 }
 // 共有ライブラリの形を使う。色と模様は無いので、無地の画像を付ける。元が消えても困らないように、写しを作る
-export async function addShared({ mesh }) { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#e4e7ee'; x.fillRect(0, 0, 512, 512); return addMade({ mesh, image: x.getImageData(0, 0, 512, 512).data }); }
+export async function addShared({ mesh: got }) { const mesh = await renew(got), c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#e4e7ee'; x.fillRect(0, 0, 512, 512); return addMade({ mesh, image: x.getImageData(0, 0, 512, 512).data }); }
 function fromMade(d) { const { raw, canvas, rich } = fromFile(d); return { mesh: Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.from(v)])), canvas, rich, own: d.own !== false, solo: true }; }
 function fromFile({ mesh, image, rich, before }) {
   return { raw: mesh, canvas: toCanvas(image), rich: rich ? toCanvas(rich) : null, own: true, before };
@@ -61,7 +61,7 @@ function fromFile({ mesh, image, rich, before }) {
 async function load(id) {
   const canvas = document.createElement('canvas');
   if (id === 'sword') { paintSword(canvas); return { mesh: buildSword(), canvas, own: true }; }
-  if (/^m\d/.test(id)) { const d = await getFile(id); if (!d) throw new Error('この形は端末に残っていません'); return fromMade(d); }
+  if (/^m\d/.test(id)) { const d = await getFile(id); if (!d) throw new Error('この形は端末に残っていません'); const a = fromMade(d); return { ...a, mesh: await renew(a.mesh) }; }
   if (/^f\d/.test(id)) { const d = await getFile(id); if (!d) throw new Error('この素材は端末に残っていません'); return fromFile(d); }
   if (isAcc(id)) return { mesh: accMesh(id), canvas: accPaint(id), own: true, solo: true };
   if (id === 'wings') { paintWings(canvas); return { mesh: buildWings(), canvas, own: true }; }

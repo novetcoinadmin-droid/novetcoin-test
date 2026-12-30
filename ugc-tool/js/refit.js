@@ -5,7 +5,7 @@ import { spread } from './bake.js';
 import { cornerNormals } from './normals.js';
 import { bleed, ShapeError } from './cutout.js';
 import { pixel } from './shape.js';
-import { restWear, weights, toRest, stand } from './wear.js';
+import { restWear, weights, toRest, stand, settleSkin } from './wear.js';
 
 const N = 80, PX = 50, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t, soft = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const at = (l, t) => { const x = clamp(t, 0, 1) * (l.length - 1), i = Math.min(l.length - 2, Math.floor(x)); return mix(l[i], l[i + 1], x - i); };
@@ -180,7 +180,7 @@ function paint(P, I, uvs, normals, R, views, front = 1) {
 export function refitWear(base, views, say = () => {}) {
   say('shape'); const T = restWear(base); if (T.slot === 'body') { for (const k of ['front', 'back']) if (views[k]) openGaps(views[k]); for (const k of Object.keys(views)) if (views[k]) peel(views[k]); } const W = views.front.width / views.front.height; if (W > 5 || W < 0.15) throw new ShapeError('形がうまく読み取れませんでした。服だけがはっきり写った画像を選んでください。');
   const R = T.slot === 'body' ? refitBody(T, views) : refitLeg(T, views, base);
-  const { P } = R, bi = [], bw = []; if (T.lean) { bi.push(...T.bi); bw.push(...T.bw); } else T.own.forEach((k, v) => { for (const [i, g] of T.parts[k].w([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]])) { bi.push(i); bw.push(g); } });
+  const { P } = R, bi = [], bw = []; if (T.lean) { bi.push(...T.bi); bw.push(...T.bw); } else T.own.forEach((k, v) => { for (const [i, g] of T.parts[k].w([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]])) { bi.push(i); bw.push(g); } }); if (T.slot === 'body') { const s = settleSkin(P, T.index, bi, bw); bi.splice(0, bi.length, ...s.bi); bw.splice(0, bw.length, ...s.bw); }
   say('uv'); const { uvs } = unwrap(P, T.index), index = Uint32Array.from(T.index), normals = cornerNormals(P, index); say('paint');
   return { mesh: { positions: P, index, normals, uvs, bi: Uint8Array.from(bi), bw: Float32Array.from(bw), cls: R.cls, bare: R.plain }, image: paint(P, index, uvs, normals, R, views), notes: [], rest: true, tilt: R.tilt, why: R.why, info: R.info };
 }
@@ -198,7 +198,7 @@ export async function tuneWear(mesh, slot, hand) {
     else { const top = 1 - soft(y, 6.3, 6.75), low = c === 1 ? 1 : c === 3 ? 1 - soft(y, 4.45, 5.1) : 0, leg = sg * Math.max(0.02, legAt(y) + (a - legAt(y)) * h.a); if (c !== 2) { x = mix(x * mix(1, h.w, top), a > 0.02 ? leg : x, low); z = mix(z * mix(1, h.d, top), -0.1 + (z + 0.1) * mix(1, h.a, 0.8), low); } if (!c && y < 6.2) y = Math.max(0.3, 6.2 - (6.2 - y) * h.l); }
     P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z;
   }
-  return stand({ positions: P, index: mesh.index, bi: mesh.bi, bw: mesh.bw, cls: mesh.cls, bare: mesh.bare }, mesh.uvs);
+  const skin = body ? settleSkin(P, mesh.index, mesh.bi, mesh.bw) : { bi: mesh.bi, bw: mesh.bw }; return stand({ positions: P, index: mesh.index, ...skin, cls: mesh.cls, bare: mesh.bare }, mesh.uvs);
 }
 
 // ---------- リュック ----------

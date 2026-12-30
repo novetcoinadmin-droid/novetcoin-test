@@ -2,7 +2,7 @@
 // 普通の人の体つきの服が多いので、胴・腕・脚を別々の倍率で、元素騎士の体つきに合わせる
 import { underParts, buildParts, weights as W } from './wear.js';
 
-export const FIT_VERSION = 3; // 合わせ方を変えたら増やす。前の合わせ方の服は、開いたときに作り直す
+export const FIT_VERSION = 4; // 合わせ方を変えたら増やす。前の合わせ方の服は、開いたときに作り直す
 export const FIT = { w: 1, h: 1, d: 1, y: 0, z: 0, ang: 0, len: 1, fat: 1, gap: 0, turn: 0, kind: '' }; // 自動で合わせた所からの、手での直し
 const { soft, pack, names } = W, mix = (a, b, t) => a + (b - a) * t, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
