@@ -1,4 +1,5 @@
 // 絵とちがう場所を見つけて、そこだけを直す（score.js の結果を使う。計算だけ）
+//   hem：足の服のすその線。布の面には、これより下（脚）の色を貼らない。off：丈が絵と合わせきれなかった（柄が二重になるので、布は貼り直さない）
 //   spots(rate)                … ちがう場所。直すときと、画面で知らせるときに使う
 //   repair(mesh, image, views, rate) … ちがう場所の色だけを、絵の同じ場所の色で塗り直した画像を返す
 import { raster } from './unwrap.js';
@@ -22,7 +23,7 @@ export function spots(rate, goal) {
   return out;
 }
 // skip：直さない面（布の裏地）　arm：身体の服のとき、腕の面。ちがう所だけでなく全体を貼り直し（つぎはぎの線を残さない）、横の絵は腕だけに使う
-export function repair({ positions: P, index: I, uvs, normals: N, skip, arm }, image, views, rate, size = 512) {
+export function repair({ positions: P, index: I, uvs, normals: N, skip, arm, hem }, image, views, rate, size = 512) {
   const both = rate.list.some((x) => (x.id === 'left' || x.id === 'right') && x.color !== null), out = image.slice(), order = ['left', 'right', 'back', 'front'], M = 2;
   const eyes = {}, corner = (f, e) => [0, 1, 2].map((c) => P[I[f + e] * 3 + c]); for (const id of order) { // 向きごとの、色のちがいと、いちばん手前の奥行き
     const v = rate.list.find((x) => x.id === id); if (!v || v.color === null) continue; const [d, h, sg] = SEE[id], near = id === 'front' || id === 'left' ? 1 : -1, { top, px, mid } = v.at, { W, H } = v, at = (p) => [W / 2 + ((p[h] - mid) * sg) / px, (top - p[1]) / px], z = new Float32Array(W * M * H * M).fill(-Infinity);
@@ -45,7 +46,7 @@ export function repair({ positions: P, index: I, uvs, normals: N, skip, arm }, i
         const m = [0, 1, 2].map((e) => a * N[f * 3 + e] + b * N[f * 3 + 3 + e] + c * N[f * 3 + 6 + e]), l = Math.hypot(...m) || 1; if (skip && !arm && side && (m[0] / l > 0.4 || p[0] > lo0 + (hi0 - lo0) * 0.55)) return; // 布の前のほうは、正面の絵で塗ったまま
          const turn = clamp(Math.min((m[d] * near) / l - 0.3, (m[d] * near - (both ? Math.abs(m[h]) : 0)) / l + 0.1) / 0.2, 0, 1); if (!turn || (!arm && fine(id, p, m.map((n) => n / l), calm[Y * W + X]))) return; // その向きを、いちばん向いている所だけ（正面と横で取り合わないように。さかいはなめらかに）
         const deep = z[clamp(Math.floor(sy * M), 0, H * M - 1) * W * M + clamp(Math.floor(sx * M), 0, W * M - 1)]; if (p[d] * near < deep - slack) return; // 手前の物にかくれている所は直さない
-        const u = clamp((sx - x0) * k, 0, pic.width - 1), r = clamp(sy * k, 0, pic.height - 1); let s = 0; const col = [0, 0, 0];
+        const u = clamp((sx - x0) * k, 0, pic.width - 1), r = clamp(sy * k, 0, pic.height - 1); if (hem?.cloth[f / 3]) { if (hem.off) return; const [mid, out, wide, beside] = hem.line, t = clamp((Math.abs(u / pic.width - 0.5) / wide - 0.95) / 0.3, 0, 1); if (r / pic.height > (side ? beside : mid + (out - mid) * t) - 0.004) return; } let s = 0; const col = [0, 0, 0];
         for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const o = (clamp(Math.round(r + j * k * 0.25), 0, pic.height - 1) * pic.width + clamp(Math.round(u + i * k * 0.25), 0, pic.width - 1)) * 4; if (pic.data[o + 3] < 200) continue; s += 1; for (let e = 0; e < 3; e += 1) col[e] += pic.data[o + e]; }
         if (s < 3) return; const o = (y * size + x) * 4, gap = side ? Math.hypot(...[0, 1, 2].map((e) => col[e] / s - image[o + e])) : 0, t = (arm ? 1 : clamp((FAR + 40 - gap) / 40, 0, 1)) * turn * soft[Y * W + X]; for (let e = 0; e < 3; e += 1) out[o + e] = out[o + e] * (1 - t) + (col[e] / s) * t;
       }, 0);
