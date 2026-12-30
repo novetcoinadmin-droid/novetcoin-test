@@ -433,10 +433,23 @@ export function settleSkin(P, index, bi, bw) {
   }
   return { bi: I, bw: W };
 }
-// 足の服：腰の上の端が、上半身につられて動きすぎないようにする
-function settleSkirt(P, bi, bw) {
+// 足の服：腰の上の端が、上半身につられて動きすぎないようにする。ひざより長いスカートのすそは、公式の着物と同じように、ふくらはぎにも付いて動かす（腰にも付いている所＝布だけ。脚そのものは変えない）
+export function settleSkirt(P, bi, bw) {
+  [bi, bw] = longHem(P, bi, bw);
   const I = [...bi], W = [...bw]; for (let v = 0; v < P.length / 3; v += 1) { let up = -1, low = -1, free = -1; for (let j = 0; j < 4; j += 1) { const q = v * 4 + j; if (W[q] <= 0) free = free < 0 ? q : free; else if (I[q] === NO.root) up = q; else if (I[q] === NO.waist) low = q; } if (up < 0) continue; const all = W[up] + (low < 0 ? 0 : W[low]), g = Math.min(W[up], all * torso(P[v * 3 + 1])); if (low < 0) { if (free < 0) continue; low = free; I[low] = NO.waist; } W[up] = g; W[low] = all - g; }
   return { bi: I, bw: W };
+}
+function longHem(P, bi, bw) {
+  const I = [...bi], W = [...bw], names = BONES.map(([k]) => k), n = P.length / 3, waist = (v) => { let t = 0; for (let j = 0; j < 4; j += 1) if (bi[v * 4 + j] === NO.waist) t += bw[v * 4 + j]; return t; }, cloth = []; // 脚そのものは、この高さでは腰に付いていない
+  for (let v = 0; v < n; v += 1) if (P[v * 3 + 1] < 4.6 && waist(v) > 0.05) cloth.push(v);
+  const side = [0, 0, 0, 0]; for (const v of cloth) if (P[v * 3 + 1] < 2.4) { const x = P[v * 3], z = P[v * 3 + 2]; if (x > 1.2) side[0] += 1; if (x < -1.2) side[1] += 1; if (z > 0.9) side[2] += 1; if (z < -0.9) side[3] += 1; }
+  if (Math.min(...side) < 3) return [I, W]; // 前後左右とも、ひざより下まである布だけ。短いスカートや、しっぽ・ひもだけが長い服は、そのまま
+  for (const v of cloth) {
+    const p = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], c = 0.6 * (1 - soft(p[1], 1.6, 3.3)), t = new Array(BONES.length).fill(0); for (const [b, x] of hemW(p)) t[b] += x;
+    const near = p[0] > 0 ? 'L' : 'R', a = t[NO[`leg_${near}`]], g = c * clamp(Math.abs(p[0]) / 1.2); t[NO[`leg_${near}`]] = a * (1 - g); t[NO[`calf_${near}`]] = a * g; // 近いほうのふくらはぎだけ。1つの点に付けられるのは4本までで、まん中で急に変わると布が裂けて見えるため
+    pack(...t.map((x, k) => [names[k], x])).forEach(([b, x], j) => { I[v * 4 + j] = b; W[v * 4 + j] = x; });
+  }
+  return [I, W];
 }
 const isTop = ({ bi, bw }) => bi.some((b, i) => b === NO.wrist_L && bw[i] > 0) || bi.some((b, i) => b === NO.arm_L && bw[i] > 0);
 // 前に作って残してある服も、今の割り当てにする。もう直してある服はそのまま返す
@@ -448,7 +461,7 @@ export async function renew(mesh) {
 
 // 画像に合わせて直すための、腕を広げた姿勢の形と、その部品
 const shaped = (id) => { const { slot, bare, look, parts: make } = SHAPES[id], parts = make(), m = { ...buildParts(parts), parts, slot, bare }; return look ? { ...leaner(m, parts, look), lean: true, legX: (y) => 0.92 * along((look.limb || LEAN[look.of].limb), y), fork: look.of === 'him' ? 4.95 : 4.6 } : { ...m, legX: () => 0.92, fork: 4.6 }; }; // legX：脚のまん中、fork：またの高さ
-export const restWear = (id) => { const m = shaped(id); return m.slot === 'body' ? { ...m, ...settleSkin(m.positions, m.index, m.bi, m.bw) } : m; };
+export const restWear = (id) => { const m = shaped(id); return { ...m, ...(m.slot === 'body' ? settleSkin(m.positions, m.index, m.bi, m.bw) : settleSkirt(m.positions, m.bi, m.bw)) }; };
 const build = (id) => { const { parts, slot, bare, lean, legX, fork, ...m } = restWear(id); return m; };
 export function buildParts(parts) {
   let nth = -1;
