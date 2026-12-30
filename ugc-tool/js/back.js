@@ -7,6 +7,7 @@ import { cornerNormals } from './normals.js';
 import { bleed, ShapeError } from './cutout.js';
 import { pixel, compact } from './shape.js';
 import { refitPack } from './refit.js';
+import { makeHat } from './hull.js';
 
 export const BACK = new Set(['bwing', 'bpack']);
 const TARGET = 1900, BODY = -1.75, clamp = (x, a, b) => Math.min(b, Math.max(a, x)); // BODY：体と腕のすぐ後ろ
@@ -61,6 +62,12 @@ function paint(mesh, views, uv, say) {
 async function makePack(views, say) {
   if (!views) return { mesh: blankPack() };
   return refitPack(blankPack(), views, say);
+}
+// 無地の形とは作りのちがうリュック（動物の形など）：絵の輪郭から形を作り、半回転させて背中に付ける
+export async function carvePack(views, say = () => {}) {
+  const { mesh, image, notes } = await makeHat(views, say, { ratio: 0.6, p: 3.2, pair: false }), P = mesh.positions, lo = [9, 9, 9], hi = [-9, -9, -9]; P.forEach((p, i) => { lo[i % 3] = Math.min(lo[i % 3], p); hi[i % 3] = Math.max(hi[i % 3], p); });
+  const k = Math.min(5.6 / (hi[0] - lo[0]), 5 / (hi[1] - lo[1]), 3.8 / (hi[2] - lo[2])), positions = P.map((p, i) => (i % 3 === 0 ? -(p - (lo[0] + hi[0]) / 2) * k : i % 3 === 1 ? 0.3 + (p - (lo[1] + hi[1]) / 2) * k : -0.95 - (p - lo[2]) * k));
+  return { mesh: { ...mesh, positions, normals: mesh.normals.map((e, i) => (i % 3 === 1 ? e : -e)), exact: true }, image, notes };
 }
 function blankPack() { // 本体・ふた・前と横のポケット・上に巻いた毛布
   const P = [], I = [];

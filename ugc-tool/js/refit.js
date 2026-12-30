@@ -163,10 +163,14 @@ export function refitPack(blank, views, say = () => {}) {
   // 部品ごとに分ける。ふたやポケットなどの小さい部品は、形をくずさず、まん中の高さの倍率だけで変える
   const up = Array.from({ length: n }, (_, v) => v), root = (v) => { while (up[v] !== v) v = up[v] = up[up[v]]; return v; }; for (let f = 0; f < I.length; f += 3) { up[root(I[f + 1])] = root(I[f]); up[root(I[f + 2])] = root(I[f]); } const box = new Map(); for (let v = 0; v < n; v += 1) { const r = root(v), b = box.get(r) || [9, -9]; b[0] = Math.min(b[0], P0[v * 3 + 1]); b[1] = Math.max(b[1], P0[v * 3 + 1]); box.set(r, b); }
   const kx = smooth(sampled((t) => clamp((at(pf.r, t) * s) / at(tf.r, t), 0.6, 1.7)), 2), kz = sampled((t) => (S ? clamp((at(ps.r, t) * (Ms.H / ps.H)) / at(ts.r, t), 0.65, 1.6) : 1 + (at(kx, t) - 1) * 0.5)), uv = new Float32Array(n * 2), side = S && new Float32Array(n * 2), top = Mf.y1, high = Mf.H / PX;
-  const kMid = median(kx); // 本体は、横のポケットのふくらみにつられないようにする
+  const kMid = median(kx), zMid = median(kz); // 本体は、横のポケットのふくらみにつられないようにする
   for (let v = 0; v < n; v += 1) { const [x, y, z] = P0.slice(v * 3, v * 3 + 3), t = (top - y) / high, r = t, b = box.get(root(v)), whole = b[1] - b[0] > high * 0.6, tm = whole ? t : (top - (b[0] + b[1]) / 2) / high, qx = clamp((x - Mf.x0 - (tf.W / 2 + at(tf.c, t)) / PX) / (at(tf.r, t) / PX), -1, 1), zc = Ms.x0 + (ts.W / 2 + at(ts.c, t)) / PX, qz = clamp((z - zc) / (at(ts.r, t) / PX), -1, 1); uv[v * 2] = 0.5 + (at(pf.c, r) - qx * 0.96 * at(pf.r, r)) / pf.W; uv[v * 2 + 1] = clamp(r, 0.006, 0.994); if (S) { side[v * 2] = 0.5 + (at(ps.c, r) + qz * 0.96 * at(ps.r, r) * toward) / ps.W; side[v * 2 + 1] = uv[v * 2 + 1]; }
-    P[v * 3] = x * (whole ? clamp(at(kx, t), kMid * 0.92, kMid * 1.08) : at(kx, tm)); P[v * 3 + 2] = -1.2 + (z + 1.2) * at(kz, tm); }
+    P[v * 3] = x * (whole ? clamp(at(kx, t), kMid * 0.92, kMid * 1.08) : at(kx, tm)); P[v * 3 + 2] = -1.2 + (z + 1.2) * (whole ? clamp(at(kz, t), zMid * 0.92, zMid * 1.08) : at(kz, tm)); }
   const lo = [9, 9, 9], hi = [-9, -9, -9]; P.forEach((p, i) => { lo[i % 3] = Math.min(lo[i % 3], p); hi[i % 3] = Math.max(hi[i % 3], p); }); const k = Math.min(1, 5.6 / (hi[0] - lo[0]), 5 / (hi[1] - lo[1]), 3.8 / (hi[2] - lo[2])); for (let i = 0; i < P.length; i += 3) { P[i] *= k; P[i + 1] = 0.3 + (P[i + 1] - 0.3) * k; P[i + 2] = -1.2 + (P[i + 2] + 1.2) * k; }
+  // 絵は、できた形にまっすぐ重ねて写す（高さごとに幅を合わせると、ひもやベルトが折れ曲がる）。絵の輪郭の外に出る所だけ、内側の色を使う
+  for (let i = 0; i < 3; i += 1) { lo[i] = 9; hi[i] = -9; } P.forEach((p, i) => { lo[i % 3] = Math.min(lo[i % 3], p); hi[i % 3] = Math.max(hi[i % 3], p); });
+  const lay = (q, m, r) => { const c = 0.5 + at(m.c, r) / m.W, w = (0.965 * at(m.r, r)) / m.W; return clamp(q, c - w, c + w); };
+  for (let v = 0; v < n; v += 1) { const r = clamp((hi[1] - P[v * 3 + 1]) / (hi[1] - lo[1]), 0.006, 0.994); uv[v * 2] = lay(0.5 - (P[v * 3] - (lo[0] + hi[0]) / 2) / (hi[0] - lo[0]), pf, r); uv[v * 2 + 1] = r; if (S) { side[v * 2] = lay(0.5 + (toward * (P[v * 3 + 2] - (lo[2] + hi[2]) / 2)) / (hi[2] - lo[2]), ps, r); side[v * 2 + 1] = r; } }
   say('uv'); const { uvs } = unwrap(P, I), index = Uint32Array.from(I), normals = cornerNormals(P, index, 0.6); say('paint');
   return { mesh: { positions: P, index, normals, uvs, exact: true }, image: paint(P, index, uvs, normals, { uv, side, plain: new Uint8Array(n) }, views, -1), notes: [] };
 }

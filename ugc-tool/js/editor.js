@@ -497,7 +497,7 @@ function rateBox({ shape, color, list }, fix) {
   // 自動で直したとき：前の点と、まだちがう所
   const where = (x) => `${VIEWS.find((v) => v.id === x.id).name}の${['上', '中ほど', '下'][x.at]}（${x.kind === 'shape' ? '形' : '色'}）`, up = fix && (Math.round(shape * 100) > Math.round(fix.from.shape * 100) || Math.round(color * 100) > Math.round(fix.from.color * 100));
   const fixed = !fix ? '' : `<p class="note">${up ? `90%に届かなかったので、画像とちがう所を自動で直しました（直す前：形 ${pc(fix.from.shape)}・色 ${pc(fix.from.color)}）。` : '90%に届かなかったので、画像とちがう所を直してみましたが、これより良くなりませんでした。'}${fix.left.length ? `<br>まだちがう所：${fix.left.map(where).join('、')}` : ''}</p>`;
-  return `<div class="rate"><p><b>画像との一致度</b>　形 <strong>${pc(shape)}</strong>　色 <strong>${pc(color)}</strong></p><p class="note">${say}。${shape < 0.75 ? '画像に近い形を選び直すと、良くなることがあります。' : ''}</p><p class="note">${list.map((x) => `${VIEWS.find((v) => v.id === x.id).name}：形 ${pc(x.shape)}${x.color === null ? '' : `・色 ${pc(x.color)}`}`).join('<br>')}<br>画像の無い向きは、くらべていません。${list.some((x) => x.color === null) ? '盾の横は薄いので、形だけくらべています。' : ''}</p>${fixed}</div>`;
+  return `<div class="rate"><p><b>画像との一致度</b>　形 <strong>${pc(shape)}</strong>　色 <strong>${pc(color)}</strong></p><p class="note">${say}。${shape < 0.75 ? '画像に近い形を選び直すと、良くなることがあります。' : ''}</p><p class="note">${list.map((x) => `${VIEWS.find((v) => v.id === x.id).name}：形 ${pc(x.shape)}${x.color === null ? '' : `・色 ${pc(x.color)}`}`).join('<br>')}<br>画像の無い向きは、くらべていません。${list.some((x) => x.color === null) ? '横は薄いので、形だけくらべています。' : ''}</p>${fixed}</div>`;
 }
 let making = false;
 async function makeForm() {
