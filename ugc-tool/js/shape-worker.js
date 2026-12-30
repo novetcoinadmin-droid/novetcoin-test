@@ -41,11 +41,11 @@ async function polish(best, views, say, rate, others = [], pose = (m) => m.mesh)
   best.fix = rounds ? { n: rounds, from: first, left: spots(best.rate, GOAL) } : null; return best;
 }
 const spin = (A) => { const o = new Float32Array(A.length); for (let i = 0; i < A.length; i += 3) { o[i] = A[i + 2]; o[i + 1] = A[i + 1]; o[i + 2] = -A[i]; } return o; }, pose = ({ mesh }) => ({ ...mesh, positions: spin(mesh.positions), normals: spin(mesh.normals) }); // 正面を +Z から +X へ
-// 帽子。形は1とおり。点を付けるときだけ、武器と同じ向き（正面が +X）にそろえる
-async function makeHead(views, say) {
-  const sum = (m, v) => { const r = score(pose(m), m.image, v, 512, null, 200); return r.color < GOAL ? r.shape + r.color : 9; }; let m = await makeHat(views, say), use = views, other = (id) => id;
-  // 側面の左と右が入れちがっていないか（「かぶる人から見た左」で描かれた絵が多い）。入れかえたほうがはっきり近ければ、入れかえて使う
-  if (views.left || views.right) { const now = sum(m, views), turned = { ...views, left: views.right, right: views.left }, t = now < 9 && await makeHat(turned, say); if (t && sum(t, turned) > now + 0.012) { m = t; use = turned; other = (id) => ({ left: 'right', right: 'left' })[id] || id; m.notes = [...m.notes, '側面の「左」と「右」が入れかわっていたので、入れかえて作りました。']; } }
+// 帽子と肩の布。形は1とおり。点を付けるときだけ、武器と同じ向き（正面が +X）にそろえる　make：形を作る処理
+async function makeWorn(make, views, say, cloth) { // cloth：肩の布は、表と裏地の色がまざるので、側面の形だけで見分ける
+  const sum = (m, v) => { const r = score(pose(m), m.image, v, 512, null, 200); if (cloth) { const l = r.list.filter((x) => x.id === 'left' || x.id === 'right'); return l.reduce((n, x) => n + x.shape, 0) / l.length; } return r.shape < GOAL || r.color < GOAL ? r.shape + r.color : 9; }; let m = await make(views, say), use = views, other = (id) => id;
+  // 側面の左と右が入れちがっていないか（「着る人から見た左」で描かれた絵が多い）。入れかえたほうがはっきり近ければ、入れかえて使う
+  if (views.left || views.right) { const now = sum(m, views), turned = { ...views, left: views.right, right: views.left }, t = now < 9 && await make(turned, say); if (t && sum(t, turned) > now + (cloth ? 0.02 : 0.012)) { m = t; use = turned; other = (id) => ({ left: 'right', right: 'left' })[id] || id; m.notes = [...m.notes, '側面の「左」と「右」が入れかわっていたので、入れかえて作りました。']; } }
   const rate = (q, prior) => score(pose(q), q.image, use, 512, prior); m.rate = rate(m); const best = await polish(m, use, say, rate, [], pose);
   for (const x of [...best.rate.list, ...(best.fix?.left || [])]) x.id = other(x.id); return best;
 }
@@ -68,7 +68,7 @@ onmessage = async ({ data: { template, views, redo, mold, base, n, from, tune, f
   try {
     if (mold) { const image = kept.paint(kept.mesh, base, mold); if (kept.over) kept.over(image); postMessage({ painted: image, n }, [image.buffer]); return; }
     if (redo) { const keep = keepOf(from); kept = { ...(await makeShape(keep?.template || template, views, undefined, redo, false, keep, tune)), mesh: redo }; if (fixed) kept.over = again(kept.paint(redo), redo, views, fixed); postMessage({ ready: true }); return; }
-    const say = (step, fix) => postMessage({ step, fix }), keep = keepOf(base); const made = brooch ? await makeFlat(views, say, brooch) : isGarment(base) ? refitWear(base, views, say) : isCloth(base) ? makeCloth(base, views, say) : isBack(base) ? await makeBack(base, views, say) : isHat(base) ? await makeHead(views, say) : keep ? await makeWeapon(base, template, views, say, keep) : await makeShape(keep?.template || template, views, say, null, GEAR.has(base), keep); let { mesh } = made; const { image, notes } = made;
+    const say = (step, fix) => postMessage({ step, fix }), keep = keepOf(base); const made = brooch ? await makeFlat(views, say, brooch) : isGarment(base) ? refitWear(base, views, say) : isCloth(base) ? await makeWorn((v, f) => makeCloth(base, v, f), views, say, true) : isBack(base) ? await makeBack(base, views, say) : isHat(base) ? await makeWorn(makeHat, views, say) : keep ? await makeWeapon(base, template, views, say, keep) : await makeShape(keep?.template || template, views, say, null, GEAR.has(base), keep); let { mesh } = made; const { image, notes } = made;
     if (isHat(base)) mesh = settle(mesh, base); else if (GEAR.has(base) && !isCloth(base) && !isBack(base) && !isGarment(base)) { if (!made.kept && !views.left && !views.right) for (let i = 0; i < mesh.positions.length; i += 3) if (mesh.positions[i] < 0) mesh.positions[i] *= 0.35; mesh = toRaw(mesh, base); } // 盾の裏は、平らに近づける
     const r = { mesh, image, notes, why: made.why || [], kept: made.kept ?? true, tune: made.tune || null, fixed: made.fixed || 0, fix: made.fix || null, rate: made.rate && { shape: made.rate.shape, color: made.rate.color, list: made.rate.list.map(({ id, shape, color }) => ({ id, shape, color })) }, apart: !brooch && !isGarment(base) && !(made.rate?.shape > 0.85) && await apart(base, views.front) };
     postMessage({ done: r }, [r.mesh.positions.buffer, r.mesh.index.buffer, r.mesh.normals.buffer, r.mesh.uvs.buffer, r.image.buffer]);
