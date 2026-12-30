@@ -6,7 +6,7 @@ import { BASICS, buildBasic } from './basics.js';
 import { GEAR, toRaw, isCloth, isBack } from './gear.js';
 import { makeCloth } from './cloth.js';
 import { makeBack } from './back.js';
-import { WEAR, buildWear, renew } from './wear.js';
+import { WEAR, buildWear, renew, toSaved, fromSaved } from './wear.js';
 import { getFile, putFile } from './store.js';
 import { isAcc, accMesh, accPaint } from './acc.js';
 
@@ -14,8 +14,8 @@ const TEMPLATE = new Set(['staff', 'shield', 'wagasa', 'hat', 'pauldron', 'katan
 export const canFlip = (id) => /^f\d/.test(id) || TEMPLATE.has(id) || GEAR.has(id); // 自動で置いた形は、向きを逆にできる
 let samples;
 const cache = new Map();
-const loadSamples = () => (samples ||= fetch('./base/samples.json').then((r) => r.json()));
-export const loadMannequin = () => fetch('./base/mannequin.json').then((r) => r.json());
+const loadSamples = () => (samples ||= fetch('./body/samples.json').then((r) => r.json()));
+export const loadMannequin = () => fetch('./body/mannequin.json').then((r) => r.json());
 
 export function loadAsset(id) {
   if (!cache.has(id)) cache.set(id, load(id));
@@ -42,7 +42,7 @@ export async function addFile({ mesh, image, rich, before, src }) {
 // 絵に合わせて作った形を登録する。もう置き場所が決まっているので、自動配置はしない
 export async function addMade({ mesh, image, rich, own = true }, keep = true) { // keep：つまみを動かしている間の形は、端末に残さない
   const id = `m${Date.now()}`, data = { mesh, image, rich, own }; cache.set(id, Promise.resolve(fromMade(data))); if (!keep) return id;
-  await putFile(id, data).catch((e) => console.warn('端末に残せませんでした', e)); return id;
+  await putFile(id, { ...data, mesh: await toSaved(mesh) }).catch((e) => console.warn('端末に残せませんでした', e)); return id;
 }
 // 形はそのままで、絵だけを塗り直したもの。つまみを動かしている間は live に仮置きし、手を離したら新しい素材として残す
 const live = new Map();
@@ -50,10 +50,10 @@ const toCanvas = (image) => { const c = document.createElement('canvas'); c.widt
 export function setLive(id, image) { if (image) live.set(id, toCanvas(image)); else live.delete(id); }
 export async function addSkin(from, image) {
   const old = await loadAsset(from), id = `m${Date.now()}`; cache.set(id, Promise.resolve({ ...old, canvas: toCanvas(image), rich: null }));
-  await putFile(id, { mesh: old.mesh, image }).catch((e) => console.warn('端末に残せませんでした', e)); return id;
+  await putFile(id, { mesh: await toSaved(old.mesh), image }).catch((e) => console.warn('端末に残せませんでした', e)); return id;
 }
 // 共有ライブラリの形を使う。色と模様は無いので、無地の画像を付ける。元が消えても困らないように、写しを作る
-export async function addShared({ mesh: got }) { const mesh = await renew(got), c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#e4e7ee'; x.fillRect(0, 0, 512, 512); return addMade({ mesh, image: x.getImageData(0, 0, 512, 512).data }); }
+export async function addShared({ mesh: got }) { const mesh = await renew(await fromSaved(got)), c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#e4e7ee'; x.fillRect(0, 0, 512, 512); return addMade({ mesh, image: x.getImageData(0, 0, 512, 512).data }); }
 function fromMade(d) { const { raw, canvas, rich } = fromFile(d); return { mesh: Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, Array.from(v)])), canvas, rich, own: d.own !== false, solo: true }; }
 function fromFile({ mesh, image, rich, before }) {
   return { raw: mesh, canvas: toCanvas(image), rich: rich ? toCanvas(rich) : null, own: true, before };
@@ -61,7 +61,7 @@ function fromFile({ mesh, image, rich, before }) {
 async function load(id) {
   const canvas = document.createElement('canvas');
   if (id === 'sword') { paintSword(canvas); return { mesh: buildSword(), canvas, own: true }; }
-  if (/^m\d/.test(id)) { const d = await getFile(id); if (!d) throw new Error('この形は端末に残っていません'); const a = fromMade(d); return { ...a, mesh: await renew(a.mesh) }; }
+  if (/^m\d/.test(id)) { const d = await getFile(id); if (!d) throw new Error('この形は端末に残っていません'); const a = fromMade(d); return { ...a, mesh: await renew(await fromSaved(a.mesh)) }; }
   if (/^f\d/.test(id)) { const d = await getFile(id); if (!d) throw new Error('この素材は端末に残っていません'); return fromFile(d); }
   if (isAcc(id)) return { mesh: accMesh(id), canvas: accPaint(id), own: true, solo: true };
   if (id === 'wings') { paintWings(canvas); return { mesh: buildWings(), canvas, own: true }; }
@@ -73,7 +73,7 @@ async function load(id) {
     canvas.width = canvas.height = 512; canvas.getContext('2d').drawImage(img, 0, 0); if (id === 'hat') raw.shift = [0, 1.75, 0.1];
     return { raw, canvas, own: true };
   }
-  const key = id === 'oshield' ? 'shield' : id, img = new Image(); img.src = `./base/${key}.png`; // 公式サンプル（ローカル専用）
+  const key = id === 'oshield' ? 'shield' : id, img = new Image(); img.src = `./body/${key}.png`; // 公式サンプル（ローカル専用）
   const [all] = await Promise.all([loadSamples(), img.decode()]);
   canvas.width = img.width; canvas.height = img.height; canvas.getContext('2d').drawImage(img, 0, 0);
   return { mesh: all[key], canvas, own: false };

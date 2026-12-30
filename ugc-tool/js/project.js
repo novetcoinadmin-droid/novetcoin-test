@@ -4,7 +4,7 @@ import { getFile, putFile, partsUsed } from './store.js';
 import { slotOf } from './data.js';
 import { isWear } from './wear.js';
 
-const BASE = './base/'.includes('base') ? 'own' : 'test'; // どの素体で作ったか（身体・足は、素体の姿勢に合わせて形を覚えているため）
+const BASE = './body/'.includes('local') ? 'test' : 'own'; // どちらの立ち姿で保存してあるか（身体・足は、素体の姿勢に合わせて形を覚えているため）
 const ID = /^[a-z]\d{13}\d*$/, PIC = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/;
 export const cleanText = (s) => String(s ?? '').replace(/[\u0000-\u001f]/g, '').replace(/[<>"'`&]/g, (c) => '＜＞”’｀＆'['<>"\'`&'.indexOf(c)]);
 export const isPic = (s) => typeof s === 'string' && s.length < 3e6 && PIC.test(s);

@@ -8,7 +8,7 @@ import { startNudge } from './nudge.js';
 import { assetOf, addFile, addMade, bakeMesh, unbakeDir, bodyAxes, stretched, canFlip, loadAsset, setLive, addSkin, addShared } from './assets.js';
 import { LOOK, lookOf, lookShow } from './grade.js';
 import { mainColors, pairUp, isSkin, glowOf, toRgb, hex } from './match.js';
-import { isWear, toRest, faceDir, stand, POSES } from './wear.js';
+import { isWear, toRest, faceDir, stand, toSaved, POSES } from './wear.js';
 import { wearFit, FIT, KEEP, FIT_VERSION } from './wearfit.js';
 import { tuneWear, TUNE } from './refit.js';
 import { dodge, DODGE_VERSION } from './dodge.js';
@@ -977,8 +977,8 @@ export async function makeFiles(id) {
 async function shareAll(ids) {
   const old = await allShared(), out = [];
   for (const id of ids) {
-    const it = state.items[id], a = await dressed(it, id), m = bakeMesh(a.mesh, it), skin = isWear(id) ? a.mesh : null, shot = portrait(m, a.canvas, id, it.weapon, 640, skin && await faceDir(id)), pos = Float32Array.from(m.positions); let sig = 5381; for (const v of pos) sig = (sig * 33 + Math.round(v * 1000)) | 0; sig = `${id}|${it.weapon || ''}|${pos.length}|${sig}`;
-    const same = old.find((x) => x.sig === sig), x = { likes: 0, views: 0, uses: 0, name: it.name, ...same, id: same?.id || `u${Date.now()}${id}`, sig, slot: id, weapon: it.weapon, kind: kindOf(it), type: same?.type || typeOf({ slot: id, type: it.type, weapon: it.weapon, kind: kindOf(it), asset: it.asset }), date: Date.now(), thumb: shot || same?.thumb || '', mesh: { positions: pos, index: Uint32Array.from(m.index), normals: Float32Array.from(m.normals), uvs: Float32Array.from(m.uvs), ...(skin ? { bi: Uint8Array.from(skin.bi), bw: Float32Array.from(skin.bw) } : {}) } };
+    const it = state.items[id], a = await dressed(it, id), m = bakeMesh(a.mesh, it), skin = isWear(id) ? a.mesh : null, kept = skin ? await toSaved({ ...m, bi: skin.bi, bw: skin.bw }) : m, shot = portrait(m, a.canvas, id, it.weapon, 640, skin && await faceDir(id)), pos = Float32Array.from(kept.positions); let sig = 5381; for (const v of pos) sig = (sig * 33 + Math.round(v * 1000)) | 0; sig = `${id}|${it.weapon || ''}|${pos.length}|${sig}`;
+    const same = old.find((x) => x.sig === sig), x = { likes: 0, views: 0, uses: 0, name: it.name, ...same, id: same?.id || `u${Date.now()}${id}`, sig, slot: id, weapon: it.weapon, kind: kindOf(it), type: same?.type || typeOf({ slot: id, type: it.type, weapon: it.weapon, kind: kindOf(it), asset: it.asset }), date: Date.now(), thumb: shot || same?.thumb || '', mesh: { positions: pos, index: Uint32Array.from(m.index), normals: Float32Array.from(kept.normals), uvs: Float32Array.from(m.uvs), ...(skin ? { bi: Uint8Array.from(skin.bi), bw: Float32Array.from(skin.bw) } : {}) } };
     await putShared(x); out.push(x);
   }
   return out;

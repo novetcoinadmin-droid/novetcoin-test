@@ -13,7 +13,17 @@ export const BONES = [
 const NO = Object.fromEntries(BONES.map(([n], i) => [n, i]));
 export const isWear = (slot) => slot === 'body' || slot === 'leg';
 let pose; // 骨ごとの、基準の姿勢 → 立ち姿の動き
-export const loadPose = () => (pose ||= fetch('./base/rig.json').then((r) => r.json()).then((d) => BONES.map(([n]) => d[n].flat())));
+const readPose = (url) => fetch(url).then((r) => r.json()).then((d) => BONES.map(([n]) => d[n].flat()));
+export const loadPose = () => (pose ||= readPose('./body/rig.json'));
+// 公開版だけ：保存するときの服の姿は、自作の素体を使っていたころの立ち姿（base/rig.json）のまま変えない。前に保存した服・自分用のフォルダ・共有ライブラリが、そのまま開けるように、読み書きのときだけ立ち姿を直す
+const SAVED = './body/'.includes('local') ? '' : './base/rig.json'; let saved;
+async function repose(mesh, out) {
+  if (!SAVED || !mesh.bi) return mesh; const now = await loadPose(), old = await (saved ||= readPose(SAVED)), [A, B] = out ? [now, old] : [old, now], P = mesh.positions, positions = [];
+  for (let v = 0; v < P.length / 3; v += 1) positions.push(...put(blend(B, mesh, v), ...put(invert(blend(A, mesh, v)), P[v * 3], P[v * 3 + 1], P[v * 3 + 2])));
+  return { ...mesh, positions, normals: Array.from(cornerNormals(positions, mesh.index)) };
+}
+export const toSaved = (mesh) => repose(mesh, true);
+export const fromSaved = (mesh) => repose(mesh, false);
 // 立ち姿での、服の正面の向き
 export async function faceDir(slot) { const m = (await loadPose())[slot === 'leg' ? NO.waist : NO.root], l = Math.hypot(m[2], m[10]); return [m[2] / l, 0, m[10] / l]; }
 
