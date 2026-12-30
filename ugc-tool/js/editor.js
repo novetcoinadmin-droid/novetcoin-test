@@ -45,6 +45,7 @@ let choosing = false, picking = false; // picking：4つの選び方のうち「
 let done = null; // 書き出し終わった部位（小窓を閉じると外す）
 const stepOf = (it) => (!it || choosing ? 1 : it.step || 2);
 const ready = () => Object.values(state.items).some((it) => (it.max || 3) >= 3);
+const toWays = '<button class="btn small" id="toWays">← 作り方を選び直す</button>'; // どの手順からでも、4つの選び方へ戻る
 function goStep(n) {
   if (tool) endTool();
   const it = item();
@@ -117,10 +118,10 @@ function drawPanel() {
   if (step === 1 && it?.shape && !choosing) return shapePanel(it, s, bar);
   if (step === 1) {
     const canImg = TEMPLATES.some((t) => s.id in t.slots && BASICS.has(t.id)); // 画像から作れる形がある部位
-    const list = TEMPLATES.filter((t) => s.id in t.slots), back = it ? `<div class="next"><button class="btn" data-step="${it.shape ? 1 : 2}">今の形のまま戻る</button></div>` : '';
+    const list = TEMPLATES.filter((t) => s.id in t.slots), back = it ? `<div class="next"><button class="btn" data-step="${it.step || 2}">今の装備のまま戻る</button></div>` : '';
     if (!picking) { // はじめに、4つの選び方だけを見せる
       p.innerHTML = `${bar}<h2>${s.name}：どうやって作りますか？</h2><div class="choices">${[canImg ? ['tpl', '画像から作る', '3面図や5面図の形にする'] : ['tpl', '形を選ぶ', '用意してある形から作る'], ['file', '3Dファイルを<wbr>読み込む', '持っているGLBファイルを使う'], ['shared', '共有素材から<wbr>選ぶ', 'みんなの形から作る'], ['service', 'AIで作れる<wbr>サイトを見る', '画像や文から3Dを作るサイト']].map(([w, n, say]) => { return `<button class="choice" data-way="${w}">${wayIcon(w)}<b>${n}</b><small>${say}</small></button>`; }).join('')}</div>
-        ${s.wear ? '<p class="note">選ぶと、素体の服と入れ替わります。やめると、元の白い服に戻ります。</p>' : ''}${back}`; return;
+        ${s.wear ? '<p class="note">選ぶと、素体の服と入れ替わります。やめると、元の白い服に戻ります。</p>' : ''}${it ? '<p class="note">今の装備は、新しい形を選ぶまでそのまま残ります。選んだあとでも「元に戻す」で戻せます。</p>' : ''}${back}`; return;
     }
     p.innerHTML = `${bar}<button class="btn small" data-way="back4">← 選び方に戻る</button><h2>${s.name}：${canImg ? '画像から作る' : '形を選ぶ'}</h2><p class="note">${canImg ? `作りたい${s.id === 'body' ? '服' : s.id === 'leg' ? 'ズボンやスカート' : s.id === 'shoulder' ? 'マントやローブ' : s.id === 'back' ? '羽やリュック' : nounOf(list.find((t) => BASICS.has(t.id)).id)}に近い形を選びます。次の画面で、3面図か5面図を入れます。` : ''}${it ? '選んだ形に入れ替わります。「元に戻す」で戻せます。' : canImg ? '' : '選ぶと、すぐに装備されます。'}</p>
       ${[[canImg ? '近い形を選ぶ' : '色なしの基本の形', list.filter((t) => t.plain)], [canImg ? '画像を使わず、色つきの形をそのまま使う' : '色つきの形', list.filter((t) => !t.plain)]].map(([h, l], i, all) => (l.length ? `${all.every((x) => x[1].length) ? `<h3>${h}</h3>` : ''}<div class="cards tpl">${l.map((t) => `<button class="card" data-t="${t.id}"><span class="pic" data-pic="${t.id}"></span><span class="txt"><b>${t.name}</b></span></button>`).join('')}</div>` : '')).join('')}${back}`;
@@ -152,7 +153,7 @@ function drawPanel() {
   const way = wayOf(it), paint = `<div class="choices fin">${FINISH.map(([w, n, say]) => { const no = w === 'ref' && it.plain; return `<button class="choice" data-fin="${w}" aria-pressed="${way === w}" ${no ? 'disabled' : ''}>${wayIcon(w)}<b>${n}</b><small>${no ? '無地の共有素材には使えません' : say}</small></button>`; }).join('')}</div><div id="finBody">${way === 'flat' ? flat : way === 'tone' ? swatches : way === 'ref' ? refPanel(it) : ''}</div>`;
   const nextMain = sh?.made || list.length;
   const redraw = sh ? `<div class="acts"><button class="btn small" data-step="1">${sh.made ? '画像を入れ直して、形を直す' : '画像から形を作る'}</button></div>` : '';
-  p.innerHTML = `${bar}<h2>${s.name}：<span id="itName"></span></h2>
+  p.innerHTML = `${bar}<div class="acts" style="margin-bottom:12px">${toWays}</div><h2>${s.name}：<span id="itName"></span></h2>
     <p class="note">${step === 2 && it.tune ? '画像に合わせて直しました。回したり動かしたりして見て、気になる所を直してください。' : step === 2 && it.fit?.hand?.keep ? '読み込んだ形を、そのまま置きました。回して見ながら、大きさと位置を直してください。' : step === 2 && it.fit ? '自動で体に合わせました。回したり動かしたりして見て、ずれている所を直してください。' : step === 2 && s.wear ? '回して見て、よければ次へ進んでください。' : step === 2 ? '回して見ながら、大きさと位置を直します。このままでよければ、次へ進んでください。' : '仕上げ方を選びます。組み合わせて使えます。'}</p>
     ${step === 2 ? shape : `${redraw}${canMold(it) && (!sh || sh.made) ? '<h3>形を整える</h3>' + partButtons(it) + '<h3>仕上げ方</h3>' : ''}${sh?.made ? paint.replace('btn main bigpick', 'btn bigpick') : paint}`}
     ${step === 3 ? betterNote(true) : ''}
@@ -167,7 +168,7 @@ function drawPanel() {
 // 手順1「画像から作る」：3面図か5面図を入れて、形をその輪郭に合わせる。形を作るまでは、下に固定したボタンを「形を作る」にする
 function shapePanel(it, s, bar) {
   const p = $('#panel'), sh = it.shape, n = sh.count || (['right', 'top', 'bottom'].some((k) => sh.views[k]) ? 5 : 3), fresh = sh.made && sh.made === JSON.stringify(sh.views), ids = SETS[n], more = VIEWS.map((v) => v.id).filter((k) => !ids.includes(k) && sh.views[k]), all = [...ids, ...more], have = ids.filter((k) => sh.views[k]).length;
-  p.innerHTML = `${bar}<button class="btn small" id="otherShape">← 別の形を選ぶ</button><h2>${s.name}：<span id="itName"></span>を画像から作る</h2><p class="note">選んだ形が、図に合わせて直り、絵が表面になります。<b>図に近い形を選ぶほど、きれいにできます。</b>背景は無地か透明の図を使ってください。${s.id === 'back' ? `<b>「正面」には、背負ったときに後ろから見える面を入れます。</b>` : s.id === 'body' ? '<b>両腕を真横に伸ばした、服だけの図がいちばんきれいにできます。</b>白い服のときは、背景が白以外の図を使ってください。' : s.id === 'leg' ? '<b>左右の脚が離れた、服だけの図がいちばんきれいにできます。</b>白い服のときは、背景が白以外の図を使ってください。' : ''}</p>
+  p.innerHTML = `${bar}<div class="acts" style="margin-bottom:12px">${toWays}<button class="btn small" id="otherShape">別の形を選ぶ</button></div><h2>${s.name}：<span id="itName"></span>を画像から作る</h2><p class="note">選んだ形が、図に合わせて直り、絵が表面になります。<b>図に近い形を選ぶほど、きれいにできます。</b>背景は無地か透明の図を使ってください。${s.id === 'back' ? `<b>「正面」には、背負ったときに後ろから見える面を入れます。</b>` : s.id === 'body' ? '<b>両腕を真横に伸ばした、服だけの図がいちばんきれいにできます。</b>白い服のときは、背景が白以外の図を使ってください。' : s.id === 'leg' ? '<b>左右の脚が離れた、服だけの図がいちばんきれいにできます。</b>白い服のときは、背景が白以外の図を使ってください。' : ''}</p>
     <span class="seg wide" role="group" aria-label="図の種類">${[3, 5].map((k) => `<button data-count="${k}" aria-pressed="${n === k}">${k}面図</button>`).join('')}</span>
     <label class="btn bigpick" id="sheetBox">${n}面図 1枚から入れる<input type="file" id="sheetIn" accept="image/*"></label><p class="note">自動で${n}つに分けて、下の枠に入れます。向きごとの画像を、下の枠に1枚ずつ入れてもかまいません。</p>
     <p class="warn" id="shErr" role="alert" hidden></p>
@@ -380,6 +381,7 @@ panel.addEventListener('click', async (e) => {
   const ask = e.target.closest('[data-ask]')?.dataset.ask;
   if (ask === 'sheet') { const n = Number($('[data-count][aria-pressed=true]').dataset.count); return askDialog({ id: 'sheet', name: `${n}面図`, ask: speak(sheetAsk(n), item().shape.base) }); }
   if (ask) { const x = VIEWS.find((v) => v.id === ask); return askDialog({ ...x, ask: speak(x.ask, item().shape.base) }); }
+  if (e.target.id === 'toWays') { if (tool) endTool(); choosing = true; picking = false; posing = ''; refresh(); drawPanel(); panel.scrollTop = 0; return; }
   if (e.target.id === 'otherShape') { choosing = picking = true; drawPanel(); panel.scrollTop = 0; return; }
   const count = e.target.closest('[data-count]')?.dataset.count; if (count) { item().shape = { ...item().shape, count: Number(count) }; refresh(); return samePlace(drawPanel); }
   if (fix) return fixView(fix.dataset.vfix);
