@@ -22,23 +22,27 @@ export function accessories(app) {
   const items = () => app.state.items, listOf = (id) => items()[id]?.acc || [], hosts = () => SLOTS.filter((s) => items()[s.id]);
   const others = () => listOf(a.slot).filter((x, i) => i !== a.edit);
   const start = () => { a = { step: 1, src: null, slot: '', way: '', draft: null, edit: -1, picking: false }; };
-  const fresh = (src) => ({ asset: src.asset, name: src.name, color: src.color, mode: isAcc(src.asset) ? 'flat' : 'stand', at: null, s: isAcc(src.asset) ? 0.6 : 1, d: [0, 0, 0], r: [0, 0, 0], ...ACCS.find((x) => x.id === src.asset)?.fit, ...(isAcc(src.asset) ? {} : { tri: 800 }), ...(src.flat ? { mode: 'flat', s: 0.35, sit: true } : {}) });
+  const fresh = (src) => ({ asset: src.asset, name: src.name, color: src.color, mode: isAcc(src.asset) ? 'flat' : 'stand', at: null, s: isAcc(src.asset) ? 0.6 : 1, d: [0, 0, 0], r: [0, 0, 0], ...ACCS.find((x) => x.id === src.asset)?.fit, ...(isAcc(src.asset) ? {} : { tri: 800 }), ...(src.flat ? { mode: 'flat', s: 0.35, sit: true, ...(src.solid ? { d: [0, 0, -0.1] } : {}) } : {}) });
   // 足せないときの理由
   const full = () => { const l = others(); if (l.length >= MAX_ACC) return `1つの装備に付けられる小物は、${MAX_ACC}個までです。`; if (!isAcc(a.src.asset) && l.filter((x) => !isAcc(x.asset)).length >= MAX_FILE) return `読み込んだ3Dは、1つの装備に${MAX_FILE}個までです。`; if (isAcc(a.src.asset) ? accTris({ asset: a.src.asset }) > roomFor(l) : roomFor(l) < 200) return 'ポリゴン数の上限（2,000）を超えるため、これ以上は付けられません。付けた小物を外すか、読み込んだ3Dのポリゴン数を減らしてください。'; return ''; };
   const bar = () => `<ol class="stepper five">${STEPS.map((n, i) => `<li><button data-astep="${i + 1}" ${i + 1 <= a.step ? '' : 'disabled'} ${i + 1 === a.step ? 'aria-current="step"' : ''} class="${i + 1 < a.step ? 'past' : ''}"><i>${i + 1}</i><span>${n}</span></button></li>`).join('')}</ol>`;
   const foot = (say, label, off = false) => `<div class="next">${say ? tell(say) : ''}<button class="btn ${off ? '' : 'main'}" id="accNext" ${off ? 'disabled' : ''}>${label}</button></div>`;
   const nameOf = () => esc(a.src.name), hostName = () => slotOf(a.slot).name;
 
-  // ---- 画像から平たい飾りを作る。a.make = { front, side: 絵, hollow: 中の白い所を抜く, thick: 厚み, busy } ----
-  const PICS = [['front', '正面', '必要', 'must'], ['side', '真横', 'あると厚みが正確', '']];
+  // ---- 画像から小物を作る。a.make = { kind: 'flat' 平たい | 'solid' 立体, front, side, back: 絵, hollow: 中の白い所を抜く, thick・bulge: 厚み, busy } ----
+  const KINDS = [['solid', '立体の小物', 'リボン、花、鈴、しっぽ、角、ぬいぐるみなど。裏にも厚みがつきます'], ['flat', '平たい飾り', 'ブローチ、バッジ、紋章など。裏は平らになります']];
+  const PICS = { flat: [['front', '正面', '必要', 'must'], ['side', '真横', 'あると厚みが正確', '']], solid: [['front', '正面', '必要', 'must'], ['side', '真横', 'あると正確', 'tip'], ['back', '背面', 'あると正確', '']] };
+  const SAY = { front: '見せたい面', side: '左右どちらでも', back: '無ければ、裏にも正面の絵が出ます' };
   function makePage() {
-    const m = a.make, thick = m.thick;
-    return `<button class="btn small" id="accList">← 小物の一覧に戻る</button><h2>画像からブローチを作る</h2><p class="note">ブローチ、バッジ、紋章など、<b>平たい飾り</b>に向いています。絵の形に切り抜いて、厚みをつけます。裏は平らになり、表と同じ絵が出ます。</p>
+    const m = a.make, solid = m.kind === 'solid', key = solid ? 'bulge' : 'thick';
+    return `<button class="btn small" id="accList">← 小物の一覧に戻る</button><h2>画像から小物を作る</h2>
+      ${m.kind ? '' : tell(TIP.kind)}<span class="seg wide" role="group" aria-label="小物の種類">${KINDS.map(([k, n]) => `<button data-bkind="${k}" aria-pressed="${m.kind === k}">${n}</button>`).join('')}</span>${KINDS.filter(([k]) => !m.kind || m.kind === k).map(([, n, say]) => `<p class="note"><b>${n}</b>：${say}。</p>`).join('')}
       <p class="warn" id="accErr" role="alert" ${m.bad ? '' : 'hidden'}>${esc(m.bad || '')}</p>
-      <div class="views">${PICS.map(([k, n, need, cls]) => `<div class="view"><b>${n}<small class="${cls}">${need}</small></b><label class="vpic ${m[k] ? 'has' : ''}" ${m[k] ? `data-bpic="${k}"` : ''}><input type="file" data-bview="${k}" accept="image/*" aria-label="${n}の画像を選ぶ">${m[k] ? '' : '<span>＋</span>'}</label>${m[k] ? `<span class="vact"><button class="btn small" data-bdel="${k}">消す</button></span>` : `<small>${k === 'front' ? '見せたい面' : '左右どちらでも'}</small>`}</div>`).join('')}</div>
-      <p class="note">背景は無地か透明の画像を使ってください。市松模様の所は、消えた背景です。</p>
-      ${m.front ? `<label class="tick"><input type="checkbox" id="accHollow" ${m.hollow ? 'checked' : ''}>中の真っ白な所を、すき間として抜く</label><p class="note">白い模様まで抜けるときは、チェックを外すか、背景が白以外の画像を使ってください。</p>${m.side ? '' : `<label class="row"><span>厚み</span><input type="range" id="accThick" min="0.04" max="0.5" step="0.01" value="${thick}"><output>${pct(thick)}</output></label><p class="note">厚みは、飾りの長い辺を100%としたときの、いちばん高い所です。</p>`}<label class="row"><span>背景の消し具合</span><input type="range" id="accTol" min="5" max="120" step="1" value="${m.front.tol}"><output>${m.front.tol}</output></label>` : ''}
-      <div class="next">${m.front ? tell(TIP.make) : tell(TIP.photo)}<button class="btn ${m.front ? 'main' : ''}" id="accMake" ${m.front && !m.busy ? '' : 'disabled'}>${m.busy ? '形を作っています…' : m.front ? 'この画像の形にする' : '画像を入れてください（正面は必要）'}</button></div>`;
+      ${m.kind ? `<div class="views">${PICS[m.kind].map(([k, n, need, cls]) => `<div class="view"><b>${n}<small class="${cls}">${need}</small></b><label class="vpic ${m[k] ? 'has' : ''}" ${m[k] ? `data-bpic="${k}"` : ''}><input type="file" data-bview="${k}" accept="image/*" aria-label="${n}の画像を選ぶ">${m[k] ? '' : '<span>＋</span>'}</label>${m[k] ? `<span class="vact"><button class="btn small" data-bdel="${k}">消す</button></span>` : `<small>${SAY[k]}</small>`}</div>`).join('')}</div>
+      <p class="note">小物だけが写った、背景が無地か透明の画像を使ってください。市松模様の所は、消えた背景です。</p>` : ''}
+      ${m.kind === 'solid' && m.side ? `<h3>真横の絵で、正面はどちら側？</h3><span class="seg wide" role="group" aria-label="真横の絵の、正面がある側">${[['left', '← 左が正面'], ['right', '右が正面 →']].map(([k, n]) => `<button data-bface="${k}" aria-pressed="${m.face === k}">${n}</button>`).join('')}</span>` : ''}
+      ${m.kind && m.front ? `<label class="tick"><input type="checkbox" id="accHollow" ${m.hollow ? 'checked' : ''}>中の真っ白な所を、すき間として抜く</label><p class="note">${solid ? '輪のように穴があいた小物で、穴がふさがるときに使います。白い小物では使わないでください。' : '白い模様まで抜けるときは、チェックを外すか、背景が白以外の画像を使ってください。'}</p>${m.side ? '' : `<label class="row"><span>厚み</span><input type="range" id="accThick" ${solid ? 'min="0.1" max="1.5"' : 'min="0.04" max="0.5"'} step="0.01" value="${m[key]}"><output>${pct(m[key])}</output></label><p class="note">${solid ? '100%で、丸い断面になります。リボンや花など、うすい物は小さくしてください。' : '厚みは、飾りの長い辺を100%としたときの、いちばん高い所です。'}</p>`}<label class="row"><span>背景の消し具合</span><input type="range" id="accTol" min="5" max="120" step="1" value="${m.front.tol}"><output>${m.front.tol}</output></label>` : ''}
+      <div class="next">${m.kind ? (m.front ? tell(TIP.make) : tell(TIP.photo)) : ''}<button class="btn ${m.kind && m.front ? 'main' : ''}" id="accMake" ${m.kind && m.front && !m.busy ? '' : 'disabled'}>${m.busy ? '形を作っています…' : !m.kind ? 'どちらかを選んでください' : m.front ? 'この画像の形にする' : '画像を入れてください（正面は必要）'}</button></div>`;
   }
   async function pickPic(kind, file) {
     if (!file) return; const m = a.make, v = { tol: 40, turn: 0, flip: false }; m.bad = ''; app.panel.querySelector(`[data-bview="${kind}"]`)?.closest('.vpic').classList.add('busy');
@@ -47,9 +51,9 @@ export function accessories(app) {
   async function makeIt() {
     const m = a.make, b = () => app.panel.querySelector('#accMake'); if (m.busy) return; m.busy = true; m.bad = ''; if (b()) { b().disabled = true; b().textContent = '形を作っています…'; } let worker;
     try {
-      const px = async (v) => { const p = await viewPixels(v); return { width: p.width, height: p.height, data: p.data }; }, views = { front: await px(m.front), ...(m.side ? { left: await px(m.side) } : {}) };
-      const r = await new Promise((ok, ng) => { worker = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' }); worker.onerror = (e) => { e.preventDefault(); ng(new Error('この端末では処理できませんでした。ブラウザを新しくしてください。')); }; worker.onmessage = ({ data: d }) => { if (d.error) ng(new Error(d.error)); else if (d.done) ok(d.done); else if (d.step === 'fix' && b()) b().textContent = `画像とちがう所を直しています…（${d.fix.n}回目）`; }; worker.postMessage({ views, brooch: { hollow: m.hollow, high: m.thick, tris: 1400 } }); });
-      m.busy = false; if (a?.make !== m) return; app.redraw(); app.confirm(r, async () => { const asset = await app.add(r); if (a?.make !== m) return; a.src = { asset, name: 'ブローチ', color: '', flat: true }; a.make = null; if (a.draft) a.draft = { ...fresh(a.src), at: a.draft.at }; go(2); });
+      const px = async (v) => { const p = await viewPixels(v); return { width: p.width, height: p.height, data: p.data }; }, solid = m.kind === 'solid', views = { front: await px(m.front), ...(m.side ? { [m.face === 'left' ? 'right' : 'left']: await px(m.side) } : {}), ...(solid && m.back ? { back: await px(m.back) } : {}) };
+      const r = await new Promise((ok, ng) => { worker = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' }); worker.onerror = (e) => { e.preventDefault(); ng(new Error('この端末では処理できませんでした。ブラウザを新しくしてください。')); }; worker.onmessage = ({ data: d }) => { if (d.error) ng(new Error(d.error)); else if (d.done) ok(d.done); else if (d.step === 'fix' && b()) b().textContent = `画像とちがう所を直しています…（${d.fix.n}回目）`; }; worker.postMessage({ views, brooch: { hollow: m.hollow, tris: 1400, ...(solid ? { both: true, bulge: m.bulge } : { high: m.thick }) } }); });
+      m.busy = false; if (a?.make !== m) return; app.redraw(); app.confirm(r, async () => { const asset = await app.add(r); if (a?.make !== m) return; a.src = { asset, name: solid ? '画像の小物' : '画像の飾り', color: '', flat: true, solid }; a.make = null; if (a.draft) a.draft = { ...fresh(a.src), at: a.draft.at }; go(2); });
     } catch (e) { m.busy = false; m.bad = e.message; if (a?.make === m) app.redraw(); } finally { worker?.terminate(); }
   }
 
@@ -62,7 +66,7 @@ export function accessories(app) {
         ${got ? `<h3>付けた小物</h3><ul class="accs">${got}</ul><h3>新しく付ける</h3>` : ''}
         ${a.src || none ? '' : tell(TIP.pick)}
         <div class="cards tpl acc">${ACCS.map((x) => `<button class="card" data-asrc="${x.id}" aria-pressed="${a.src?.asset === x.id}"><span class="pic" data-pic="${x.id}"></span><span class="txt"><b>${x.name}</b></span></button>`).join('')}</div>
-        <button class="btn lasso" id="accPhoto">画像からブローチを作る</button><p class="note">ブローチ、バッジ、紋章など、平たい飾りに向いています。</p>
+        <button class="btn lasso" id="accPhoto">画像から小物を作る</button><p class="note">リボンや鈴、しっぽ、ブローチなど、手持ちの画像を小物にします。</p>
         <button class="btn lasso" id="accFile">自分の3Dファイルを使う</button><p class="note">髪型の3Dに帽子の3Dを重ねるときなどに使います。</p>${a.src && !isAcc(a.src.asset) ? `<p class="hint">${a.src.flat ? '画像から作った小物' : '選んだファイル'}：${nameOf()}</p>` : ''}
         ${foot(a.src && !none ? TIP.ok : '', a.src ? `「${nameOf()}」に決める` : 'この小物に決める', !a.src || none)}`;
     },
@@ -130,11 +134,11 @@ export function accessories(app) {
       a.draft = { ...(a.draft || fresh(a.src)), at: anchor(mesh, at.f, at.b, unbakeDir(it, at.up), unbakeDir(it, at.out)) }; app.refresh(); app.redraw(); app.bar();
     },
     input(el) {
-      if (a?.make) { const m = a.make, v = Number(el.value); if (el.id === 'accThick') { m.thick = v; el.nextElementSibling.textContent = pct(v); } if (el.id === 'accTol') el.nextElementSibling.textContent = `${v}`; return; }
+      if (a?.make) { const m = a.make, v = Number(el.value); if (el.id === 'accThick') { m[m.kind === 'solid' ? 'bulge' : 'thick'] = v; el.nextElementSibling.textContent = pct(v); } if (el.id === 'accTol') el.nextElementSibling.textContent = `${v}`; return; }
       const d = a?.draft; if (!d) return; if (el.id === 'accColor') { d.color = el.value; return app.later(); } const k = el.dataset.acc; if (!k) return; const v = Number(el.value);
       el.nextElementSibling.textContent = k === 's' ? pct(v) : k === 'd' ? cm(v) : k === 'r' ? deg(v) : `${v}`; if (k === 'tri') return; if (el.dataset.ai === '') d[k] = v; else d[k][el.dataset.ai] = v; app.later();
     },
-    changed(el) { if (a?.make) { const m = a.make; if (el.dataset.bview) return pickPic(el.dataset.bview, el.files[0]); if (el.id === 'accHollow') m.hollow = el.checked; if (el.id === 'accTol') { m.front = { ...m.front, tol: Number(el.value) }; if (m.side) m.side = { ...m.side, tol: Number(el.value) }; app.redraw(); } return; } if (el.dataset.acc === 'tri' && a?.draft) { a.draft.tri = Number(el.value); app.refresh(); } if (el.id === 'accColor') app.redraw(); },
+    changed(el) { if (a?.make) { const m = a.make; if (el.dataset.bview) return pickPic(el.dataset.bview, el.files[0]); if (el.id === 'accHollow') m.hollow = el.checked; if (el.id === 'accTol') { m.front = { ...m.front, tol: Number(el.value) }; for (const k of ['side', 'back']) if (m[k]) m[k] = { ...m[k], tol: Number(el.value) }; app.redraw(); } return; } if (el.dataset.acc === 'tri' && a?.draft) { a.draft.tri = Number(el.value); app.refresh(); } if (el.id === 'accColor') app.redraw(); },
     async click(e) {
       const q = (k) => e.target.closest(`[data-${k}]`)?.dataset[k], src = q('asrc'), host = q('ahost'), way = q('away'), col = q('acol'), mode = q('amode'), step = q('astep'), ed = q('aedit'), del = q('adel');
       if (src) { const x = ACCS.find((v) => v.id === src); if (a.src?.asset !== src) { a.src = { asset: x.id, name: x.name, color: x.color }; if (a.draft) a.draft = { ...fresh(a.src), at: a.draft.at }; } return app.redraw(); }
@@ -146,8 +150,10 @@ export function accessories(app) {
       if (ed) { const [id, i] = ed.split('|'), x = clone(listOf(id)[i]); a = { step: 4, src: { asset: x.asset, name: x.name, color: x.color, flat: !!x.sit }, slot: id, way: 'front', draft: x, edit: Number(i), picking: false }; app.state.slot = id; app.state.pick = 0; return go(4); }
       if (del) { const [id, i] = del.split('|'), name = listOf(id)[i].name; start(); app.change(() => { items()[id].acc = listOf(id).filter((x, k) => k !== Number(i)); }); return app.toast(`${slotOf(id).name}から「${name}」を外しました。「元に戻す」で戻せます`); }
       const id = e.target.closest('button')?.id;
+      const kind = q('bkind'); if (kind) { const m = a.make; if (m.busy || m.kind === kind) return; m.kind = kind; m.hollow = kind === 'flat'; m.bad = ''; return app.redraw(); }
+      const face = q('bface'); if (face) { a.make.face = face; return app.redraw(); }
       const bdel = q('bdel'); if (bdel) { a.make[bdel] = null; return app.redraw(); }
-      if (id === 'accPhoto') { a.make = { front: null, side: null, hollow: true, thick: 0.15, bad: '', busy: false }; a.keep = false; return app.redraw(); }
+      if (id === 'accPhoto') { a.make = { kind: '', front: null, side: null, back: null, face: 'right', hollow: false, thick: 0.15, bulge: 0.7, bad: '', busy: false }; a.keep = false; return app.redraw(); }
       if (id === 'accList') { a.make = null; a.keep = false; return app.redraw(); }
       if (id === 'accMake') return makeIt();
       if (id === 'accFile') { a.picking = true; return app.openFile(); }

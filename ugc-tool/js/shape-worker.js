@@ -1,6 +1,6 @@
 // 絵に合わせて形を変える処理を、裏側で動かす
 //   { template, views }        … 形を作る → { done: { mesh, image, notes } }
-//   { brooch: 設定, views }    … 平たい飾り（アクセサリー）を作る
+//   { brooch: 設定, views }    … アクセサリーを作る。設定の both が無ければ平たい飾り、あれば立体の小物
 //   { redo, template, views, from }  … from：部品を残して作った形なら、その名前。 作った形に、絵を塗る用意をする → { ready: true }
 //   { mold, base, n }          … 用意した形の絵だけを塗り直す → { painted: 画像, n }
 import { makeShape, ornate } from './shape.js';
@@ -64,8 +64,14 @@ const makeTop = (base, views, say) => makeWorn((v, f) => refitWear(base, v, f), 
 const makeBottom = (base, views, say) => makeWorn((v, f) => refitWear(base, v, f), views, say, true, (m) => lookLeg(m.mesh, m.tilt || {}));
 // 平たい飾り。基準に届かなければ、すき間や細い線をもっと残した形も試す
 async function makeFlat(views, say, set) {
+  if (set.both) return makeSolid(views, say, set);
   let front = null; const make = async (more) => { const m = await makeBrooch(views, say, { ...set, ...more }); front ||= m.front; m.rate = rate(m); return m; }, rate = (q, prior) => score(pose(q), q.image, { front }, 512, prior);
   const m = await make({}), best = await polish(m, { front }, say, rate, [{ fill: 0.008, thin: 0.003 }].map((x) => () => make(x)), pose); return best;
+}
+// 立体の小物。直すときは正面と背面だけを見て、最後に真横もくらべる（真横の絵は、手前の部分しか写らない）
+async function makeSolid(views, say, set) {
+  let seen = null; const make = async (more) => { const m = await makeBrooch(views, say, { ...set, ...more }); seen ||= { front: m.front, ...(m.back ? { back: m.back } : {}) }; m.rate = rate(m); return m; }, rate = (q, prior) => score(pose(q), q.image, seen, 512, prior);
+  const m = await polish(await make({}), seen, say, rate, [{ fill: 0.008, thin: 0.003 }].map((x) => () => make(x)), pose); if (views.left || views.right) { const { back, front, ...sides } = views; m.rate = score(pose(m), m.image, { ...seen, ...sides }, 512); } return m;
 }
 // 絵とちがう場所を直した分を、塗り直した画像にも足す（ブロックで動かして色が変わった所は、動かしたほうを使う）
 function again(plain, mesh, views, times) {
