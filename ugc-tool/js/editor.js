@@ -89,7 +89,7 @@ $('#slots').onclick = (e) => {
 
 // ---------- アクセサリー（装備につなげる小物。accpanel.js） ----------
 const acc = accessories({
-  get state() { return state; }, get viewer() { return viewer; }, get panel() { return $('#panel'); }, change, refresh, toast, later: () => later(), openFile: () => open.file(), pics: (p) => drawPics(p), spec: (id, it) => specOf(id, it),
+  get state() { return state; }, get viewer() { return viewer; }, get panel() { return $('#panel'); }, change, refresh, toast, later: () => later(), openFile: () => open.file(), pics: (p) => drawPics(p), spec: (id, it) => specOf(id, it), add: (r) => addFile(r), confirm: (r, yes) => askLook(r, yes),
   redraw: () => { drawSlots(); drawPanel(); }, endTool: (stay) => { if (tool) endTool(stay); }, bar: () => { if (tool?.type === 'acc') drawTool(); },
   tool: (renew) => { if (renew || tool?.type !== 'acc') startTool('acc'); else drawTool(); },
 });
@@ -483,6 +483,13 @@ function askForm(r, it, slot, key) {
     const id = await addMade({ mesh: r.mesh, image: r.image }); if (state.items[slot] !== it) return dlg.close(); posing = '';
     change(() => { it.asset = id; it.stickers = []; delete it.fit; delete it.trace; it.tune = { from: id, hand: {}, kept: id, bare: r.mesh.bare.some((v) => v) }; it.shape = { ...it.shape, made: key }; it.step = 2; }); dlg.close(); drawPanel(); panel.scrollTop = 0; viewer?.focus(slot); toast('元素騎士UGC用の処理が終わりました');
   };
+}
+// 画像から作った小物：形を見せて「はい・いいえ」
+function askLook(r, yes) {
+  show('形はこれでいいですか？', `<div class="pic3 lone" id="formPic"></div><p class="note">指やマウスで回して、前・横・後ろを見てください。</p>${r.rate ? rateBox(r.rate, r.fix) : ''}`, '<button class="btn" id="formNo">いいえ</button><button class="btn main" id="formYes">はい</button>');
+  let close = () => {}; try { close = compare(null, $('#formPic'), { mesh: r.mesh, rich: r.image }); } catch (e) { console.error(e); }
+  const shut = () => { if (!$('#formPic')?.isConnected || !dlg.open) { close(); dlg.removeEventListener('close', shut); } }; dlg.addEventListener('close', shut);
+  $('#formNo').onclick = () => { dlg.close(); toast('画像や厚みを直して、もう一度作れます'); }; $('#formYes').onclick = () => { dlg.close(); yes(); };
 }
 // 絵との一致度。作った形を、絵と同じ向きから写して見くらべた結果（score.js）
 function rateBox({ shape, color, list }, fix) {

@@ -1,5 +1,5 @@
 // 装備に小物を重ねて、形1つ・画像1枚にまとめる。もとの装備と小物は変えないので、いつでも直せて、外せる
-//   it.acc = [{ asset, name, color, mode: 'flat' 面に沿う | 'stand' まっすぐ, at: 付ける場所, s: 大きさ, d: ずらす量, r: 向き, tri: 使うポリゴン数（読み込んだ形だけ） }]
+//   it.acc = [{ asset, name, color, mode: 'flat' 面に沿う | 'stand' まっすぐ, at: 付ける場所, s: 大きさ, d: ずらす量, r: 向き, tri: 使うポリゴン数（読み込んだ形だけ）, sit: 裏が平らな飾り }]
 import { MeshoptSimplifier as S } from '../vendor/meshopt_simplifier.js';
 import { loadAsset } from './assets.js';
 import { isAcc, accMesh, accPaint } from './acc.js';
@@ -69,7 +69,8 @@ function remap(canvas, map) {
 
 // ---------- 合体 ----------
 const sized = new WeakMap(); // 読み込んだ形は、まん中を原点に、決まった大きさへそろえる
-function centered(raw) { if (!sized.has(raw)) { const P = raw.positions, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < P.length; i += 1) { lo[i % 3] = Math.min(lo[i % 3], P[i]); hi[i % 3] = Math.max(hi[i % 3], P[i]); } const k = FILE_SIZE / Math.max(...sub(hi, lo)); sized.set(raw, { positions: Array.from(P, (v, i) => (v - (lo[i % 3] + hi[i % 3]) / 2) * k), index: Array.from(raw.index), normals: Array.from(raw.normals), uvs: Array.from(raw.uvs) }); } return sized.get(raw); }
+function centered(raw, sit) { // sit：裏が平らな飾り。まん中でなく、裏の面を原点にして、装備にうまらないようにする
+  if (!sized.has(raw)) { const P = raw.positions, lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < P.length; i += 1) { lo[i % 3] = Math.min(lo[i % 3], P[i]); hi[i % 3] = Math.max(hi[i % 3], P[i]); } const k = FILE_SIZE / Math.max(...sub(hi, lo)); sized.set(raw, { positions: Array.from(P, (v, i) => (v - (sit && i % 3 === 2 ? lo[2] : (lo[i % 3] + hi[i % 3]) / 2)) * k), index: Array.from(raw.index), normals: Array.from(raw.normals), uvs: Array.from(raw.uvs) }); } return sized.get(raw); }
 export const accTris = (x) => (isAcc(x.asset) ? accMesh(x.asset).index.length / 3 : x.tri);
 export const roomFor = (list) => FULL - LEAST_HOST - list.reduce((s, x) => s + accTris(x), 0); // あと何ポリゴン足せるか
 const last = new Map();
@@ -78,7 +79,7 @@ export async function dressed(it, slot) {
   const a = await finish(it, slot), list = it.acc || []; if (!list.length) return a;
   const sum = JSON.stringify(list), old = last.get(slot); if (old?.from === a && old.sum === sum) return old; await S.ready;
   const stable = it.fit ? (await loadAsset(it.fit.from)).raw.positions.length / 3 : 0, parts = [];
-  for (const x of list) { if (isAcc(x.asset)) { parts.push({ x, mesh: accMesh(x.asset), file: false }); continue; } const f = await loadAsset(x.asset), t = thin(centered(f.raw), x.tri); parts.push({ x, mesh: t.mesh, map: t.map, pic: f.rich || f.canvas, file: true }); }
+  for (const x of list) { if (isAcc(x.asset)) { parts.push({ x, mesh: accMesh(x.asset), file: false }); continue; } const f = await loadAsset(x.asset), t = thin(centered(f.raw, x.sit), x.tri); parts.push({ x, mesh: t.mesh, map: t.map, pic: f.rich || f.canvas, file: true }); }
   const used = parts.reduce((s, p) => s + p.mesh.index.length / 3, 0), host = thin(a.mesh, Math.max(200, FULL - used)), files = parts.filter((p) => p.file), small = parts.filter((p) => !p.file);
   // 画像：上に装備、その下に読み込んだ形、いちばん下に小物を並べる
   let y = SIZE; if (small.length) { y -= 64; small.forEach((p, i) => { p.box = [i * 64, y, 64, 64]; }); } for (const p of files) { const h = Math.round(Math.max(96, Math.min(232, (SIZE * p.x.tri) / FULL)) / 4) * 4; y -= h; p.box = [0, y, SIZE, h]; }
