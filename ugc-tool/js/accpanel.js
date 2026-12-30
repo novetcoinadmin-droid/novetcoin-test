@@ -2,7 +2,7 @@
 //   矢印つきのガイドは、いつも「次に押す所」のすぐ上に1つだけ出す
 import { SLOTS, slotOf } from './data.js';
 import { ACCS, isAcc } from './acc.js';
-import { MAX_ACC, MAX_FILE, anchor, accTris, roomFor, dressed } from './join.js';
+import { MAX_ACC, MAX_FILE, anchor, accTris, roomFor, dressed, restOn } from './join.js';
 import { unbakeDir } from './assets.js';
 import { finish, addImage } from './stickers.js';
 import { viewCanvas, viewPixels } from './views.js';
@@ -22,7 +22,7 @@ export function accessories(app) {
   const items = () => app.state.items, listOf = (id) => items()[id]?.acc || [], hosts = () => SLOTS.filter((s) => items()[s.id]);
   const others = () => listOf(a.slot).filter((x, i) => i !== a.edit);
   const start = () => { a = { step: 1, src: null, slot: '', way: '', draft: null, edit: -1, picking: false }; };
-  const fresh = (src) => ({ asset: src.asset, name: src.name, color: src.color, mode: isAcc(src.asset) ? 'flat' : 'stand', at: null, s: isAcc(src.asset) ? 0.6 : 1, d: [0, 0, 0], r: [0, 0, 0], ...ACCS.find((x) => x.id === src.asset)?.fit, ...(isAcc(src.asset) ? {} : { tri: 800 }), ...(src.flat ? { mode: 'flat', s: 0.35, sit: true, ...(src.solid ? { d: [0, 0, -0.1] } : {}) } : {}) });
+  const fresh = (src) => ({ asset: src.asset, name: src.name, color: src.color, mode: isAcc(src.asset) ? 'flat' : 'stand', at: null, s: isAcc(src.asset) ? 0.6 : 1, d: [0, 0, 0], r: [0, 0, 0], ...ACCS.find((x) => x.id === src.asset)?.fit, ...(isAcc(src.asset) ? {} : { tri: 800 }), ...(src.flat ? { mode: 'flat', s: 0.35, sit: true, ...(src.solid ? { lift: true } : {}) } : {}) });
   // 足せないときの理由
   const full = () => { const l = others(); if (l.length >= MAX_ACC) return `1つの装備に付けられる小物は、${MAX_ACC}個までです。`; if (!isAcc(a.src.asset) && l.filter((x) => !isAcc(x.asset)).length >= MAX_FILE) return `読み込んだ3Dは、1つの装備に${MAX_FILE}個までです。`; if (isAcc(a.src.asset) ? accTris({ asset: a.src.asset }) > roomFor(l) : roomFor(l) < 200) return 'ポリゴン数の上限（2,000）を超えるため、これ以上は付けられません。付けた小物を外すか、読み込んだ3Dのポリゴン数を減らしてください。'; return ''; };
   const bar = () => `<ol class="stepper five">${STEPS.map((n, i) => `<li><button data-astep="${i + 1}" ${i + 1 <= a.step ? '' : 'disabled'} ${i + 1 === a.step ? 'aria-current="step"' : ''} class="${i + 1 < a.step ? 'past' : ''}"><i>${i + 1}</i><span>${n}</span></button></li>`).join('')}</ol>`;
@@ -118,6 +118,8 @@ export function accessories(app) {
   }
   const merged = () => { const l = [...listOf(a.slot)]; if (!a.draft?.at) return l; if (a.edit >= 0) l[a.edit] = a.draft; else l.push(a.draft); return l; };
   function go(n) { a.step = n; a.keep = false; if (n === 1) { app.endTool(true); app.viewer?.focus(app.state.slot); } else { if (!items()[app.state.slot]) app.state.slot = a.slot || hosts()[0].id; app.tool(); } app.refresh(); app.redraw(); }
+  // 立体の小物は、装備の丸みに埋まらない高さに置く。「浮かせる」を自分で動かしたら、そのあとは変えない
+  async function rest() { const d = a?.draft; if (!d?.lift || !d.at) return; const slot = a.slot, z = await finish(items()[slot], slot).then((r) => restOn(r.mesh, d)).catch(() => null); if (z !== null && a?.draft === d && d.lift) d.d = [d.d[0], d.d[1], z]; }
   function pickHost(id) { const same = a.slot === id; a.slot = id; if (!same) { a.way = ''; if (a.draft) a.draft = { ...a.draft, at: null }; } app.state.slot = id; app.state.pick = 0; app.tool(true); app.refresh(); app.redraw(); }
 
   const api = {
@@ -131,14 +133,14 @@ export function accessories(app) {
     way(dir) { if (a?.step === 2 && a.slot && dir) { a.way = dir; app.redraw(); app.bar(); } },
     async tap(slot, at) {
       if (a?.step !== 3 || slot !== a.slot) return; const it = items()[slot], mesh = (await finish(it, slot)).mesh; if (a?.step !== 3 || a.slot !== slot || at.f * 3 >= mesh.index.length) return;
-      a.draft = { ...(a.draft || fresh(a.src)), at: anchor(mesh, at.f, at.b, unbakeDir(it, at.up), unbakeDir(it, at.out)) }; app.refresh(); app.redraw(); app.bar();
+      a.draft = { ...(a.draft || fresh(a.src)), at: anchor(mesh, at.f, at.b, unbakeDir(it, at.up), unbakeDir(it, at.out)) }; await rest(); if (a?.step !== 3) return; app.refresh(); app.redraw(); app.bar();
     },
     input(el) {
       if (a?.make) { const m = a.make, v = Number(el.value); if (el.id === 'accThick') { m[m.kind === 'solid' ? 'bulge' : 'thick'] = v; el.nextElementSibling.textContent = pct(v); } if (el.id === 'accTol') el.nextElementSibling.textContent = `${v}`; return; }
       const d = a?.draft; if (!d) return; if (el.id === 'accColor') { d.color = el.value; return app.later(); } const k = el.dataset.acc; if (!k) return; const v = Number(el.value);
-      el.nextElementSibling.textContent = k === 's' ? pct(v) : k === 'd' ? cm(v) : k === 'r' ? deg(v) : `${v}`; if (k === 'tri') return; if (el.dataset.ai === '') d[k] = v; else d[k][el.dataset.ai] = v; app.later();
+      el.nextElementSibling.textContent = k === 's' ? pct(v) : k === 'd' ? cm(v) : k === 'r' ? deg(v) : `${v}`; if (k === 'tri') return; if (el.dataset.ai === '') d[k] = v; else d[k][el.dataset.ai] = v; if (k === 'd' && el.dataset.ai === '2') delete d.lift; app.later();
     },
-    changed(el) { if (a?.make) { const m = a.make; if (el.dataset.bview) return pickPic(el.dataset.bview, el.files[0]); if (el.id === 'accHollow') m.hollow = el.checked; if (el.id === 'accTol') { m.front = { ...m.front, tol: Number(el.value) }; for (const k of ['side', 'back']) if (m[k]) m[k] = { ...m[k], tol: Number(el.value) }; app.redraw(); } return; } if (el.dataset.acc === 'tri' && a?.draft) { a.draft.tri = Number(el.value); app.refresh(); } if (el.id === 'accColor') app.redraw(); },
+    changed(el) { if (a?.make) { const m = a.make; if (el.dataset.bview) return pickPic(el.dataset.bview, el.files[0]); if (el.id === 'accHollow') m.hollow = el.checked; if (el.id === 'accTol') { m.front = { ...m.front, tol: Number(el.value) }; for (const k of ['side', 'back']) if (m[k]) m[k] = { ...m[k], tol: Number(el.value) }; app.redraw(); } return; } if (el.dataset.acc === 'tri' && a?.draft) { a.draft.tri = Number(el.value); app.refresh(); } if (a?.draft?.lift && ['s', 'd', 'r'].includes(el.dataset.acc)) rest().then(() => { app.refresh(); app.redraw(); }); if (el.id === 'accColor') app.redraw(); },
     async click(e) {
       const q = (k) => e.target.closest(`[data-${k}]`)?.dataset[k], src = q('asrc'), host = q('ahost'), way = q('away'), col = q('acol'), mode = q('amode'), step = q('astep'), ed = q('aedit'), del = q('adel');
       if (src) { const x = ACCS.find((v) => v.id === src); if (a.src?.asset !== src) { a.src = { asset: x.id, name: x.name, color: x.color }; if (a.draft) a.draft = { ...fresh(a.src), at: a.draft.at }; } return app.redraw(); }

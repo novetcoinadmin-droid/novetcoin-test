@@ -27,11 +27,14 @@ function settle(mesh, at, stable) { // 形が作り直されて頂点が変わ�
   return { ...at, f, v: [0, 1, 2].map((k) => mesh.index[f * 3 + k]), b: [1 / 3, 1 / 3] };
 }
 const spin = (r) => { const [a, b, c] = r.map((d) => (d * Math.PI) / 180); return ([x, y, z]) => { [y, z] = [y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)]; [x, z] = [x * Math.cos(b) + z * Math.sin(b), -x * Math.sin(b) + z * Math.cos(b)]; return [x * Math.cos(c) - y * Math.sin(c), x * Math.sin(c) + y * Math.cos(c), z]; }; };
-function stick(host, m, x, stable) { // 小物の形を、装備の座標へ動かす
+function frame(host, x, stable) { // 付ける場所の原点 o と、小物の軸 F
   const at = settle(host, x.at, stable), p = triOf(host, at.v), A = axes(p), w = [1 - at.b[0] - at.b[1], ...at.b], o = mixed(w, p), up = mixed(at.up, A), out = unit(mixed(at.out, A));
   let Z = out; if (x.mode === 'flat') { const same = at.v.every((v, k) => host.index[at.f * 3 + k] === v), n = same ? unit(mixed(w, [0, 1, 2].map((k) => host.normals.slice((at.f * 3 + k) * 3, (at.f * 3 + k) * 3 + 3)))) : A[2]; Z = dot(n, out) < 0 ? n.map((v) => -v) : n; }
   let Y = sub(up, Z.map((v) => v * dot(up, Z))); if (Math.hypot(...Y) < 0.15) Y = sub(out, Z.map((v) => v * dot(out, Z))); if (Math.hypot(...Y) < 0.01) Y = cross(Z, [1, 0.3, 0]); Y = unit(Y);
-  const F = [cross(Y, Z), Y, Z], turn = spin(x.r), P = [], N = [];
+  return { F: [cross(Y, Z), Y, Z], o, at, w };
+}
+function stick(host, m, x, stable) { // 小物の形を、装備の座標へ動かす
+  const { F, o, at, w } = frame(host, x, stable), turn = spin(x.r), P = [], N = [];
   for (let i = 0; i < m.positions.length; i += 3) { const q = turn([m.positions[i], m.positions[i + 1], m.positions[i + 2]]).map((v, k) => v * x.s + x.d[k]), e = mixed(q, F); P.push(e[0] + o[0], e[1] + o[1], e[2] + o[2]); }
   for (let i = 0; i < m.normals.length; i += 3) N.push(...mixed(turn([m.normals[i], m.normals[i + 1], m.normals[i + 2]]), F));
   const lead = at.v[w.indexOf(Math.max(...w))]; return { P, N, lead };
@@ -74,6 +77,17 @@ function centered(raw, sit) { // sit：裏が平らな飾り。まん中でな�
 export const accTris = (x) => (isAcc(x.asset) ? accMesh(x.asset).index.length / 3 : x.tri);
 export const roomFor = (list) => FULL - LEAST_HOST - list.reduce((s, x) => s + accTris(x), 0); // あと何ポリゴン足せるか
 const last = new Map();
+// 立体の小物が、装備の丸みに埋まらない高さ（d の「浮かせる」）。真上から見たマス目ごとに、装備の表面と小物の表・裏の高さをくらべる
+export async function restOn(host, x) {
+  await S.ready; const m = centered((await loadAsset(x.asset)).raw, x.sit), { F, o } = frame(host, x, 0), turn = spin(x.r), Q = [], lo = [9e9, 9e9], hi = [-9e9, -9e9], G = 48;
+  for (let i = 0; i < m.positions.length; i += 3) { const q = turn([m.positions[i], m.positions[i + 1], m.positions[i + 2]]).map((v, k) => v * x.s + (k < 2 ? x.d[k] : 0)); Q.push(q); for (let k = 0; k < 2; k += 1) { lo[k] = Math.min(lo[k], q[k]); hi[k] = Math.max(hi[k], q[k]); } }
+  const size = Math.max(hi[0] - lo[0], hi[1] - lo[1]) || 1, top = new Float32Array(G * G).fill(-9e9), low = new Float32Array(G * G).fill(9e9), skin = new Float32Array(G * G).fill(-9e9);
+  const lay = (t, put) => { const g = t.map((q) => [((q[0] - lo[0]) / size) * G, ((q[1] - lo[1]) / size) * G]); if ([0, 1].some((k) => Math.max(...g.map((q) => q[k])) < 0 || Math.min(...g.map((q) => q[k])) > G)) return; raster(g, G, G, (u, v, a, b, c) => put(v * G + u, a * t[0][2] + b * t[1][2] + c * t[2][2])); };
+  for (let i = 0; i < m.index.length; i += 3) lay([0, 1, 2].map((k) => Q[m.index[i + k]]), (q, z) => { top[q] = Math.max(top[q], z); low[q] = Math.min(low[q], z); });
+  for (let i = 0; i < host.index.length; i += 3) { const p = triOf(host, [0, 1, 2].map((k) => host.index[i + k])); if (dot(cross(sub(p[1], p[0]), sub(p[2], p[0])), F[2]) <= 0) continue; lay(p.map((v) => F.map((a) => dot(sub(v, o), a))), (q, z) => { if (Math.abs(z) < size) skin[q] = Math.max(skin[q], z); }); }
+  let touch = -9e9, thick = 0; const need = []; for (let q = 0; q < G * G; q += 1) if (top[q] > -1e9) { thick = Math.max(thick, top[q] - low[q]); if (skin[q] > -1e9) { touch = Math.max(touch, skin[q] - low[q]); need.push(skin[q] - top[q]); } }
+  if (!need.length) return 0; need.sort((a, b) => a - b); const v = Math.max(need[Math.floor(need.length * 0.98)] + 0.04, touch - thick * 0.3); return Math.round(Math.max(-4, Math.min(4, v)) * 20) / 20;
+}
 // 小物まで付けた、書き出しと同じ仕上がり。返すのは finish と同じ入れ物で、小物が無ければ finish のまま
 export async function dressed(it, slot) {
   const a = await finish(it, slot), list = it.acc || []; if (!list.length) return a;
