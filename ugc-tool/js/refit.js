@@ -76,14 +76,20 @@ function measureBody(M) {
   const A = arms ? [across(1, len[0]), across(-1, len[1])] : null, rad = A && A[0].r.map((r, i) => (r + A[1].r[i]) / 2), flesh = () => { let n = 0, k = 0; A.forEach((a, i) => { const d = i ? -1 : 1; for (let t = 0.9; t < 0.975; t += 0.01) for (const g of [-0.5, 0, 0.5]) { const l = len[i] * t, o = at(a.c, t) + g * at(a.r, t), x = Math.floor(cx + d * (ox + dir[0] * l) - d * dir[1] * o), y = Math.floor(axis + dir[1] * l + dir[0] * o); if (!on(x, y)) continue; const j = (y * W + x) * 4, [r, v, b] = [M.data[j], M.data[j + 1], M.data[j + 2]]; n += 1; if (r > 165 && r > v + 8 && v > b + 4 && r - b > 24 && r - b < 105 && r - v < 75) k += 1; } }); return k > n * 0.5; }, tip = (g) => A.map((a) => { const w = (t) => at(a.r, t) + g * at(a.c, t); return w(0.985) / Math.max(w(0.8), w(0.86), w(0.92)); }), hand = hang ? !!M.data && flesh() : !!rad && [0, 1].every((i) => tip(1)[i] < 0.78 && tip(-1)[i] < 0.78); // 手：先が、上下とも丸く細くなる
   // そで と胴の色がちがう服か（わきの下に、そで の色を写さないようにするため）
   const mean = (list) => { const o = [0, 0, 0]; let n = 0; for (const [x, y] of list) if (on(x, y)) { const j = (Math.floor(y) * W + Math.floor(x)) * 4; n += 1; for (let e = 0; e < 3; e += 1) o[e] += M.data[j + e]; } return o.map((v) => v / (n || 1)); }, steps = [...Array(24).keys()];
-  const twoTone = !!hang && !!M.data && (() => { const a = mean([1, -1].flatMap((d, i) => steps.map((k) => { const l = len[i] * (0.15 + k * 0.02), o = at(A[i].c, 0.15 + k * 0.02); return [cx + d * (ox + dir[0] * l) - d * dir[1] * o, axis + dir[1] * l + dir[0] * o]; }))), b = mean([1, -1].flatMap((d) => steps.map((k) => [cx + d * chest * 0.75, pit + (hem - pit) * k * 0.02]))); return Math.hypot(...a.map((v, e) => v - b[e])) > 70; })();
+  let sleeve = null; const twoTone = !!hang && !!M.data && (() => { const a = mean([1, -1].flatMap((d, i) => steps.map((k) => { const l = len[i] * (0.15 + k * 0.02), o = at(A[i].c, 0.15 + k * 0.02); return [cx + d * (ox + dir[0] * l) - d * dir[1] * o, axis + dir[1] * l + dir[0] * o]; }))), b = mean([1, -1].flatMap((d) => steps.map((k) => [cx + d * chest * 0.75, pit + (hem - pit) * k * 0.02]))); sleeve = a; return Math.hypot(...a.map((v, e) => v - b[e])) > 70; })();
   const side = (k) => smooth(close((v) => { const y = Math.round(mix(axis, hem, v)); let q = Math.max(y, pit); while (!half[q] && q < hem) q += 1; return half[q]?.[k] || base; }), 3);
-  return { cx, axis, hem, pit, chest, reach: ox + (len[0] + len[1]) / 2, ox, len, steep: !!hang, twoTone, edge: (v) => { let y = clamp(Math.round(v * H), 0, H - 1); while (!half[y] && y < hem) y += 1; return half[y] || [base, base]; }, dir, sl, arms, A, rad, hand, left: side(0), right: side(1), W, H };
+  return { cx, axis, hem, pit, chest, reach: ox + (len[0] + len[1]) / 2, ox, len, steep: !!hang, twoTone, sleeve, edge: (v) => { let y = clamp(Math.round(v * H), 0, H - 1); while (!half[y] && y < hem) y += 1; return half[y] || [base, base]; }, dir, sl, arms, A, rad, hand, left: side(0), right: side(1), W, H };
 }
 // 横から見た、高さごとの [前後のまん中, 厚みの半分]（まん中からのずれ。ピクセル）
 function measureSide(M, only = false) { const H = M.H, rows = Array.from({ length: H }, (_, y) => { const q = runsOf(M, y), r = only && q.length ? [thick(q)] : q; return r.length ? [(r[0][0] + r.at(-1)[1]) / 2 - M.W / 2, (r.at(-1)[1] - r[0][0]) / 2] : null; }), full = close((v) => { let y = Math.round(v * (H - 1)); while (!rows[y] && y > 0) y -= 1; return rows[y] || [0, 1]; }); return { c: full.map((r) => r[0]), r: full.map((r) => r[1]), W: M.W, H }; }
 
-function refitBody(T, views) {
+// 胴の境目（くびれ）。腕の線が 0、すそが 1。上にも下にも、そこより太い所があるときだけ、くびれとみなす
+function waist(m) {
+  const w = (t) => (at(m.left, t) + at(m.right, t)) / 2, from = clamp((m.pit - m.axis) / (m.hem - m.axis), 0.2, 0.45); let best = null; for (let t = from + 0.08; t <= 0.86; t += 0.01) if (!best || w(t) < best[1]) best = [t, w(t)];
+  const most = (a, b) => { let k = 0; for (let t = a; t <= b; t += 0.01) k = Math.max(k, w(t)); return k; }; return best && most(from, best[0]) > best[1] * 1.03 && most(best[0], 0.97) > best[1] * 1.03 ? best[0] : null;
+}
+// half：胴を、くびれを境に上（胸側）と下（腰側）に分けて合わせる
+function refitBody(T, views, half = false) {
   const { positions: P0, index: I, own, parts, bare } = T, P = Float32Array.from(P0), n = P.length / 3, box = parts.map(() => [9, 9, -9, -9, 0, 0]); for (let v = 0; v < n; v += 1) { const b = box[own[v]], x = P[v * 3]; b[4] += P[v * 3 + 1]; b[5] += 1; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], Math.abs(x)); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], Math.abs(x)); }
   const arm = box.map((b) => b[0] * b[2] > 0 && b[3] > 1.75 && b[1] > 0.3 && b[4] / b[5] > 7.7), glove = box.map((b, i) => arm[i] && b[1] > 3.95), skin = box.map((b, i) => !!bare && arm[i] && b[3] > bare), pic = measureBody(partArms(maskOf(views.front)));
   const seen = (f) => { const k = own[I[f * 3]]; return !(arm[k] && !pic.hand && (glove[k] || skin[k])); }, tpl = measureBody(shadow(P0, I, 0, seen));
@@ -95,6 +101,19 @@ function refitBody(T, views) {
   // 半そで：そでの長さも変える（下に腕の形があるので、すき間はできない）
   const endN = free && pic.arms ? clamp(pic.reach * s, 2.1, 3.5) : 0, stretch = endN ? (endN - 0.95) / (endT - 0.95) : 1;
   const S = views.left || views.right, sp = S && measureSide(maskOf(S)), st = S && measureSide(shadow(P0, I, 2, (f) => !arm[own[I[f * 3]]])), topT = M.y1, vS = (y) => (topT - y) / (topT - hemT), kz = sampled((v) => { const y = mix(axT, hemT, v); return S ? clamp((at(sp.r, vS(y)) * s * PX) / at(st.r, vS(y)), 0.8, 1.4) : 1 + (at(kx, v) - 1) * 0.6; });
+  // 上下に分けるとき：選んだ形の高さ e → 絵の高さ。境目（くびれ）を、絵の境目の高さへ動かす。無い服は、まん中あたりで分ける（高さは動かさない）
+  const wT = half && waist(tpl), wP = half && waist(pic), cutT = wT && wP ? wT : 0.6, cutP = wT && wP ? clamp(wP, wT - 0.1, wT + 0.1) : 0.6, high = (e) => (e < cutT ? (e / cutT) * cutP : cutP + ((e - cutT) / (1 - cutT)) * (1 - cutP));
+  // すその丸みや切れ込みで、下の数行だけ細く写る。横の輪郭が終わる高さより下は、そこの幅のままとみなす（すそがしぼまないように）
+  // 幅が急に飛ぶ所は、胴に触れている そで まで数えた所。境目から上下へたどり、飛ぶ前の幅のままにする
+  const calm = (l, from) => { const o = [...l], S = o.length - 1, mid = Math.round(from * S), back = Math.round(S * 0.03); for (const d of [1, -1]) { let stop = null; for (let i = mid + d; i >= 0 && i <= S; i += d) { if (stop === null && l[i] > l[clamp(i - d * back, 0, S)] * 1.3 && (i - mid) * d > back) { let j = i; while ((j - mid) * d > 0 && Math.abs(l[j] - l[j - d]) > l[mid] * 0.012) j -= d; stop = l[j]; for (let q = j; q !== i; q += d) o[q] = stop; } if (stop !== null) { if (l[i] <= stop * 1.08) stop = null; else o[i] = stop; } } } return o; };
+  const held = (m, from) => [m.left, m.right].map((l0) => { const l = calm(l0, from); let k = 0; for (let t = 0.8; t <= 1; t += 0.005) k = Math.max(k, at(l, t)); let e = 1; while (e > 0.8 && at(l, e) < k * 0.94) e -= 0.005; const o = [...l]; for (let i = Math.ceil(e * (o.length - 1)); i < o.length; i += 1) o[i] = at(l, e); return o; }), pW = half ? held(pic, cutP) : [pic.left, pic.right], tW = half ? held(tpl, cutT) : [tpl.left, tpl.right];
+  const pitE = (pic.pit - pic.axis) / (pic.hem - pic.axis);
+  // 幅：上は なめらかに、下（すそ）は絵の輪郭にぴったり。境目では、両方を同じ幅にする
+  const span = (e, p) => ((at(pW[0], p) + at(pW[1], p)) * s * PX) / (at(tW[0], e) + at(tW[1], e)), placeY = (y0, e) => { const y = y0 < 7.6 ? 7.6 - (7.6 - y0) * Q : y0; return half ? mix(y, axT - high(e) * (axT - hemN), soft(8.3 - y0, 0, 0.9)) : y; }, rowOf = (y) => clamp((axT - y) / (axT - hemN), 0, 1);
+  const wideAt = half && sampled((e) => span(e, rowOf(placeY(axT - e * (axT - hemT), e)))), upW = half && smooth(wideAt.map((k) => clamp(k, 0.75, 1.55)), 5), lowW = half && smooth(wideAt.map((k) => clamp(k, 0.7, 2)), 1), kw = half && sampled((e) => mix(at(upW, e), at(lowW, e), soft(e, cutT - 0.06, cutT + 0.06)));
+  // 胸側の胴の端：わきより上は、絵では胴とそで がつながっている。そで と色がちがう服は、そで でない色が終わる所までを胴とする。[左, 右]（高さごとの、幅に対する割合）
+  const trunkEdge = half && pic.twoTone && pic.sleeve ? [-1, 1].map((d, i) => { const { width: W, height: H, data } = views.front, w0 = at(pW[i], 0.2), y0 = Math.floor(pic.axis - pic.H * 0.04), y1 = pic.pit, raw = []; for (let y = y0; y <= y1; y += 1) { let run = 0, end = 0; for (let k = 0; k < w0 * 1.05; k += 1) { const o = (y * W + Math.floor(pic.cx + d * k)) * 4, far = data[o + 3] > 127 && Math.hypot(data[o] - pic.sleeve[0], data[o + 1] - pic.sleeve[1], data[o + 2] - pic.sleeve[2]) > 60; run = far ? run + 1 : 0; if (run >= W * 0.02) end = k; } raw.push(end ? clamp(end / w0, 0.62, 1) : 1); } const R = Math.round(H * 0.02), mid = raw.map((_, j) => median(raw.slice(Math.max(0, j - R), j + R + 1))); return (row) => { const j = row * H - y0; return j < 0 ? 1 : at(mid, Math.min(1, j / (mid.length - 1))) * (1 - soft(j, mid.length, mid.length + R)) + soft(j, mid.length, mid.length + R); }; }) : null;
+  const inked = (u, w) => { const { width: W, height: H, data } = views.front; return data[(clamp(Math.floor((w + 0.006) * H), 0, H - 1) * W + clamp(Math.floor(u * W), 0, W - 1)) * 4 + 3] > 127; };
   const uv = new Float32Array(n * 2), side = null, plain = new Uint8Array(n), cls = new Uint8Array(n), tc = tpl.cx / PX + M.x0;
   for (let v = 0; v < n; v += 1) {
     const k = own[v]; let [x, y, z] = P.subarray(v * 3, v * 3 + 3); const sg = x < 0 ? 1 : 0, a = Math.abs(x), e = (axT - y) / (axT - hemT);
@@ -104,15 +123,15 @@ function refitBody(T, views) {
       if (kr && !glove[k] && !(skin[k] && free)) { const g = mix(1, at(kr, t), soft(a, 0.9, 1.5) * (pic.hand ? 1 - soft(a, 4.1, 4.4) : 1)); y = axT + (y - axT) * g; z = -0.2 + (z + 0.2) * g; }
       if (endN && !skin[k]) x = Math.sign(x) * (a > 0.95 ? 0.95 + (a - 0.95) * stretch : a);
     } else {
-      const i = x < tc ? 0 : 1; const row = (e > 0 ? mix(pic.axis, pic.hem, clamp(e, 0, 1) * 0.985) : pic.axis * (1 - clamp((y - axT) / (Math.max(9.2, M.y1) - axT), 0, 0.96))) / pic.H, own1 = tpl.edge(((M.y1 - y) * PX) / tpl.H)[i], own2 = pic.edge(row)[i]; // 首まわりは、絵の えり の幅に合わせる
-      const low = pic.twoTone ? (pic.pit + pic.H * 0.02) / pic.H : 0; const hT = Math.max(0.2, Math.min(at(i ? tpl.right : tpl.left, e), e < 0 ? own1 : 1e9) / PX), hP = Math.min(at(i ? pic.right : pic.left, e), own2), q0 = clamp((x - tc) / hT, -1, 1) * 0.93, q = e > 0 && low > row ? q0 * (1 - 0.16 * soft(Math.abs(q0), 0.5, 0.93)) : q0; /* わきの高さの横は、絵では そで にかくれている。そで の色を写さないように、少し内がわを使う */ uv[v * 2] = (pic.cx + q * hP) / pic.W; uv[v * 2 + 1] = row;
-      const up = 1 - soft(y, 8.35, 9.15), gx = mix(1, at(kx, e), up), gz = mix(1, at(kz, e), up); x *= gx; z = -0.02 + (z + 0.02) * gz; if (y < 7.6) y = 7.6 - (7.6 - y) * Q;
+      const i = x < tc ? 0 : 1, y2 = placeY(y, e), eP = half && e > 0 ? rowOf(y2) : e; const row = (e > 0 ? mix(pic.axis, pic.hem, clamp(eP, 0, 1) * 0.985) : pic.axis * (1 - clamp((y - axT) / (Math.max(9.2, M.y1) - axT), 0, 0.96))) / pic.H, own1 = tpl.edge(((M.y1 - y) * PX) / tpl.H)[i], own2 = pic.edge(row)[i]; // 首まわりは、絵の えり の幅に合わせる
+      const low = pic.twoTone ? (pic.pit + pic.H * 0.02) / pic.H : 0; const hT = Math.max(0.2, Math.min(at(tW[i], e), e < 0 ? own1 : 1e9) / PX), hP = half && eP > 0.8 ? at(pW[i], eP) : Math.min(at(pW[i], eP) * (half && !pic.twoTone ? 1 + 0.22 * soft(pitE - eP, 0, 0.14) : 1), own2) /* そでぐりは、わきより上で外へ広がる */, q0 = clamp((x - tc) / hT, -1, 1) * 0.93, q = trunkEdge ? q0 * mix(1, trunkEdge[i](row) * 0.96, soft(Math.abs(q0), 0.3, 0.9)) : e > 0 && low > row ? q0 * (1 - 0.16 * soft(Math.abs(q0), 0.5, 0.93)) : q0; /* わきの高さの横は、絵では そで にかくれている。そで の色を写さないように、少し内がわを使う */ const u = (pic.cx + q * hP) / pic.W; let w = row; if (half && eP > 0.8) for (const lim = row - 0.12; w > lim && !inked(u, w);) w -= 0.004; uv[v * 2] = u; uv[v * 2 + 1] = w; // 絵の輪郭の外に出たら、上へ戻って服の色を使う
+      const up = 1 - soft(y, 8.35, 9.15), gx = mix(1, at(half ? kw : kx, e), up), gz = mix(1, at(kz, e), up); x *= gx; z = -0.02 + (z + 0.02) * gz; y = y2;
     }
     P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z;
   }
   // 直せる範囲をこえている所（利用者に、理由として見せる）
   const why = [], long = lenP / (axT - hemT), sleeve = pic.arms ? byArm / byChest : 9; if (long > 1.75 || long < 0.55) why.push('丈'); if (!pic.arms) why.push('そで'); else if (free ? pic.reach * s > 3.9 : sleeve > 1.45) why.push('そでの長さ'); if (raw.reduce((t, r) => t + r, 0) / raw.length > 0.5) why.push('そでの太さ');
-  return { P, uv, side, plain, cls, why, tilt: { sl: pic.arms ? pic.sl : 0, out: pic.arms && pic.sl > 0.9 ? clamp(pic.ox * s - SHOULDER[0], 0, 0.4) : 0, pit: pic.twoTone ? axT - ((pic.pit - pic.axis) / (pic.hem - pic.axis)) * (axT - hemN) : 99, wide: (tpl.chest / PX) * kx[0] }, info: { sleeve, long, far: raw.reduce((t, r) => t + r, 0) / raw.length, hand: pic.hand, arms: pic.arms, tilt: pic.sl, s, Q, stretch, kx: [kx[0], kx[40], kx[80]], kr: kr && [kr[10], kr[40], kr[75]] } };
+  return { P, uv, side, plain, cls, why, tilt: { sl: pic.arms ? pic.sl : 0, out: pic.arms && pic.sl > 0.9 ? clamp(pic.ox * s - SHOULDER[0], 0, 0.4) : 0, pit: pic.twoTone ? axT - ((pic.pit - pic.axis) / (pic.hem - pic.axis)) * (axT - hemN) : 99, wide: (tpl.chest / PX) * kx[0] }, info: { cut: half && [cutT, cutP, !!(wT && wP)], sleeve, long, far: raw.reduce((t, r) => t + r, 0) / raw.length, hand: pic.hand, arms: pic.arms, tilt: pic.sl, s, Q, stretch, kx: [kx[0], kx[40], kx[80]], kr: kr && [kr[10], kr[40], kr[75]] } };
 }
 
 // くらべるための姿（画面にも書き出しにも使わない）：両腕を、絵と同じ角度に下ろし、正面を +X に向ける。絵に無い手は、くらべないのではずす
@@ -217,9 +236,10 @@ function paint(P, I, uvs, normals, R, views, front = 1) {
 }
 
 // 返り値の mesh は、腕を横に広げた姿勢のまま（rest）。画面側で立ち姿に直す
-export function refitWear(base, views, say = () => {}) {
-  say('shape'); const T = restWear(base); if (T.slot === 'body') { for (const k of ['front', 'back']) if (views[k]) openGaps(views[k]); for (const k of Object.keys(views)) if (views[k]) peel(views[k]); } else for (const k of Object.keys(views)) if (views[k]) { openLegs(views[k]); peel(views[k]); trim(views[k]); } const W = views.front.width / views.front.height; if (W > 5 || W < 0.15) throw new ShapeError('形がうまく読み取れませんでした。服だけがはっきり写った画像を選んでください。');
-  const R = T.slot === 'body' ? refitBody(T, views) : refitLeg(T, views, base);
+const done = new WeakSet(); // もう下ごしらえをした絵（同じ絵を2回けずらないように）
+export function refitWear(base, views, say = () => {}, half = false) {
+  say('shape'); const T = restWear(base); if (T.slot === 'body') { const all = views; views = Object.fromEntries(Object.entries(views).filter(([, v]) => v && !done.has(v))); for (const v of Object.values(views)) done.add(v); for (const k of ['front', 'back']) if (views[k]) openGaps(views[k]); for (const k of Object.keys(views)) if (views[k]) peel(views[k]); views = all; } else for (const k of Object.keys(views)) if (views[k]) { openLegs(views[k]); peel(views[k]); trim(views[k]); } const W = views.front.width / views.front.height; if (W > 5 || W < 0.15) throw new ShapeError('形がうまく読み取れませんでした。服だけがはっきり写った画像を選んでください。');
+  const R = T.slot === 'body' ? refitBody(T, views, half) : refitLeg(T, views, base);
   const { P } = R, bi = [], bw = []; if (T.lean) { bi.push(...T.bi); bw.push(...T.bw); } else T.own.forEach((k, v) => { for (const [i, g] of T.parts[k].w([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]])) { bi.push(i); bw.push(g); } }); { const s = T.slot === 'body' ? settleSkin(P, T.index, bi, bw) : settleSkirt(P, bi, bw); bi.splice(0, bi.length, ...s.bi); bw.splice(0, bw.length, ...s.bw); }
   say('uv'); const { uvs } = unwrap(P, T.index), index = Uint32Array.from(T.index), normals = cornerNormals(P, index); say('paint');
   return { mesh: { positions: P, index, normals, uvs, bi: Uint8Array.from(bi), bw: Float32Array.from(bw), cls: R.cls, bare: R.plain }, image: paint(P, index, uvs, normals, R, views), notes: [], rest: true, tilt: R.tilt, why: R.why, info: R.info };
