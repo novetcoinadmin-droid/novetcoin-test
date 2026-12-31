@@ -26,6 +26,7 @@ import { dressed } from './join.js';
 import { accessories } from './accpanel.js';
 import { guideOn, setGuide } from './tips.js';
 import { writeFBX } from './fbx-writer.js';
+import { writeGLB } from './glb-writer.js';
 import { ZONES, DIRS, START, zoneNames, canPick, canMold, kindOf, pinAt, isMold, molder, blockAt } from './mold.js';
 import { pickArea, weights } from './area.js';
 import { portrait, createViewer, thumbnail, compare } from './viewer.js';
@@ -945,12 +946,13 @@ function finishDialog() {
 const keep = keeper({
   get state() { return state; }, dlg, show, toast, close: () => dlg.close(), shot: () => viewer?.shot() || '', save: (b, n) => save(b, n),
   remember: (v) => { delete state.draft; delete state.folder; Object.assign(state, v); refresh(); },
+  glb: (id) => makeGLB(id), mark: (id, box) => { state.items[id].box = box; refresh(); },
   async load(d, mark) { // 開く前に、装備がちゃんと読めるかを確かめる
     const items = renameViews(d.items); for (const [id, it] of Object.entries(items)) await assetOf(it, id).catch(() => { throw new Error('この装備は開けませんでした。データが足りません。'); });
     choosing = picking = false; acc.close(); if (tool) endTool(); change(() => { const { draft, folder, ...rest } = state; state = { ...rest, items, sex: d.sex, slot: d.slot, pick: 0, ...mark }; }); drawSex();
   },
 });
-$('#keep').onclick = () => keep.open();
+$('#keep').onclick = () => keep.open('draft'); $('#box').onclick = () => keep.open('folder');
 
 // ---------- 書き出し ----------
 const fileBase = (id) => `ugc_${slotOf(id).equip.toLowerCase().replace('-', '')}`;
@@ -974,6 +976,11 @@ export async function makeFiles(id) {
   const it = state.items[id], a = await dressed(it, id), base = fileBase(id), png = `${base}_512.png`;
   const img = document.createElement('canvas'); img.width = img.height = 512; img.getContext('2d').drawImage(a.canvas, 0, 0, 512, 512);
   return [[new Blob([await writeFBX(await outMesh(id, a), { name: base, textureFile: png })], { type: 'application/octet-stream' }), `${base}.fbx`], [await new Promise((r) => img.toBlob(r, 'image/png')), png]];
+}
+// 自分のボックスに残すGLB。形と画像はFBXと同じ
+async function makeGLB(id) {
+  const it = state.items[id], a = await dressed(it, id), [, [png]] = await makeFiles(id), pic = portrait(bakeMesh(a.mesh, it), a.canvas, id, it.weapon, 240, isWear(id) && await faceDir(id));
+  return { data: writeGLB(await outMesh(id, a), { name: fileBase(id), png: new Uint8Array(await png.arrayBuffer()) }), shot: pic && pic.length <= 80000 ? pic : '' };
 }
 // 書き出した装備の「形だけ」を、仕上がりの画像（装備だけ。素体は入らない）と一緒に共有ライブラリへ入れる。同じ形をもう一度書き出したときは、前のものを新しい画像に入れ替える
 async function shareAll(ids) {
@@ -1016,13 +1023,13 @@ async function finishAll(ids, hide) {
   show('書き出しました', `<ul class="files">${ids.map((id) => `<li><span><b>${slotOf(id).name}</b>　${fileBase(id)}.fbx ／ ${fileBase(id)}_512.png</span>${own[id] ? saveButtons(id) : '<span class="note">見本の形なので、保存はできません</span>'}</li>`).join('')}</ul>
     ${ids.some((id) => own[id]) ? savePlace() : ''}
     ${kept.length ? `<div class="shared"><div>${kept.map((x) => `<img alt="保存した装備" src="${x.thumb}">`).join('')}</div><span><b id="pubTitle">${hide ? '公開していません' : '共有ライブラリに公開しています…'}</b><small id="pubNote">${hide ? '形は、この端末の中にだけ残しました。' : ''}</small>${kept.map((x) => `<label class="tagset"><i>${slotOf(x.slot).name}</i>種類 <select data-tag="${x.id}">${TYPES[x.slot].map((t) => `<option ${t === typeOf(x) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join('')}<a class="btn small" id="toLib" href="library.html" ${hide ? '' : 'hidden'}>共有ライブラリを見る</a></span></div>` : failed ? `<p class="warn">${failed}</p>` : ''}
-    ${safe ? '<div class="links"><button class="btn" id="toFolder">色や模様も付けて、保存する</button></div>' : ''}${ids.some((id) => own[id]) ? betterNote(false) : ''}
+    ${safe ? '<div class="links"><button class="btn" id="toFolder">自分のボックスに保存する</button></div>' : ''}${ids.some((id) => own[id]) ? betterNote(false) : ''}
     <h3>元素メーカーで確認する</h3>
     <ol class="how"><li>下のボタンで、公式のモデルプレビューを開く</li><li>「FBXファイル選択」で、FBXを選ぶ</li><li>「テクスチャ選択」で、同じ名前の画像を選ぶ</li>
       <li>装備の場所を選ぶ<br>${ids.map((id) => `<span class="note">${slotOf(id).name} → Equip Slot：<b>${slotOf(id).equip}</b>${weapon(id) ? `、Weapon Type：<b>${weapon(id)[0]}</b>` : ''}${id === 'head' ? `、「Display Option」→「髪を描画しない（Head）」を<b>${state.items.head.noHair ? 'オン' : 'オフ'}</b>` : ''}</span>`).join('<br>')}</li>
       <li>問題がなければ、公式の画面でzipファイルを作って申請する</li></ol>`, `${safe ? '<button class="btn" id="again">この装備を続けて直す</button><button class="btn" data-close>次の装備を作る</button>' : '<button class="btn" data-close>編集に戻る</button>'}<a class="btn main" href="${MAKER_URL}" target="_blank" rel="noopener">元素メーカーを開く</a>`);
   if (kept.length && !hide) publishAll(kept);
-  if (safe) { $('#toFolder').onclick = () => keep.open('folder', true); done = mine; $('#again').onclick = () => { done = null; dlg.close(); }; $('#toLib').onclick = () => { clearDone(); dlg.close(); }; }
+  if (safe) { $('#toFolder').onclick = () => keep.open('folder', mine); done = mine; $('#again').onclick = () => { done = null; dlg.close(); }; $('#toLib').onclick = () => { clearDone(); dlg.close(); }; }
   $$('[data-tag]', dlg).forEach((el) => { el.onchange = async () => { const x = kept.find((v) => v.id === el.dataset.tag); x.type = el.value; await putShared(x); if (x.pub) edit(x.pub, { type: x.type }).catch(() => {}); toast(`種類を「${x.type}」にしました`); }; });
   $('.files', dlg).onclick = async (e) => { const b = e.target.closest('[data-save]'); if (!b) return; const files = await makeFiles(b.dataset.save); for (const [blob, name] of b.dataset.one ? [files[b.dataset.one]] : files) save(blob, name); b.textContent = '保存しました'; };
 }

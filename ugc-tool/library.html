@@ -10,7 +10,7 @@
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 </head>
 <body>
-<header class="top"><a class="name" href="index.html">UGC制作</a><span class="mock">開発中</span><span class="gap"></span><a class="btn small" href="editor.html">編集画面</a></header>
+<header class="top"><a class="name" href="index.html">UGC制作</a><span class="mock">開発中</span><span class="gap"></span><a class="btn small" href="editor.html?folder=1" aria-label="自分のボックスを開く"><span class="wide">自分の</span>ボックス<span class="wide">を開く</span></a><a class="btn small" href="editor.html">編集画面</a></header>
 <main class="page">
   <section>
     <h1>共有ライブラリ</h1>
@@ -19,7 +19,7 @@
   <section class="filters">
     <span class="seg" id="sort" role="group" aria-label="並び順"></span>
     <span style="flex:1"></span>
-    <a class="btn" href="editor.html?folder=1">自分用のフォルダを開く</a>
+    <a class="btn" href="editor.html?folder=1">自分のボックスを開く</a>
   </section>
   <section><div class="chips" id="slots" role="group" aria-label="部位でしぼる"></div><div class="chips" id="types" role="group" aria-label="種類でしぼる"></div></section>
   <p class="warn" id="bad" role="alert" hidden></p><p id="none" role="status">読み込んでいます…</p>

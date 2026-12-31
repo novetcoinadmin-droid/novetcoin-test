@@ -245,3 +245,6 @@ details.cuts { display: block; } .row.cutrow.nudged { grid-template-columns: 9em
 .mark { display: inline-block; margin-right: 6px; padding: 0 8px; border-radius: 99px; background: #33507a; color: #fff; font-style: normal; font-size: 12px; } .mark.done { background: var(--cyan); color: var(--night); font-weight: 700; } .soon { color: var(--amber); font-weight: 700; }
 .pub { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--cyan); border-radius: var(--r); } #kForm { display: grid; gap: 12px; } .card.busy { opacity: .5; }
 .rate { display: grid; gap: 4px; margin: 12px 0; padding: 10px 14px; border: 1px solid var(--cyan); border-radius: var(--r); } .rate strong { font-size: 18px; color: var(--cyan); }
+/* 自分のボックス */
+#box, .top a[href*=folder] { gap: 0; } .draft.glb { grid-template-columns: minmax(0, 1fr) auto; }
+@media (max-width: 480px) { .top { gap: 4px; padding: 8px 6px; } .top .btn.small { padding: 6px 5px; font-size: 11.5px; } #guide i { display: none; } #guide[aria-pressed=true] { border-color: var(--cyan); color: var(--cyan); } .tabs button { white-space: nowrap; font-size: 13px; padding: 4px 2px; } .draft.glb { grid-template-columns: 1fr; } }

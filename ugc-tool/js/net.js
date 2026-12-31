@@ -1,4 +1,4 @@
-// サーバーとのやりとり。自分用のフォルダ（IDとパスワード）と、共有ライブラリ（公開された形）
+// サーバーとのやりとり。自分のボックス（IDとパスワード）と、共有ライブラリ（公開された形）
 //   novetcoin.com ではドリペディアの Supabase（関数 ugc）、それ以外の場所では手元の確認用サーバーにつなぐ
 import { unpack, pack } from './pack.js';
 import { slotOf } from './data.js';
@@ -22,12 +22,13 @@ async function call(method, path, { body, admin, binary } = {}) {
 }
 const form = (meta, files) => { const f = new FormData(); f.set('meta', JSON.stringify(meta)); for (const [k, v] of Object.entries(files)) f.set(k, v instanceof Blob ? v : new Blob([v])); return f; };
 
-// ---------- 自分用のフォルダ ----------
+// ---------- 自分のボックス ----------
+export const BOX = 20; // 1つのIDで保存できる数
 export async function enter(id, pw, fresh) { const r = await call('POST', fresh ? '/register' : '/login', { body: { id, pw } }); store('ugc-login', { id: r.id, token: r.token }); return r; }
 export async function leave() { await call('POST', '/logout', { body: {} }).catch(() => {}); store('ugc-login', null); }
 export const folder = {
   list: async () => (await call('GET', '/mine')).items,
-  save: (meta, data) => { if (data.length > 6 * 1024 * 1024) throw new Error('この装備はデータが大きいため、フォルダには入りません。「端末に保存」を使ってください。'); return call('POST', '/mine', { body: form(meta, { data }) }); },
+  save: (meta, data) => { if (data.length > 6 * 1024 * 1024) throw new Error('この装備はデータが大きいため、ボックスには入りません。「端末に保存」を使ってください。'); return call('POST', '/mine', { body: form(meta, { data }) }); },
   open: (id) => call('GET', `/mine/${id}`, { binary: true }),
   drop: async (id) => (await call('DELETE', `/mine/${id}`)).items,
 };
