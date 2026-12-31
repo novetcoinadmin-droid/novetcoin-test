@@ -234,8 +234,9 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
     }
     spread(image, done); return image;
   };
-  if (redo) return { paint };
-  return { mesh: { positions: Float32Array.from(m.pos), index: m.index, normals: keep ? cornerNormals(m.pos, m.index) : cornerNormals(m.pos, m.index, 0.6), uvs: atlas.uvs }, image: paint({ positions: m.pos, index: m.index, uvs: atlas.uvs }), notes, paint, split };
+  const frame = { gx, gy, pad, k, px, sc }; // 絵の点と、できあがりの場所の関係（shield.js）
+  if (redo) return { paint, frame };
+  return { frame, mesh: { positions: Float32Array.from(m.pos), index: m.index, normals: keep ? cornerNormals(m.pos, m.index) : cornerNormals(m.pos, m.index, 0.6), uvs: atlas.uvs }, image: paint({ positions: m.pos, index: m.index, uvs: atlas.uvs }), notes, paint, split };
 }
 
 // 選んだ形の部品を残したまま、高さ・幅・厚みを絵に合わせる
