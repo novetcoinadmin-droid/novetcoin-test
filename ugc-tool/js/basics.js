@@ -80,6 +80,7 @@ const SHAPES = {
 };
 // 画像から作るとき、部品を残して寸法だけを直す武器と盾。数字は段差の高さ（すそ・つば・刃の付け根など）で、絵の同じ段差に合わせる
 const KEYS = { btrident: [-2.72, 5.05, 8.36], bdrape: [-2.75, -2.0, 0.92], blance: [-2.35, -1.44, 1.46, 2.67, 4.17], bsword: [-1.4, 1.02, 1.5], bdagger: [-1.0, 0.8, 1.2], bstaff: [6.1, 6.78], bhammer: [4.8], bbow: [], bshield: [], bround: [] };
+export const HAND = { btrident: 4.45, bdrape: 0.92, blance: 1.46, bsword: 1.02, bdagger: 0.8, bstaff: 6.1, bhammer: 4.8 }; // 持ち手と武器の部分の境目の高さ（parts.js）
 const DENSE = { bsword: 2, bdagger: 2, bstaff: 2, bhammer: 2, bbow: 2, bshield: 6, bround: 3 }; // 絵の曲がりに沿えるように、区切りを増やす倍率
 export const BASICS = new Set([...Object.keys(SHAPES), ...CLOTH, ...BACK, ...WEAR]); // 肩の布は cloth.js が作る
 

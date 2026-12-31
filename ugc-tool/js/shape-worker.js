@@ -3,20 +3,22 @@
 //   { brooch: 設定, views }    … アクセサリーを作る。設定の both が無ければ平たい飾り、あれば立体の小物
 //   { redo, template, views, from }  … from：部品を残して作った形なら、その名前。 作った形に、絵を塗る用意をする → { ready: true }
 //   { mold, base, n }          … 用意した形の絵だけを塗り直す → { painted: 画像, n }
-import { makeShape, ornate } from './shape.js';
+import { makeShape, ornate, lineUp } from './shape.js';
 import { score } from './score.js';
+import { cornerNormals } from './normals.js';
 import { repair, spots } from './refine.js';
 import { makeHat } from './hull.js';
 import { makeBrooch } from './brooch.js';
 import { makeCloth } from './cloth.js';
 import { makeBack, carvePack } from './back.js';
 import { refitWear, lookBody, lookLeg, likeness } from './refit.js';
-import { buildBasic, keepOf } from './basics.js';
+import { buildBasic, keepOf, HAND } from './basics.js';
 import { isGarment, garmentSlot, isCloth, isBack, isHat, GEAR, toRaw, settle } from './gear.js';
 import { ShapeError } from './cutout.js';
 // 武器は2とおりで作り、絵と見くらべて、近いほうを使う
 //   部品を残す作り方：選んだ形の部品がそのまま残り、立体がきれい　輪郭から作る作り方：選んだ形に無い飾り（炎・鎖・羽など）も形になる
 const GOAL = 0.9, TUNES = [{ core: 0.3, thin: 0.6 }, { core: 0.3, thin: 0.35 }]; // GOAL：一致度の基準。これより低ければ、自動でもう一度直す
+const EVEN = 0.01; // 分けて作ったとき、これより点が下がったら、分ける前のほうを使う
 const GAIN = 0.06; // 輪郭からのほうが、これだけ近いときに乗りかえる
 //   盾は、横の絵では飾りと本体の区別がつかないので、正面と背面の近さで決める
 async function makeWeapon(base, template, views, say, keep) {
@@ -26,7 +28,12 @@ async function makeWeapon(base, template, views, say, keep) {
   const a = await makeShape(keep.template, views, say, null, plate, keep); a.rate = rate(a); a.kept = true; let best = a;
   if (near(a.rate) <= (keep.line ? GOAL : 1 - gain)) { const b = await outline(null); if (b && near(b.rate) > near(a.rate) + gain) best = b; }
   const tunes = !plate && (views.left || views.right) && ornate(views.front) > 0.15 ? TUNES : []; // 横から見て飾りが本体をかくしているとき：飾りを薄くしてみる
-  return polish(best, views, say, rate, best.kept ? [] : tunes.map((tune) => () => outline(tune)));
+  best = await polish(best, views, say, rate, best.kept ? [] : tunes.map((tune) => () => outline(tune))); if (best.kept || plate || HAND[base] === undefined) return best;
+  // 持ち手と武器の部分に分けて作り直す。絵とくらべて、分ける前より悪くなければ、こちらを使う（持ち手が丸くきれいになる）
+  const even = lineUp(template, views, HAND[base]); if (!even) return best; const tune = { ...best.tune, hand: HAND[base] }, look = (m, prior) => score(m.mesh, m.image, even, 512, prior);
+  let two; try { two = { ...await makeShape(template, even, say, null, false, null, tune), kept: false, tune }; } catch (e) { if (e instanceof ShapeError) return best; throw e; } two.rate = look(two);
+  two = await polish(two, even, say, look); if (two.fix && best.fix) two.fix.from = best.fix.from; const was = look(best); if (globalThis.TRY) globalThis.TRY({ rate: was }, two);
+  return two.rate.shape >= was.shape - EVEN && two.rate.color >= was.color - EVEN ? two : best;
 }
 // 一致度が基準に届かなければ、絵とちがう場所を直して、もう一度くらべる。良くなったときだけ使い、届くか、良くならなくなったら終わる
 //   others：別の作り方の候補（1回目だけ試す）　pose：点を付けるときの向きに直した形
@@ -86,7 +93,8 @@ async function apart(base, front) { const flat = isCloth(base) || isBack(base), 
 onmessage = async ({ data: { template, views, redo, mold, base, n, from, tune, fixed, brooch } }) => {
   try {
     if (mold) { const image = kept.paint(kept.mesh, base, mold); if (kept.over) kept.over(image); postMessage({ painted: image, n }, [image.buffer]); return; }
-    if (redo) { const keep = keepOf(from); kept = { ...(await makeShape(keep?.template || template, views, undefined, redo, false, keep, tune)), mesh: redo }; if (fixed) kept.over = again(kept.paint(redo), redo, views, fixed); postMessage({ ready: true }); return; }
+    if (redo) { const keep = keepOf(from); redo.normals ||= cornerNormals(redo.positions, redo.index, keep ? undefined : 0.6); // 色を直すときに、面の向きを使う
+      if (tune?.hand !== undefined) views = lineUp(template, views, tune.hand) || views; kept = { ...(await makeShape(keep?.template || template, views, undefined, redo, false, keep, tune)), mesh: redo }; if (fixed) kept.over = again(kept.paint(redo), redo, views, fixed); postMessage({ ready: true }); return; }
     const say = (step, fix) => postMessage({ step, fix }), keep = keepOf(base); const made = brooch ? await makeFlat(views, say, brooch) : isGarment(base) ? (garmentSlot(base) === 'body' ? await makeTop(base, views, say) : await makeBottom(base, views, say)) : isCloth(base) ? await makeWorn((v, f) => makeCloth(base, v, f), views, say, true) : isBack(base) ? await makeCarried(base, views, say) : isHat(base) ? await makeWorn(makeHat, views, say) : keep ? await makeWeapon(base, template, views, say, keep) : await makeShape(keep?.template || template, views, say, null, GEAR.has(base), keep); let { mesh } = made; const { image, notes } = made;
     if (isHat(base)) mesh = settle(mesh, base); else if (GEAR.has(base) && !isCloth(base) && !isBack(base) && !isGarment(base)) { if (!made.kept && !views.left && !views.right) for (let i = 0; i < mesh.positions.length; i += 3) if (mesh.positions[i] < 0) mesh.positions[i] *= 0.35; mesh = toRaw(mesh, base); } // 盾の裏は、平らに近づける
     const r = { mesh, image, notes, why: made.rate?.shape > 0.85 ? [] : made.why || [], tilt: made.tilt || null, kept: made.kept ?? true, tune: made.tune || null, fixed: made.fixed || 0, fix: made.fix || null, rate: made.rate && { shape: made.rate.shape, color: made.rate.color, list: made.rate.list.map(({ id, shape, color }) => ({ id, shape, color })) }, apart: !brooch && !isGarment(base) && !(made.rate?.shape > 0.85) && await apart(base, views.front) };

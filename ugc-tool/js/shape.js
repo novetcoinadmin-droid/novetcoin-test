@@ -6,6 +6,7 @@ import { spread } from './bake.js';
 import { cornerNormals } from './normals.js';
 import { bleed, upright, ShapeError } from './cutout.js';
 import { molder, moveAll } from './mold.js';
+import { findCut, evenUp, keepPart, makeRod } from './parts.js';
 
 const ROWS = 240, N = 120, TARGET = 1950, MAX_SIDE = 19.5, MAX_SUM = 29;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -74,6 +75,11 @@ export function bestTurn(cut, base, tpl, side) {
   return b < a * 0.8 ? base + 180 : base; // はっきり違うときだけ逆にする（弓のように上下が似たものは、選んだ絵の向きのまま）
 }
 
+// 持ち手と武器の部分の境目。hand：選んだ形での高さ
+const cutOf = (tpl, views, hand) => findCut(views, clamp((pick(align(widths(views.front), tpl, [hand]), ((hand - tpl.lo) / tpl.long) * N - 0.5) + 0.5) / N, 0, 1));
+// 境目の高さを、正面の絵にそろえた絵。分けられない絵は null（分けて作るときは、くらべるのも色を直すのも、この絵を使う）
+export function lineUp(template, views, hand) { const cut = cutOf(readTemplate(template), views, hand); if (!cut) return null; const v = { ...views }; for (const id of ['left', 'right', 'back']) if (v[id]) v[id] = evenUp(v[id], cut.own[id], cut.at); return v; }
+
 // ---------- 形を作る ----------
 // views: 名前で意味が決まる。{ front 正面, left 側面左, right 側面右, back 背面, top 上から, bottom 下から }（正面だけ必須）
 //   left   ＝正面の絵の左側（+Z）から見た姿。絵の右が武器の正面
@@ -87,7 +93,12 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
   // plate：盾のような板。前と後ろの絵を、ふちまで使う
   await S.ready; say('shape');
   const bare = plate && !keep; // 盾を、輪郭から作る
-  const tpl = readTemplate(template), fit = (v, h) => { const k = v.height / h, w = Math.max(3, Math.round(v.width / k)); return { k, w }; };
+  const tpl = readTemplate(template);
+  // tune.hand：持ち手と武器の部分に分けて作る。数字は、選んだ形の境目の高さ
+  let split = null; if (tune?.hand !== undefined && !keep && !plate) {
+    split = cutOf(tpl, views, tune.hand); if (!split && !redo) throw new ShapeError('分けられない絵'); if (split) split.grip = (tpl.grip / ((tune.hand - tpl.lo) / tpl.long)) * split.at;
+  }
+  const fit = (v, h) => { const k = v.height / h, w = Math.max(3, Math.round(v.width / k)); return { k, w }; };
   const img = views.front, { k, w } = fit(img, ROWS), pad = 3, W = w + pad * 2, H = ROWS + pad * 2, a = new Float32Array(W * H);
   for (let y = 0; y < ROWS; y += 1) for (let x = 0; x < w; x += 1) { let s = 0, c = 0; const m = Math.max(1, Math.round(k)); for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1) { const X = Math.min(img.width - 1, Math.floor(x * k + i)), Y = Math.min(img.height - 1, Math.floor(y * k + j)); s += img.data[(Y * img.width + X) * 4 + 3]; c += 1; } a[(y + pad) * W + x + pad] = s / c / 255; }
   let soft = blur(a, W, H); for (let i = 0; i < soft.length; i += 1) soft[i] = Math.max(soft[i], a[i] * 0.55); // 細い線が消えないように
@@ -141,10 +152,10 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
   for (let i = 0; i < h.length; i += 1) if (D[i] > 0) h[i] = Math.max(h[i], 0.035);
 
   // 握る所を原点にする
-  const gy = pad + (1 - (nearestTo(map, tpl.grip * N) + 0.5) / N) * ROWS, rowSpans = []; for (let q = -5; q <= 5; q += 1) { const s = spans(img, clamp(Math.floor((gy - pad + q) * k), 0, img.height - 1)); if (s.length) rowSpans.push(s.reduce((m, v) => (v[1] - v[0] > m[1] - m[0] ? v : m))); }
+  const gy = pad + (1 - (split ? split.grip : (nearestTo(map, tpl.grip * N) + 0.5) / N)) * ROWS, rowSpans = []; for (let q = -5; q <= 5; q += 1) { const s = spans(img, clamp(Math.floor((gy - pad + q) * k), 0, img.height - 1)); if (s.length) rowSpans.push(s.reduce((m, v) => (v[1] - v[0] > m[1] - m[0] ? v : m))); }
   const gx = pad + (rowSpans.length ? rowSpans.reduce((s, v) => s + (v[0] + v[1]) / 2, 0) / rowSpans.length : img.width / 2) / k;
   // tune：{ core, thin } まん中の本体（幅の core 倍まで）の外にある飾りの厚みを、thin 倍にする。絵とくらべて、近くなる数字を選ぶ（shape-worker.js）
-  if (tune && lone) for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const i = y * W + x; if (D[i] <= 0) continue; const own = lone(x, y); if (own && own.half < 9 && Math.abs(own.mid - pick((L || Q).mid, rowOf(y))) > 1e-6) continue; const t = clamp((Math.abs(x - gx) / ((X1 - X0) / 2) - tune.core) / 0.12, 0, 1); h[i] = Math.max(0.035, h[i] * (1 - (1 - tune.thin) * t * t * (3 - 2 * t))); }
+  if (tune?.core && lone) for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const i = y * W + x; if (D[i] <= 0) continue; const own = lone(x, y); if (own && own.half < 9 && Math.abs(own.mid - pick((L || Q).mid, rowOf(y))) > 1e-6) continue; const t = clamp((Math.abs(x - gx) / ((X1 - X0) / 2) - tune.core) / 0.12, 0, 1); h[i] = Math.max(0.035, h[i] * (1 - (1 - tune.thin) * t * t * (3 - 2 * t))); }
   const center = (x, y) => sample(mid, W, H, x, y);
   const at = (x, y, dir) => { const t = dir * sample(h, W, H, x, y); return [t + center(x, y), (gy - y) * px, (gx - x) * px]; };
 
@@ -154,6 +165,8 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
     const id = pos.length / 3; pos.push(...(edge ? [center(x, y), (gy - y) * px, (gx - x) * px] : at(x, y, n ? -1 : 1))); m.set(key, id); if (edge) made[1].set(key, id); return id;
   };
   const cut = (p, q) => { const t = (0.5 - p[2]) / (q[2] - p[2]); return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, 0.5, true]; };
+  const floor = split ? Math.floor(pad + (1 - split.clean) * ROWS) - 1 : H - 1; // 分けて作るときは、ここより上だけに張る
+  if (split) soft = soft.slice().fill(0, (floor + 1) * W);
   for (let y = 0; y < H - 1; y += 1) for (let x = 0; x < W - 1; x += 1) {
     const c = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]].map(([u, w2]) => [u, w2, soft[w2 * W + u], false]), poly = [];
     for (let e = 0; e < 4; e += 1) { const p = c[e], q = c[(e + 1) % 4]; if (p[2] >= 0.5) poly.push(p); if ((p[2] >= 0.5) !== (q[2] >= 0.5)) poly.push(cut(p, q)); }
@@ -162,14 +175,15 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
   if (idx.length < 60) throw new ShapeError('形がうまく読み取れませんでした。武器がはっきり写った画像を選んでください。');
 
   // 公式の大きさにおさめる
-  const lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; pos.forEach((x, i) => { lo[i % 3] = Math.min(lo[i % 3], x); hi[i % 3] = Math.max(hi[i % 3], x); });
+  const rod = split && makeRod(img, [L && { img: views.left, xAt: L.at }, Q && { img: views.right, xAt: Q.at }].filter(Boolean), { zAt: (x) => (gx - x / k - pad) * px, yAt: (v) => (gy - pad - (1 - v) * ROWS) * px, kind: (v) => { const i = Math.round(clamp(pick(map, v * N - 0.5), 0, N - 1)), l = tpl.cut.slice(Math.max(0, i - 2), i + 3).map((c) => c[2]).sort((a, b) => a - b); return l[l.length >> 1] < 0.76 ? 1 : 2; }, top: split.rod, over: split.clean + 0.012, most: 620 });
+  const lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; [...pos, ...(rod?.pos || [])].forEach((x, i) => { lo[i % 3] = Math.min(lo[i % 3], x); hi[i % 3] = Math.max(hi[i % 3], x); });
   const sz = hi.map((x, i) => x - lo[i]), sc = Math.min(1, MAX_SIDE / Math.max(...sz), MAX_SUM / (sz[0] + sz[1] + sz[2]));
   const P = Float32Array.from(pos, (x) => x * sc), I = Uint32Array.from(idx);
 
   let low = I, m = redo && { pos: redo.positions, index: redo.index }, atlas = redo && { uvs: redo.uvs };
   if (!redo && keep) { say('uv'); m = resize(template, tpl, to, { ...keep, plate, runs: keep.line && profile2(img).map((l) => l.map((v) => [(gx - (v[1] / k + pad)) * px, (gx - (v[0] / k + pad)) * px])) }, fp.map((s) => s && [(gx - (s[1] / k + pad)) * px, (gx - (s[0] / k + pad)) * px]), (r) => (gy - pad - (1 - (r + 0.5) / N) * ROWS) * px, side && ((r) => [L && Q ? (pick(L.half, r) + pick(Q.half, r)) / 2 : pick((L || Q).half, r), L && Q ? (pick(L.mid, r) + pick(Q.mid, r)) / 2 : pick((L || Q).mid, r)]), sc); atlas = unwrap(m.pos, m.index); }
-  else if (!redo) { say('uv'); if (I.length / 3 > TARGET) { low = S.simplify(I, P, 3, TARGET * 3, 1, ['Prune'])[0]; if (low.length > TARGET * 3 || low.length < TARGET) low = S.simplify(I, P, 3, TARGET * 3, 1, ['Permissive'])[0]; }
-  m = compact(P, low); // 面を減らすと先が短く欠けるので、上と下の端を、絵の端まで伸ばす
+  else if (!redo) { say('uv'); const T = TARGET - (rod ? rod.index.length / 3 : 0); if (I.length / 3 > T) { low = S.simplify(I, P, 3, T * 3, 1, ['Prune'])[0]; if (low.length > T * 3 || low.length < T) low = S.simplify(I, P, 3, T * 3, 1, ['Permissive'])[0]; }
+  m = compact(P, low); if (rod) { const at = m.pos.length / 3; m = { pos: Float32Array.from([...m.pos, ...rod.pos.map((v) => v * sc)]), index: Uint32Array.from([...m.index, ...rod.index.map((v) => v + at)]) }; } // 面を減らすと先が短く欠けるので、上と下の端を、絵の端まで伸ばす
     const ends = [(gy - pad) * px * sc, (gy - pad - ROWS) * px * sc], span = (ends[0] - ends[1]) * 0.06; let up = -9e9, down = 9e9; for (let i = 1; i < m.pos.length; i += 3) { up = Math.max(up, m.pos[i]); down = Math.min(down, m.pos[i]); }
     const more = clamp(ends[0] - up, 0, span), less = clamp(down - ends[1], 0, span); for (let i = 1; i < m.pos.length; i += 3) { const y = m.pos[i]; m.pos[i] += more * clamp((y - up + span) / span, 0, 1) - less * clamp((down + span - y) / span, 0, 1); }
     atlas = unwrap(m.pos, m.index); }
@@ -177,17 +191,18 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
   // 仕上がりの画像の1点ごとに、どの絵の、どこの色を使うかを決める
   //   前＝正面、後ろ＝背面、左右の横＝側面左・側面右、上と下を向いた面＝上から・下から。絵が無い厚い横の面は、ふちの色をなじませて塗る（そのまま写すと、色が線のように伸びる）
   say('paint');
-  const tidy = keep && !plate; // 面の向きだけで、使う絵を決める
+  let tidy = keep && !plate; // 面の向きだけで、使う絵を決める
   const { back, left, right, top, bottom } = views, bp = back && profile(back), lp = left && profile(left), rp = right && profile(right);
   let near = Float32Array.from(D); for (let n = 0; n < 4; n += 1) near = blur(near, W, H); // 輪郭からの距離（内側の向きを知るため）
-  const clear = (t, out) => t && bleed(t, Math.max(1, Math.round(t.height / 500)), out), tex = { front: clear(img, keep ? 2000 : undefined), back: clear(back, keep ? 2000 : undefined), left: clear(left, !keep && !plate ? 2000 : undefined), right: clear(right, !keep && !plate ? 2000 : undefined), top: clear(top, 2000), bottom: clear(bottom, 2000), frontRim: soften(img), backRim: back && soften(back) };
+  const clear = (t, out) => t && bleed(t, Math.max(1, Math.round(t.height / 500)), out), texOf = (img, back, left, right) => ({ front: clear(img, keep ? 2000 : undefined), back: clear(back, keep ? 2000 : undefined), left: clear(left, !keep && !plate ? 2000 : undefined), right: clear(right, !keep && !plate ? 2000 : undefined), top: clear(top, 2000), bottom: clear(bottom, 2000), frontRim: soften(img), backRim: back && soften(back) }), whole = split ? null : texOf(img, back, left, right), part = split && [false, true].map((b) => texOf(...[img, back, left, right].map((v) => keepPart(v, split.clean, b)))), cutY = split && (gy - pad - (1 - split.clean) * ROWS) * px; let tex = whole; // 分けて作るときは、色も部分ごとに読む
   const seen = (top || bottom) && heights(m.pos, m.index, sc), beside = !keep && !plate && side && flanks(m.pos, m.index, sc), runs = beside && profile2(img), alone = beside && runs.map((_, i) => runs.slice(Math.max(0, i - 4), i + 5).every((l) => l.length < 2)); // alone：正面の絵で、離れた飾りが無い高さ // beside：輪郭から作った武器の、真横から見えている面
   const same = !keep && back && mirrored(img, back); // 背面が、正面をちょうど裏返した輪郭なら、そのままの位置で写す
   // 輪郭の外へ出た所は、ふちの色で埋める
   const held = (mx, my) => { const y = clamp(my, pad + 0.5, pad + ROWS - 0.5), v = spanAt(y); if (!v) return [mx, y, false]; const gap = Math.min(1.5, (v[1] - v[0]) / 4), x = clamp(mx, v[0] + gap, v[1] - gap); return [x, y, Math.abs(x - mx) > 2]; };
   // p：元の形での場所。どの絵を使うかはこれで決める　look(向き)：その絵の、どこの色を使うか（ブロックで直したときだけ）
   const colorAt = (p, n, look) => {
-    const a = beside ? clamp((Math.abs(n[2]) / (Math.abs(n[0]) + 1e-6) - 0.75) / 0.6, 0, 1) : 0, c = facing(p, n, look); if (!a || !beside.open(p, n[2] > 0)) return c;
+    if (split) { const { neck } = rod, stuck = p[1] >= cutY && p[1] < neck.y + 0.01 && Math.abs(p[2] - neck.z) < neck.w * 1.02 && Math.abs(p[0] - neck.x) < neck.d * 1.02, below = p[1] < cutY || stuck; if (stuck) p = [p[0], cutY - px, p[2]]; tex = part[below ? 1 : 0]; tidy = below; }
+    const a = beside ? clamp((Math.abs(n[2]) / (Math.abs(n[0]) + 1e-6) - (split && tidy ? 1 : 0.75)) / 0.6, 0, 1) : 0, c = facing(p, n, look); if (!a || !beside.open(p, n[2] > 0)) return c;
     // 横を向いた面は、横の絵の同じ高さ・同じ前後の所の色。正面との境目は、少しずつまぜる。ほかの部品の陰になる面には使わない
     const kind = (n[2] > 0 && left) || !right ? 'left' : 'right', q = look ? look(n[2] > 0 ? 'left' : 'right') : p, d = pixel(tex[kind], clamp((kind === 'left' ? L : Q).col(q[0]), 0, 1), clamp((gy - q[1] / px - pad) / ROWS, 0, 1)); if (!c) return d;
     // 横の絵では、手前の飾りと奥の刃の区別がつかない。離れた飾りがある高さで、正面の色と大きくちがうときは、別の部品の色とみて使わない
@@ -198,14 +213,14 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
     let mx = gx - p[2] / px, my = gy - p[1] / px; const wide = sample(body, W, H, mx, my), off = p[0] - center(mx, my), front = Math.abs(nx) > 0.35 ? nx > 0 : off >= 0;
     const i = clamp(Math.round(my), 1, H - 2) * W + clamp(Math.round(mx), 1, W - 2), dx = near[i + 1] - near[i - 1], sideways = Math.abs(dx) > Math.abs(near[i + W] - near[i - W]) * 0.9, deep = Math.abs(off) < wide * 0.6;
     const place = () => { const X = (mx - pad) / w, Y = (my - pad) / ROWS, r = clamp((1 - Y) * N - 0.5, 0, N - 1); return { X, Y, at2: (list, e) => { const a = list[Math.floor(r)], b = list[Math.ceil(r)] || a; return a ? a[e] + ((b || a)[e] - a[e]) * (r % 1) : null; } }; };
-    const face = clamp((Math.abs(nz) - 0.6) / 0.25, 0, 1); if (side && !flat && (tidy ? Math.abs(nz) > Math.abs(nx) : (plate ? Math.abs(nx) < 0.3 && face > 0 : sideways || face === 1) && wide > 0.26 && Math.abs(off) < wide * (0.55 + face * 0.6))) { // 横の面。左側には側面左、右側には側面右。片方しか無ければ、反対側にも同じ絵を裏返して使う
+    const face = clamp((Math.abs(nz) - 0.6) / 0.25, 0, 1); if (side && !flat && (tidy ? Math.abs(nz) > Math.abs(nx) * (split ? 1.25 : 1) : (plate ? Math.abs(nx) < 0.3 && face > 0 : sideways || face === 1) && wide > 0.26 && Math.abs(off) < wide * (0.55 + face * 0.6))) { // 横の面。左側には側面左、右側には側面右。片方しか無ければ、反対側にも同じ絵を裏返して使う
       const toLeft = tidy || face > 0 ? nz > 0 : dx > 0, kind = (toLeft && left) || !right ? 'left' : 'right', t = views[kind], list = kind === 'left' ? lp : rp; let far = off;
       if (look) { const q = look(toLeft ? 'left' : 'right'); my = clamp(gy - q[1] / px, pad + 0.5, pad + ROWS - 0.5); far = q[0] - center(mx, my); }
       const { Y, at2 } = place(), d0 = at2(list, 0), d1 = at2(list, 1), s = clamp(far / (sided('half', mx, my) || 1) / 2 + 0.5, look ? 0.03 : 0, look ? 0.97 : 1); // s：0＝後ろ 1＝前
       const c = pixel(tex[kind], d0 === null ? 0.5 : (d0 + (kind === 'left' ? s : 1 - s) * (d1 - d0)) / t.width, Y); if (!bare) return c;
       const f = facing(p, [nx, ny, nz], look, true), k = clamp((FAR + 40 - Math.hypot(c[0] - f[0], c[1] - f[1], c[2] - f[2])) / 40, 0, 1); return f.map((v, e) => v + (c[e] - v) * k); // 羽に本体の色がうつらないように、正面と近い色のときだけ使う
     }
-    let rim = tidy ? !side && Math.abs(nx) < 0.5 : !plate && wide > 0.5 && deep && Math.abs(nx) < 0.75; if (look) { const q = look(front ? 'front' : 'back'), [x, y, out] = held(gx - q[2] / px, gy - q[1] / px); mx = x; my = y; rim ||= out; }
+    let rim = split && tidy ? false : tidy ? !side && Math.abs(nx) < 0.5 : !plate && wide > 0.5 && deep && Math.abs(nx) < 0.75; if (look) { const q = look(front ? 'front' : 'back'), [x, y, out] = held(gx - q[2] / px, gy - q[1] / px); mx = x; my = y; rim ||= out; }
     const { X, Y, at2 } = place(), soft = rim ? 'Rim' : ''; if (front || !back) return pixel(tex[`front${soft}`], X, Y);
     if (same) return pixel(tex[`back${soft}`], 1 - X, Y); const f0 = at2(fp, 0), f1 = at2(fp, 1), b0 = at2(bp, 0), b1 = at2(bp, 1); let u = 1 - X; if (f0 !== null && b0 !== null) u = (b1 - clamp((X * img.width - f0) / (f1 - f0 || 1), 0, 1) * (b1 - b0)) / back.width; // 背面の絵は左右が逆。端と端を合わせる
     return pixel(tex[`back${soft}`], u, Y);
@@ -220,7 +235,7 @@ export async function makeShape(template, views, say = () => {}, redo = null, pl
     spread(image, done); return image;
   };
   if (redo) return { paint };
-  return { mesh: { positions: Float32Array.from(m.pos), index: m.index, normals: keep ? cornerNormals(m.pos, m.index) : cornerNormals(m.pos, m.index, 0.6), uvs: atlas.uvs }, image: paint({ positions: m.pos, index: m.index, uvs: atlas.uvs }), notes, paint };
+  return { mesh: { positions: Float32Array.from(m.pos), index: m.index, normals: keep ? cornerNormals(m.pos, m.index) : cornerNormals(m.pos, m.index, 0.6), uvs: atlas.uvs }, image: paint({ positions: m.pos, index: m.index, uvs: atlas.uvs }), notes, paint, split };
 }
 
 // 選んだ形の部品を残したまま、高さ・幅・厚みを絵に合わせる
@@ -277,7 +292,7 @@ function depthOf(img, tpl, toward) {
   const p = profile(img), px = tpl.long / img.height, g = p[clamp(Math.floor(tpl.grip * N), 0, N - 1)], zero = g ? (g[0] + g[1]) / 2 : img.width / 2, half = [], mid = [];
   p.forEach((s, i) => { half.push(s ? Math.max(0.03, ((s[1] - s[0]) / 2) * px) : half[i - 1] ?? 0.05); mid.push(s ? ((s[0] + s[1]) / 2 - zero) * px * toward : mid[i - 1] ?? 0); });
   const even = (a) => a.map((_, i) => { let s = 0, c = 0; for (let q = -1; q <= 1; q += 1) if (a[i + q] !== undefined) { s += a[i + q]; c += 1; } return s / c; });
-  return { half: even(half), mid: even(even(mid)), col: (x) => (zero + (x / px) * toward) / img.width };
+  return { half: even(half), mid: even(even(mid)), at: (x) => (x - zero) * px * toward, col: (x) => (zero + (x / px) * toward) / img.width };
 }
 // 高さごとに、横の絵の本体（柄や刃）と、片側だけ出っぱった物を分ける。返り値：(x, y) → { half, mid }（分ける必要が無い所は null）
 function looseOf(S, img, k, px, pad) {
