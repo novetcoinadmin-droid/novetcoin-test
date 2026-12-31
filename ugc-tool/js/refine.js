@@ -3,12 +3,12 @@
 //   spots(rate)                … ちがう場所。直すときと、画面で知らせるときに使う
 //   repair(mesh, image, views, rate) … ちがう場所の色だけを、絵の同じ場所の色で塗り直した画像を返す
 import { raster } from './unwrap.js';
-import { SEE, lab } from './score.js';
+import { SEE, lab, lay } from './score.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), FAR = 95; // FAR：横の絵の色を、正面から貼った色とどこまでちがってよいか（別の部品の色がうつらないように）
 
 // 向きごとの、色のちがいの地図（0〜。10をこえると、見てわかるちがい）
 function gaps({ W, H, seen, want }) {
-  const o = new Float32Array(W * H); for (let i = 0; i < o.length; i += 1) if (want.a[i] >= 0.5 && seen.a[i]) { const p = lab(want.c[i * 3], want.c[i * 3 + 1], want.c[i * 3 + 2]), q = lab(seen.c[i * 3], seen.c[i * 3 + 1], seen.c[i * 3 + 2]); o[i] = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }
+  const o = new Float32Array(W * H); for (let i = 0; i < o.length; i += 1) if (want.a[i] >= 0.5 && seen.a[i] && !seen.leg?.[i]) { const p = lab(want.c[i * 3], want.c[i * 3 + 1], want.c[i * 3 + 2]), q = lab(seen.c[i * 3], seen.c[i * 3 + 1], seen.c[i * 3 + 2]); o[i] = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }
   return o;
 }
 // まわり（縦横 r 点ずつ）の平均
@@ -40,13 +40,14 @@ export function repair({ positions: P, index: I, uvs, normals: N, skip, arm, hem
     const soft = new Float32Array(W * H); for (let y = 2; y < H - 2; y += 1) for (let x = 2; x < W - 2; x += 1) if (bad[y * W + x]) { let n = 0; for (let j = -2; j <= 2; j += 1) for (let i = -2; i <= 2; i += 1) n += bad[(y + j) * W + x + i]; soft[y * W + x] = clamp((n / 25 - 0.2) / 0.4, 0, 1); } // 直す所と直さない所のさかいを、なめらかにする
     let lo0 = 9e9, hi0 = -9e9; for (let i = 0; i < P.length; i += 3) { lo0 = Math.min(lo0, P[i]); hi0 = Math.max(hi0, P[i]); } let lo = 9e9, hi = -9e9; for (let i = d; i < P.length; i += 3) { lo = Math.min(lo, P[i]); hi = Math.max(hi, P[i]); } const slack = (hi - lo) * 0.03 + px * 3;
     for (let f = 0; f < I.length; f += 3) {
+      if (hem?.limb?.[f / 3]) continue; // 脚とくつは、部位ごとに合わせて塗ってある。立ち方が絵とちがうので、同じ場所の色（しっぽなど）を写さない
       if (skip?.[f / 3] || (arm && side && !arm[f / 3])) continue; const q = [0, 1, 2].map((e) => corner(f, e)), a1 = q[1].map((n, c) => n - q[0][c]), a2 = q[2].map((n, c) => n - q[0][c]), n = [a1[1] * a2[2] - a1[2] * a2[1], a1[2] * a2[0] - a1[0] * a2[2], a1[0] * a2[1] - a1[1] * a2[0]], face = (n[d] * near) / (Math.hypot(...n) || 1); if (face < 0.15) continue;
       raster([0, 1, 2].map((e) => [uvs[f * 2 + e * 2] * size, (1 - uvs[f * 2 + e * 2 + 1]) * size]), size, size, (x, y, a, b, c) => {
         const p = [0, 1, 2].map((e) => a * q[0][e] + b * q[1][e] + c * q[2][e]), [sx, sy] = at(p), X = clamp(Math.floor(sx), 0, W - 1), Y = clamp(Math.floor(sy), 0, H - 1); if (!bad[Y * W + X]) return;
         const m = [0, 1, 2].map((e) => a * N[f * 3 + e] + b * N[f * 3 + 3 + e] + c * N[f * 3 + 6 + e]), l = Math.hypot(...m) || 1; if (skip && !arm && side && (m[0] / l > 0.4 || p[0] > lo0 + (hi0 - lo0) * 0.55)) return; // 布の前のほうは、正面の絵で塗ったまま
          const turn = clamp(Math.min((m[d] * near) / l - 0.3, (m[d] * near - (both ? Math.abs(m[h]) : 0)) / l + 0.1) / 0.2, 0, 1); if (!turn || (!arm && fine(id, p, m.map((n) => n / l), calm[Y * W + X]))) return; // その向きを、いちばん向いている所だけ（正面と横で取り合わないように。さかいはなめらかに）
         const deep = z[clamp(Math.floor(sy * M), 0, H * M - 1) * W * M + clamp(Math.floor(sx * M), 0, W * M - 1)]; if (p[d] * near < deep - slack) return; // 手前の物にかくれている所は直さない
-        const u = clamp((sx - x0) * k, 0, pic.width - 1), r = clamp(sy * k, 0, pic.height - 1); if (hem?.cloth[f / 3]) { if (hem.off) return; const [mid, out, wide, beside] = hem.line, t = clamp((Math.abs(u / pic.width - 0.5) / wide - 0.95) / 0.3, 0, 1); if (r / pic.height > (side ? beside : mid + (out - mid) * t) - 0.004) return; } let s = 0; const col = [0, 0, 0];
+        const u = clamp((sx - x0) * k, 0, pic.width - 1); let r = clamp(sy * k, 0, pic.height - 1); if (hem?.floor?.[id] && hem.cloth[f / 3]) r = lay(hem.floor[id], u / pic.width, r / pic.height) * pic.height; else if (hem?.line && hem.cloth[f / 3]) { if (hem.off) return; const [mid, out, wide, beside] = hem.line, t = clamp((Math.abs(u / pic.width - 0.5) / wide - 0.95) / 0.3, 0, 1); if (r / pic.height > (side ? beside : mid + (out - mid) * t) - 0.004) return; } let s = 0; const col = [0, 0, 0];
         for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const o = (clamp(Math.round(r + j * k * 0.25), 0, pic.height - 1) * pic.width + clamp(Math.round(u + i * k * 0.25), 0, pic.width - 1)) * 4; if (pic.data[o + 3] < 200) continue; s += 1; for (let e = 0; e < 3; e += 1) col[e] += pic.data[o + e]; }
         if (s < 3) return; const o = (y * size + x) * 4, gap = side ? Math.hypot(...[0, 1, 2].map((e) => col[e] / s - image[o + e])) : 0, t = (arm ? 1 : clamp((FAR + 40 - gap) / 40, 0, 1)) * turn * soft[Y * W + X]; for (let e = 0; e < 3; e += 1) out[o + e] = out[o + e] * (1 - t) + (col[e] / s) * t;
       }, 0);

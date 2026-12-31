@@ -2,7 +2,7 @@
 //   it = { mesh, image, views, look(mesh) }　look：絵と同じ向き（正面が +X）にした形。from があれば、元の点の番号
 //   mark = { id 向き, poly [[横, 縦]…] 絵の左上が 0・右下が 1, kind 'color' 色や模様 | 'shape' 輪郭 | 'bump' でこぼこ }
 import { raster } from './unwrap.js';
-import { SEE, score } from './score.js';
+import { SEE, score, lay } from './score.js';
 import { cornerNormals } from './normals.js';
 import { bleed } from './cutout.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), SIZE = 512, ease = (t) => { const v = clamp(t, 0, 1); return v * v * (3 - 2 * v); };
@@ -35,7 +35,7 @@ function move(it, D) {
 // ほかの向きの画像のほうが正面からよく見えている面は、その画像の色のまま残す（側面の色が正面へにじまないように）　most：どこまでゆずるか
 const facing = (n, id) => (n[SEE[id][0]] * (id === 'front' || id === 'left' ? 1 : -1));
 export function dye(it, rate, mark, most = 0.6) {
-  const v = rate.list.find((x) => x.id === mark.id); if (!v) return it; const m = it.look(it.mesh), P = m.positions, I = m.index, pic = it.views[mark.id], w = area(v, pic, mark.poly), at = place(v, mark.id), [d] = SEE[mark.id], near = mark.id === 'front' || mark.id === 'left' ? 1 : -1, { x0, k, px } = v.at, { W, H } = v, M = 2; let count = 0; const z = new Float32Array(W * M * H * M).fill(-Infinity);
+  const v = rate.list.find((x) => x.id === mark.id); if (!v) return it; const m = it.look(it.mesh), P = m.positions, I = m.index, pic = it.views[mark.id], w = area(v, pic, mark.poly), at = place(v, mark.id), [d] = SEE[mark.id], near = mark.id === 'front' || mark.id === 'left' ? 1 : -1, { x0, k, px } = v.at, { W, H } = v, M = 2, bend = m.hem?.floor?.[mark.id]; let count = 0; const z = new Float32Array(W * M * H * M).fill(-Infinity);
   const REACH = 24, tex = bleed(pic, 1, 40), ink = new Uint32Array((pic.width + 1) * (pic.height + 1)), w1 = pic.width + 1; for (let y = 0; y < pic.height; y += 1) for (let x = 0, c = 0; x < pic.width; x += 1) { c += pic.data[(y * pic.width + x) * 4 + 3] > 127; ink[(y + 1) * w1 + x + 1] = ink[y * w1 + x + 1] + c; }
   const inked = (x, y) => { const a = Math.max(0, x - REACH), b = Math.min(pic.width, x + REACH + 1), c = Math.max(0, y - REACH), e = Math.min(pic.height, y + REACH + 1); return ink[e * w1 + b] - ink[c * w1 + b] - ink[e * w1 + a] + ink[c * w1 + a] > 0; };
   const image = Uint8ClampedArray.from(it.image), done = new Uint8Array(SIZE * SIZE), others = Object.keys(it.views).filter((q) => q !== mark.id && SEE[q]), T = (f, e) => at(P, I[f + e] * 3);
@@ -46,7 +46,7 @@ export function dye(it, rate, mark, most = 0.6) {
       const o = y * SIZE + x; if (done[o]) return; const n = [0, 1, 2].map((r) => a * m.normals[f * 3 + r] + b * m.normals[f * 3 + 3 + r] + c * m.normals[f * 3 + 6 + r]), turn = ease(((n[d] * near) / (Math.hypot(...n) || 1) - 0.08) / 0.2); if (!turn) return; const own = facing(n, mark.id), rival = Math.max(0, ...others.map((q) => facing(n, q))) * most, mine = rival ? ease((own / rival - 1) / 0.4 + 0.5) : 1; if (!mine) return; // その向きから見えない面は、そのまま
       const sx = a * q[0][0] + b * q[1][0] + c * q[2][0], sy = a * q[0][1] + b * q[1][1] + c * q[2][1]; if (sx < 0 || sy < 0 || sx >= W || sy >= H) return; const s = w[Math.floor(sy) * W + Math.floor(sx)] * turn * mine; if (!s) return;
       const deep = (a * P[I[f] * 3 + d] + b * P[I[f + 1] * 3 + d] + c * P[I[f + 2] * 3 + d]) * near; if (deep < z[Math.floor(sy * M) * W * M + Math.floor(sx * M)] - px * 4) return; // 手前の物にかくれている所
-      const X = clamp((sx - x0) * k - 0.5, 0, pic.width - 1.001), Y = clamp(sy * k - 0.5, 0, pic.height - 1.001), i = Math.floor(X), j = Math.floor(Y), u = X - i, t = Y - j; if (!inked(i, j)) return; done[o] = 1; count += 1; // 画像に絵が無い所の色は拾わない
+      const X = clamp((sx - x0) * k - 0.5, 0, pic.width - 1.001), Y = clamp((bend ? lay(bend, ((sx - x0) * k) / pic.width, (sy * k) / pic.height) * pic.height : sy * k) - 0.5, 0, pic.height - 1.001), i = Math.floor(X), j = Math.floor(Y), u = X - i, t = Y - j; if (!inked(i, j)) return; done[o] = 1; count += 1; // 画像に絵が無い所の色は拾わない
       for (let e = 0; e < 3; e += 1) { const p = (dx, dy) => tex.data[((j + dy) * pic.width + i + dx) * 4 + e], col = (p(0, 0) * (1 - u) + p(1, 0) * u) * (1 - t) + (p(0, 1) * (1 - u) + p(1, 1) * u) * t; image[o * 4 + e] = it.image[o * 4 + e] * (1 - s) + col * s; }
     }, grow);
   }
