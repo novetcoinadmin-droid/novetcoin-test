@@ -14,6 +14,7 @@ import { makeCharms, splitBag } from './charms.js';
 import { makeMantle, ready } from './mantle.js';
 import { makeBoard, faceOnly } from './shield.js';
 import { makeBrooch } from './brooch.js';
+import { relief } from './relief.js';
 import { makeCloth } from './cloth.js';
 import { makeBack, carvePack } from './back.js';
 import { refitWear, lookBody, lookLeg, likeness } from './refit.js';
@@ -115,6 +116,13 @@ let kept = null; // { paint, mesh, over }
 let now = null, steps = []; // now = { mesh, image, views, look, rate }　steps：1つ前に戻すための控え
 // できあがった形を、絵と同じ向き（正面が +X）にする。base が無いのは、画像から作った小物
 const lookOf = (base, tilt) => (!base ? (mesh) => pose({ mesh }) : isGarment(base) ? (garmentSlot(base) === 'body' ? (m) => lookBody(m, tilt) : (m) => lookLeg(m, tilt || {})) : isBack(base) ? (mesh) => behind({ mesh }) : GEAR.has(base) ? (mesh) => pose({ mesh }) : (m) => m);
+// 小物の「盛り上げる」：囲んだ中の宝石を見分け、その高さを足して作り直す。前に囲んで直した所は、同じ順でもう一度直す
+async function lift(mark) {
+  const no = (say) => ({ it: now, rate: now.rate, ok: false, say }); if (!now.src || (mark.id !== 'front' && !(mark.id === 'back' && now.views.back))) return no('盛り上げられるのは、正面か背面の絵で囲んだときだけです。');
+  const r = relief(now.views[mark.id], mark.poly); if (!r) return no('盛り上げる所を見分けられませんでした。宝石を1つずつ、少し大きめに囲んでください。');
+  const raise = [...(now.raise || []), { ...r, id: mark.id }], made = await makeFlat(now.src.views, () => {}, { ...now.src.brooch, raise }); let it = { ...now, mesh: made.mesh, image: made.image, raise }, rate = rateOf(it); for (const m of now.log || []) { const q = touch(it, rate, m); if (q.ok) { it = q.it; rate = q.rate; } }
+  return { it, rate, ok: true, kind: 'raise', say: `${r.count ? `囲んだ中の${r.count}か所を盛り上げました。` : '囲んだ所を盛り上げました。'}「回して見る」で確かめてください。もう一度囲むと、さらに高くなります。` };
+}
 const showNow = (more = {}) => { const { mesh, image, rate, views } = now, pics = shots(now, rate); postMessage({ checked: { mesh, image, shots: pics, back: steps.length, rate: { shape: rate.shape, color: rate.color, list: rate.list.map(({ id, shape, color }) => ({ id, shape, color })) }, ids: Object.keys(views), ...more } }); };
 function begin(mesh, image, views, base, tilt) { const v = Object.fromEntries(['front', 'left', 'right', 'back'].filter((k) => views[k]).map((k) => [k, views[k]])); now = { mesh, image, views: v, look: lookOf(base, tilt) }; now.rate = rateOf(now); steps = []; }
 // 選んだ形と、正面の絵の形が、離れすぎていないか（身体・足は refit.js が理由つきで調べる）。細い物ほど、少しのずれで重なりが減る
@@ -123,7 +131,7 @@ async function apart(base, front) { const flat = isCloth(base) || isBack(base), 
 onmessage = async ({ data: { template, views, redo, mold, base, n, from, tune, fixed, brooch, marks = [], check, mark, back } }) => {
   try {
     if (check) { if (check.mesh) begin(check.mesh, check.image, (tune?.hand !== undefined && lineUp(template, views, tune.hand)) || views, base, check.tilt); showNow(); return; } // check.mesh：わざと崩した形で試すとき（確認用）
-    if (mark) { const r = touch(now, now.rate, mark); if (r.ok) { steps.push(now); now = { ...r.it, rate: r.rate }; } showNow({ say: r.say, ok: r.ok, kind: r.kind }); return; }
+    if (mark) { const r = mark.kind === 'raise' ? await lift(mark) : touch(now, now.rate, mark); if (r.ok) { steps.push(now); now = { ...r.it, rate: r.rate, log: r.kind === 'raise' ? now.log : [...(now.log || []), { ...mark, kind: r.kind }] }; } showNow({ say: r.say, ok: r.ok, kind: r.kind }); return; }
     if (back) { if (steps.length) now = steps.pop(); showNow({ say: '1つ前に戻しました。', undone: true }); return; }
     if (mold) { const image = kept.paint(kept.mesh, base, mold); if (kept.over) kept.over(image); postMessage({ painted: image, n }, [image.buffer]); return; }
     if (redo) { const keep = keepOf(from); redo.normals ||= cornerNormals(redo.positions, redo.index, keep ? undefined : 0.6); // 色を直すときに、面の向きを使う
@@ -132,6 +140,6 @@ onmessage = async ({ data: { template, views, redo, mold, base, n, from, tune, f
     if (isHat(base)) mesh = made.seat ? { ...mesh, seat: made.seat } : settle(mesh, base); else if (GEAR.has(base) && !isCloth(base) && !isBack(base) && !isGarment(base)) { if (!made.kept && !views.left && !views.right) for (let i = 0; i < mesh.positions.length; i += 3) if (mesh.positions[i] < 0) mesh.positions[i] *= 0.35; mesh = toRaw(mesh, base); } // 盾の裏は、平らに近づける
     const r = { mesh, image, notes, why: made.rate?.shape > 0.85 ? [] : made.why || [], tilt: made.tilt || null, kept: made.kept ?? true, tune: made.tune || null, cut: made.info?.cut ?? made.info?.three, fixed: made.fixed || 0, swap: !!made.swap, fix: made.fix || null, rate: made.rate && { shape: made.rate.shape, color: made.rate.color, list: made.rate.list.map(({ id, shape, color }) => ({ id, shape, color })) }, apart: !brooch && !isGarment(base) && !(made.rate?.shape > 0.85) && await apart(base, views.front) };
     const own = brooch ? { front: made.front, ...(made.back ? { back: made.back } : {}), ...(views.left ? { left: views.left } : {}), ...(views.right ? { right: views.right } : {}) } : made.used || views; postMessage({ done: r });
-    begin(mesh, image, (made.tune?.hand !== undefined && lineUp(template, own, made.tune.hand)) || own, base, made.tilt);
+    begin(mesh, image, (made.tune?.hand !== undefined && lineUp(template, own, made.tune.hand)) || own, base, made.tilt); if (brooch) now.src = { views, brooch };
   } catch (e) { if (!(e instanceof ShapeError)) console.error(e); postMessage({ error: e instanceof ShapeError ? e.message : '形を作る途中で止まりました。別の画像で試してください。' }); }
 };

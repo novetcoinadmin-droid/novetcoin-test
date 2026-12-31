@@ -497,7 +497,7 @@ function askGear(r, it, slot, key, worker, marks) {
   } }).then(bindFar);
 }
 // 画像から作った小物
-const askLook = (r, worker, yes) => openCheck({ $, dlg, show, worker, names: (k) => ({ front: '正面', back: '背面' })[k] || '横', rate: (rate, n) => rateBox(rate, n ? null : r.fix), no: () => toast('画像や厚みを直して、もう一度作れます'), yes: (d) => { dlg.close(); yes({ ...r, ...d }); } });
+const askLook = (r, worker, yes) => openCheck({ $, dlg, show, worker, raise: true, names: (k) => ({ front: '正面', back: '背面' })[k] || '横', rate: (rate, n) => rateBox(rate, n ? null : r.fix), no: () => toast('画像や厚みを直して、もう一度作れます'), yes: (d) => { dlg.close(); yes({ ...r, ...d }); } });
 // 絵との一致度。作った形を、絵と同じ向きから写して見くらべた結果（score.js）
 function rateBox({ shape, color, list }, fix) {
   const pc = (v) => `${Math.round(v * 100)}%`, say = shape >= 0.9 ? '形は、画像にとても近いです' : shape >= 0.75 ? '形は、だいたい画像に近いです' : '形に、画像とちがう所が多くあります';

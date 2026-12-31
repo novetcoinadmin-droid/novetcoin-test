@@ -7,6 +7,7 @@ import { SIZE } from './unwrap.js';
 import { cornerNormals } from './normals.js';
 import { bleed, ShapeError } from './cutout.js';
 import { compact } from './shape.js';
+import { riseAt } from './relief.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 // つながった所ごとに分ける → [[点の番号…], …]
@@ -28,7 +29,7 @@ const flip = (m) => m.map((v) => 1 - v);
 const widen = (m, W, H, r) => { const d = distance(flip(m), W, H); return m.map((v, i) => (v || d[i] <= r ? 1 : 0)); }, narrow = (m, W, H, r) => { const d = distance(m, W, H); return m.map((v, i) => (d[i] > r ? 1 : 0)); };
 
 // fill：これより狭いすき間は、うめて影の色にする　thin：これより細い線は、形にしない（どちらも、長い辺を1とした幅）
-export async function makeBrooch(views, say = () => {}, { hollow = true, tris = 1000, fill = 0.015, thin = 0.005, high: want = 0.15, both = false, bulge = 1 } = {}) {
+export async function makeBrooch(views, say = () => {}, { hollow = true, tris = 1000, fill = 0.015, thin = 0.005, high: want = 0.15, both = false, bulge = 1, raise = [] } = {}) {
   await S.ready; say('shape'); const { front, back, left, right } = views, { width: W0, height: H0 } = front, data = new Uint8ClampedArray(front.data);
   if (Math.max(W0 / H0, H0 / W0) > 12) throw new ShapeError('形がうまく読み取れませんでした。飾りがはっきり写った画像を選んでください。');
   if (hollow) for (const part of whites(front)) for (const i of part) data[i * 4 + 3] = 0;
@@ -62,8 +63,10 @@ export async function makeBrooch(views, say = () => {}, { hollow = true, tris = 
       for (let q = 0; q < h.length; q += 1) { Z[q] = L[q] ? Math.min(1, h[q] / L[q]) * B[q] : 0; C0[q] = A[q]; } main = E;
     }
   }
+  // 囲んで盛り上げた所（relief.js）。同じ所を何度か盛り上げると、その分だけ高くなる
+  const lift = (back) => { const list = raise.filter((r) => (r.id === 'back') === back); if (!list.length) return null; const T = new Float32Array(nx * ny); for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) { const q = j * nx + i; if (F[q] <= 0) continue; const x = clamp((i * c - M) / W0, 0, 1), y = clamp((j * c - M) / H0, 0, 1); for (const r of list) T[q] += riseAt(r, back ? 1 - x : x, y); T[q] = Math.min(T[q], 0.2) * long; } return T; }, upF = lift(false), upB = lift(true);
   const P = [], I = [], node = new Map(), put = (key, x, y, z) => { if (!node.has(key)) { node.set(key, P.length / 3); P.push((x - M - W0 / 2) / H0, (H0 / 2 - (y - M)) / H0, z / H0); } return node.get(key); };
-  const at = (i, j, back) => put(`${back ? 'b' : 'f'}${j * nx + i}`, i * c, j * c, C0[j * nx + i] + (back ? (both ? -Z[j * nx + i] : 0) : Z[j * nx + i])), cut = (a, b) => { const [lo, hi] = a[1] * nx + a[0] < b[1] * nx + b[0] ? [a, b] : [b, a], fa = F[lo[1] * nx + lo[0]], fb = F[hi[1] * nx + hi[0]], t = clamp(fa / (fa - fb), 0.08, 0.92); return put(`e${lo[1] * nx + lo[0]}|${hi[1] * nx + hi[0]}`, (lo[0] + (hi[0] - lo[0]) * t) * c, (lo[1] + (hi[1] - lo[1]) * t) * c, C0[lo[1] * nx + lo[0]] * (1 - t) + C0[hi[1] * nx + hi[0]] * t); };
+  const at = (i, j, back) => put(`${back ? 'b' : 'f'}${j * nx + i}`, i * c, j * c, C0[j * nx + i] + (back ? (both ? -Z[j * nx + i] - (upB ? upB[j * nx + i] : 0) : 0) : Z[j * nx + i] + (upF ? upF[j * nx + i] : 0))), cut = (a, b) => { const [lo, hi] = a[1] * nx + a[0] < b[1] * nx + b[0] ? [a, b] : [b, a], fa = F[lo[1] * nx + lo[0]], fb = F[hi[1] * nx + hi[0]], t = clamp(fa / (fa - fb), 0.08, 0.92); return put(`e${lo[1] * nx + lo[0]}|${hi[1] * nx + hi[0]}`, (lo[0] + (hi[0] - lo[0]) * t) * c, (lo[1] + (hi[1] - lo[1]) * t) * c, C0[lo[1] * nx + lo[0]] * (1 - t) + C0[hi[1] * nx + hi[0]] * t); };
   for (let j = 0; j + 1 < ny; j += 1) for (let i = 0; i + 1 < nx; i += 1) for (const T of (i + j) % 2 ? [[[i, j], [i, j + 1], [i + 1, j]], [[i + 1, j], [i, j + 1], [i + 1, j + 1]]] : [[[i, j], [i, j + 1], [i + 1, j + 1]], [[i, j], [i + 1, j + 1], [i + 1, j]]]) { // 三角ごとに、輪郭の内側だけを残す
     const on = T.map(([x, y]) => F[y * nx + x] > 0), k = on.filter(Boolean).length; if (!k) continue;
     for (const back of [false, true]) { const poly = []; for (let e = 0; e < 3; e += 1) { const a = T[e], b = T[(e + 1) % 3]; if (on[e]) poly.push(at(...a, back)); if (on[e] !== on[(e + 1) % 3]) poly.push(cut(a, b)); } for (let e = 1; e + 1 < poly.length; e += 1) back ? I.push(poly[0], poly[e + 1], poly[e]) : I.push(poly[0], poly[e], poly[e + 1]); }
