@@ -240,7 +240,7 @@ async function draw(id, size) {
 }
 
 // 軽くする前と後を並べて見せる。片方を回すと、もう片方も同じ向きになる
-export function compare(hostA, hostB, { mesh, rich: image, src }) {
+export function compare(hostA, hostB, { mesh, rich: image, src, from = [-0.35, 0.25, 1] }) { // from：はじめに見る向き
   const before = src ? new THREE.BufferGeometry() : toGeometry(mesh); if (!src) before.computeBoundingSphere(); else { // hostA が無いときは、できた形だけを見せる
   before.setAttribute('position', new THREE.BufferAttribute(src.pos, 3)); before.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(src.colors), 3, true));
   before.setIndex(new THREE.BufferAttribute(src.index, 1)); before.computeVertexNormals(); before.computeBoundingSphere();
@@ -250,13 +250,13 @@ export function compare(hostA, hostB, { mesh, rich: image, src }) {
   before.setAttribute('color', new THREE.BufferAttribute(lin, 3)); }
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 512; canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(image), 512, 512), 0, 0);
   const { center: c, radius: r } = before.boundingSphere, cam = new THREE.PerspectiveCamera(28, 1, r / 50, r * 40), views = [];
-  cam.position.copy(c).add(new THREE.Vector3(-0.35, 0.25, 1).normalize().multiplyScalar(r * 4.2));
+  cam.position.copy(c).add(new THREE.Vector3(...from).normalize().multiplyScalar(r * 4.2));
   for (const [host, geo, mat] of [[hostA, before, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })], [hostB, toGeometry(mesh), new THREE.MeshLambertMaterial({ map: texture(canvas), side: THREE.DoubleSide })]].filter(([h]) => h)) {
     const re = new THREE.WebGLRenderer({ antialias: true, alpha: true }); re.setPixelRatio(Math.min(devicePixelRatio, 2)); host.append(re.domElement);
     const scene = new THREE.Scene(); lights(scene); scene.add(new THREE.Mesh(geo, mat));
     const ctl = new OrbitControls(cam, re.domElement); ctl.target.copy(c); ctl.enablePan = false; ctl.update();
     const size = () => re.setSize(host.clientWidth, host.clientHeight); const ob = new ResizeObserver(size); ob.observe(host); size();
-    re.setAnimationLoop(() => { cam.aspect = host.clientWidth / host.clientHeight || 1; cam.updateProjectionMatrix(); re.render(scene, cam); });
+    re.setAnimationLoop(() => { cam.aspect = host.clientWidth / host.clientHeight || 1; cam.fov = (Math.atan(Math.tan((14 * Math.PI) / 180) * Math.max(1, 0.75 / cam.aspect)) * 360) / Math.PI; cam.updateProjectionMatrix(); re.render(scene, cam); }); // たて長の枠でも、横がはみ出さないように
     views.push(() => { ob.disconnect(); re.setAnimationLoop(null); ctl.dispose(); geo.dispose(); mat.map?.dispose(); mat.dispose(); re.dispose(); re.forceContextLoss(); });
   }
   let open = true; return () => { if (open) views.forEach((f) => f()); open = false; };

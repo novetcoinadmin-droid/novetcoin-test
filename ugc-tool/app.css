@@ -248,3 +248,8 @@ details.cuts { display: block; } .row.cutrow.nudged { grid-template-columns: 9em
 /* 自分のボックス */
 #box, .top a[href*=folder] { gap: 0; } .draft.glb { grid-template-columns: minmax(0, 1fr) auto; }
 @media (max-width: 480px) { .top { gap: 4px; padding: 8px 6px; } .top .btn.small { padding: 6px 5px; font-size: 11.5px; } #guide i { display: none; } #guide[aria-pressed=true] { border-color: var(--cyan); color: var(--cyan); } .tabs button { white-space: nowrap; font-size: 13px; padding: 4px 2px; } .draft.glb { grid-template-columns: 1fr; } }
+/* 画像と見くらべる：左に参照画像、右に取り込み後 */
+.cmp.ck { grid-template-columns: 1fr 1fr; } .ckpic { position: relative; height: min(52vh, 460px); border-radius: var(--r); overflow: hidden; background: radial-gradient(circle at 50% 45%, #356aa6, #14325c); } .ckpic > canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .ckpic .pic3 { position: absolute; inset: 0; aspect-ratio: auto; } .ckpic [hidden], .seg[hidden], .btn[hidden] { display: none; }
+.ck.draw .ckpic { outline: 2px solid #ff4d6d; } .ck.draw .ckpic > canvas { touch-action: none; cursor: crosshair; } #ckTabs button, #ckPart button { flex: 1; white-space: nowrap; padding: 4px 8px; } #ckKinds:empty { display: none; } @media (max-width: 480px) { #ckTabs button { font-size: 12.5px; padding: 4px 3px; } .cmp.ck { gap: 8px; } }
+#ckKinds { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; } #ckKinds .btn { flex: 1 0 auto; } #ckSay { margin: 0; }
+@media (max-width: 480px) { .ckpic { height: min(46vh, 400px); } .cmp.ck.row { grid-template-columns: 1fr; } .ck.row .ckpic { height: min(25vh, 210px); } #ckKinds .btn { padding: 8px 6px; font-size: 13px; } }

@@ -53,7 +53,7 @@ export function accessories(app) {
     try {
       const px = async (v) => { const p = await viewPixels(v); return { width: p.width, height: p.height, data: p.data }; }, solid = m.kind === 'solid', views = { front: await px(m.front), ...(m.side ? { [m.face === 'left' ? 'right' : 'left']: await px(m.side) } : {}), ...(solid && m.back ? { back: await px(m.back) } : {}) };
       const r = await new Promise((ok, ng) => { worker = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' }); worker.onerror = (e) => { e.preventDefault(); ng(new Error('この端末では処理できませんでした。ブラウザを新しくしてください。')); }; worker.onmessage = ({ data: d }) => { if (d.error) ng(new Error(d.error)); else if (d.done) ok(d.done); else if (d.step === 'fix' && b()) b().textContent = `画像とちがう所を直しています…（${d.fix.n}回目）`; }; worker.postMessage({ views, brooch: { hollow: m.hollow, tris: 1400, ...(solid ? { both: true, bulge: m.bulge } : { high: m.thick }) } }); });
-      m.busy = false; if (a?.make !== m) return; app.redraw(); app.confirm(r, async () => { const asset = await app.add(r); if (a?.make !== m) return; a.src = { asset, name: solid ? '画像の小物' : '画像の飾り', color: '', flat: true, solid }; a.make = null; if (a.draft) a.draft = { ...fresh(a.src), at: a.draft.at }; go(2); });
+      m.busy = false; if (a?.make !== m) return; app.redraw(); const w = worker; worker = null; await app.confirm(r, w, async (r) => { const asset = await app.add(r); if (a?.make !== m) return; a.src = { asset, name: solid ? '画像の小物' : '画像の飾り', color: '', flat: true, solid }; a.make = null; if (a.draft) a.draft = { ...fresh(a.src), at: a.draft.at }; go(2); });
     } catch (e) { m.busy = false; m.bad = e.message; if (a?.make === m) app.redraw(); } finally { worker?.terminate(); }
   }
 

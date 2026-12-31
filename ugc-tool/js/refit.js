@@ -122,14 +122,14 @@ export function lookBody({ positions: P, normals: N, index: I, uvs: U, cls, bare
   const a = Math.atan(sl), q = new Float32Array(P.length), turn = (v) => (cls[v] ? soft(Math.abs(P[v * 3]), SHOULDER[0] - 0.35, SHOULDER[0] + 0.45) * a : 0), spin = (x, y, z, t, s) => [Math.cos(t) * x + s * Math.sin(t) * y, Math.cos(t) * y - s * Math.sin(t) * x, z];
   for (let v = 0; v < P.length / 3; v += 1) { const s = Math.sign(P[v * 3]) || 1, [x, y, z] = spin(P[v * 3] - s * SHOULDER[0], P[v * 3 + 1] - SHOULDER[1], P[v * 3 + 2], turn(v), s); q.set([z, y + SHOULDER[1], -(x + s * (SHOULDER[0] + (out * turn(v)) / (a || 1)))], v * 3); }
   const index = [], normals = [], uvs = [], arm = [], skip = []; for (let f = 0; f < I.length; f += 3) { if (bare[I[f]] && bare[I[f + 1]] && bare[I[f + 2]]) continue; arm.push(cls[I[f]] ? 1 : 0); skip.push([0, 1, 2].some((e) => { const v = I[f + e]; return !cls[v] && P[v * 3 + 1] > pit && P[v * 3 + 1] < 8.7 && Math.abs(P[v * 3]) > wide * 0.86; }) ? 1 : 0); for (let e = 0; e < 3; e += 1) { const v = I[f + e], s = Math.sign(P[v * 3]) || 1, [x, y, z] = spin(N[(f + e) * 3], N[(f + e) * 3 + 1], N[(f + e) * 3 + 2], turn(v), s); index.push(v); normals.push(z, y, -x); uvs.push(U[(f + e) * 2], U[(f + e) * 2 + 1]); } }
-  const used = new Map(), positions = [], idx = index.map((v) => { if (!used.has(v)) { used.set(v, used.size); positions.push(q[v * 3], q[v * 3 + 1], q[v * 3 + 2]); } return used.get(v); }); return { positions: Float32Array.from(positions), index: Uint32Array.from(idx), normals: Float32Array.from(normals), uvs: Float32Array.from(uvs), arm, skip };
+  const used = new Map(), positions = [], idx = index.map((v) => { if (!used.has(v)) { used.set(v, used.size); positions.push(q[v * 3], q[v * 3 + 1], q[v * 3 + 2]); } return used.get(v); }); return { positions: Float32Array.from(positions), index: Uint32Array.from(idx), normals: Float32Array.from(normals), uvs: Float32Array.from(uvs), arm, skip, from: [...used.keys()] };
 }
 
 // 足の服のくらべるための姿：正面を +X に向ける。絵に無い脚やくつは、くらべないのではずす
 export function lookLeg({ positions: P, normals: N, index: I, uvs: U, bare, cls }, { line, off } = {}) {
   const index = [], normals = [], uvs = [], arm = [], cloth = [], used = new Map(), positions = [];
   for (let f = 0; f < I.length; f += 3) { if (bare[I[f]] && bare[I[f + 1]] && bare[I[f + 2]]) continue; arm.push(1); cloth.push(cls[I[f]] === 0 || (cls[I[f]] === 3 && line) ? 1 : 0); for (let e = 0; e < 3; e += 1) { const v = I[f + e], n = (f + e) * 3; if (!used.has(v)) { used.set(v, used.size); positions.push(P[v * 3 + 2], P[v * 3 + 1], -P[v * 3]); } index.push(used.get(v)); normals.push(N[n + 2], N[n + 1], -N[n]); uvs.push(U[(f + e) * 2], U[(f + e) * 2 + 1]); } }
-  return { positions: Float32Array.from(positions), index: Uint32Array.from(index), normals: Float32Array.from(normals), uvs: Float32Array.from(uvs), arm, hem: line && { line, cloth, off } };
+  return { positions: Float32Array.from(positions), index: Uint32Array.from(index), normals: Float32Array.from(normals), uvs: Float32Array.from(uvs), arm, hem: line && { line, cloth, off }, from: [...used.keys()] };
 }
 
 // ---------- 足を測る ----------
