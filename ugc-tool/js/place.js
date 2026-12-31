@@ -18,7 +18,7 @@ export function placeMesh(raw, slot, weapon, flip) {
   const move = (s, t) => { for (let i = 0; i < pos.length; i += 1) pos[i] = pos[i] * s + t[i % 3]; };
   const fit = (s, size) => Math.min(s, MAX_SIDE / Math.max(...size), MAX_SUM / (size[0] + size[1] + size[2]));
   if (raw.exact) { if (flip) spin([neg(E[0]), E[1], neg(E[2])], E); return { positions: pos, normals: nor, index: Array.from(raw.index), uvs: Array.from(raw.uvs) }; } // もう体に合わせてある形（肩の布）
-  let b = bounds(pos);
+  let b = bounds(pos); if (raw.seat && slot === 'head' && !flip) { const { s, at } = raw.seat, k = Math.min(1, fit(s, b.size) / s); move(s * k, at.map((v) => v * k)); return { positions: pos, normals: nor, index: Array.from(raw.index), uvs: Array.from(raw.uvs) }; } // 顔に合わせて、大きさと位置が決まっている髪・かぶと
   const [a0, a1] = [0, 1, 2].sort((x, y) => b.size[y] - b.size[x]);
 
   if (LONG[weapon] && (slot === 'rhand' || slot === 'lhand')) {

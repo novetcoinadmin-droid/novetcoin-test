@@ -493,7 +493,7 @@ function askGear(r, it, slot, key, worker, marks) {
   return openCheck({ $, dlg, show, worker, marks, names: viewName(r.swap), from: slot === 'back' ? [0.35, 0.25, -1] : isHandShape(it.shape.base) ? [1, 0.12, 0.35] : undefined, head: `${r.apart ? FAR() : ''}${r.notes?.length ? `<p class="note">${r.notes.join('<br>')}</p>` : ''}`, rate: (rate, n) => rateBox(rate, n ? null : r.fix), no: () => toast('画像を直すか、別の形を選んで、もう一度作れます'), yes: async (d) => {
     dlg.close(); const id = await (GEAR.has(it.shape.base) ? addFile : addMade)(d); // 盾と帽子は、読み込んだ3Dファイルと同じように部位へ置く
     if (state.items[slot] !== it) return; // 途中で外したり、別の形にしたとき
-    change(() => { it.asset = id; it.stickers = []; delete it.dodge; it.shape = { ...it.shape, made: key, kept: r.kept, rate: d.rate, tune: r.tune, fixed: r.fixed, fix: d.marks.length ? null : r.fix, marks: d.marks }; if (it.mold) it.mold = { ...it.mold, cut: undefined, areas: undefined }; }); if (isMold(it.mold)) repaint(true); toast(`画像の形になりました（一致度：形 ${Math.round(d.rate.shape * 100)}%・色 ${Math.round(d.rate.color * 100)}%）`); viewer?.focus(slot);
+    change(() => { it.asset = id; it.stickers = []; delete it.dodge; if (r.cut === 'face') it.noHair ??= true; it.shape = { ...it.shape, made: key, kept: r.kept, rate: d.rate, tune: r.tune, fixed: r.fixed, fix: d.marks.length ? null : r.fix, marks: d.marks }; if (it.mold) it.mold = { ...it.mold, cut: undefined, areas: undefined }; }); if (isMold(it.mold)) repaint(true); toast(`画像の形になりました（一致度：形 ${Math.round(d.rate.shape * 100)}%・色 ${Math.round(d.rate.color * 100)}%）`); viewer?.focus(slot);
   } }).then(bindFar);
 }
 // 画像から作った小物
