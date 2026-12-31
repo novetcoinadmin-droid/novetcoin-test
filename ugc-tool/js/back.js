@@ -8,9 +8,11 @@ import { bleed, ShapeError } from './cutout.js';
 import { pixel, compact } from './shape.js';
 import { refitPack } from './refit.js';
 import { makeHat } from './hull.js';
+import { depthMap, wider, groups } from './shield.js';
+import { grid, tones, near } from './mantle.js';
 
 export const BACK = new Set(['bwing', 'bpack']);
-const TARGET = 1900, BODY = -1.75, clamp = (x, a, b) => Math.min(b, Math.max(a, x)); // BODY：体と腕のすぐ後ろ
+const TALL = 300, TARGET = 1900, BODY = -1.75, clamp = (x, a, b) => Math.min(b, Math.max(a, x)); // BODY：体と腕のすぐ後ろ
 const finish = (pos, index, soft) => { const positions = Float32Array.from(pos), I = Uint32Array.from(index); return { positions, index: I, normals: cornerNormals(positions, I, soft), uvs: unwrap(positions, I).uvs, exact: true }; };
 export const makeBack = (base, views = null, say = () => {}) => (base === 'bwing' ? makeWing(views, say) : makePack(views, say));
 
@@ -19,6 +21,14 @@ function feathers() { // 無地の羽。腕の骨と、そこから広がる羽�
   const list = [], arm = [[0.3, 0, 0.42], [1.5, 1.7, 0.5], [3.1, 2.75, 0.42], [4.6, 3.05, 0.25]]; for (let i = 0; i < 3; i += 1) list.push([...arm[i], ...arm[i + 1]]);
   for (let k = 0; k < 9; k += 1) { const t = k / 8, u = t * 2.999, i = Math.floor(u), f = u - i, a = arm[i], b = arm[i + 1], ang = -1.35 + t * 1.75, len = 2.3 + 1.6 * Math.sin(t * 2.6), x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f; list.push([x, y, 0.3, x + Math.cos(ang) * len * 0.62, y + Math.sin(ang) * len * 0.62, 0.36], [x + Math.cos(ang) * len * 0.62, y + Math.sin(ang) * len * 0.62, 0.36, x + Math.cos(ang) * len, y + Math.sin(ang) * len, 0.05]); }
   return (x, y) => { let best = -9; const q = Math.abs(x); for (const [ax, ay, ar, bx, by, br] of list) { const dx = bx - ax, dy = by - ay, t = clamp(((q - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1); best = Math.max(best, ar + (br - ar) * t - Math.hypot(q - ax - dx * t, y - ay - dy * t)); } return best; };
+}
+// 羽のまん中の付け根（宝石・丸い金具など）。羽と色のちがう、まとまった部分を見つけ、丸くふくらませる → (x, y) => 足す厚み（cm）。無ければ null
+function hubOf(views, { W, H, y0 }) {
+  const g = grid(views.front), at = (x, y) => clamp(Math.round((1 - (y - y0) / H) * TALL + 1), 0, g.H - 1) * g.W + clamp(Math.round((0.5 - x / W) * (g.W - 4) + 1), 0, g.W - 1), mid = (g.W - 1) / 2, side = [], wide = g.W / 2; for (let i = 0; i < g.on.length; i += 1) if (g.on[i] && Math.abs((i % g.W) - mid) > wide * 0.35) side.push(i); if (side.length < 200) return null;
+  const wing = tones(g, side), own = g.on.map((v, i) => (v && Math.abs((i % g.W) - mid) < wide * 0.3 && near(g.col[i], wing) > 22 ? 1 : 0)), shut = wider(wider(own, g.W, g.H, 2).map((v) => 1 - v), g.W, g.H, 2).map((v, i) => (!v || own[i] ? 1 : 0)); for (const p of groups(shut.map((v) => 1 - v), g.W)) if (p.length < 1500 && p.every((i) => g.on[i])) for (const i of p) shut[i] = 1; // 中の宝石なども含める
+  const d = depthMap(shut, g.W, g.H, true); let best = 0, o = -1; for (let i = 0; i < d.length; i += 1) if (d[i] > best && Math.abs((i % g.W) - mid) < wide * 0.12) { best = d[i]; o = i; } const cell = H / TALL, r = best * cell; if (r < 0.22) return null; // 細い所しか無い
+  const ox = o % g.W, oy = (o / g.W) | 0, s = views.left || views.right; let high = r * 0.55; if (s) { const q = grid(s), core = tones(g, Array.from({ length: g.on.length }, (_, i) => i).filter((i) => shut[i] && Math.hypot((i % g.W) - ox, ((i / g.W) | 0) - oy) < best)); let n = 0; for (let y = Math.round(oy - best * 0.4); y <= oy + best * 0.4; y += 1) { let m = 0; for (let x = 0; x < q.W; x += 1) { const i = y * q.W + x; if (q.on[i] && near(q.col[i], core) < 14 && near(q.col[i], wing) > 22) m += 1; } n = Math.max(n, m); } if (n > 2) high = clamp(n * cell * 0.8, r * 0.3, r * 1.1); } // 側面の絵に同じ色があれば、その厚み
+  return (x, y) => { const px = (0.5 - x / W) * (g.W - 4) + 1, py = (1 - (y - y0) / H) * TALL + 1, q = Math.hypot(px - ox, py - oy) / (best * 1.02); return q < 1 && shut[at(x, y)] ? high * Math.sqrt(1 - q ** 2.5) : 0; };
 }
 async function makeWing(views, say) {
   await S.ready; say('shape'); const f = views?.front, side = views?.left || views?.right; let W = 13.4, H = 7.6, y0 = -3.6;
@@ -31,12 +41,13 @@ async function makeWing(views, say) {
   // ふちからの距離（厚みに使う）
   const D = new Float32Array(nx * ny); for (let o = 0; o < D.length; o += 1) D[o] = F[o] > 0 ? 99 : 0; const near = (o, l) => { for (const [d, w] of l) D[o] = Math.min(D[o], D[o + d] + w); };
   for (let j = 1; j < ny - 1; j += 1) for (let i = 1; i < nx - 1; i += 1) near(j * nx + i, [[-1, 1], [-nx, 1], [-nx - 1, 1.414], [-nx + 1, 1.414]]); for (let j = ny - 2; j > 0; j -= 1) for (let i = nx - 2; i > 0; i -= 1) near(j * nx + i, [[1, 1], [nx, 1], [nx + 1, 1.414], [nx - 1, 1.414]]);
+  const hub = f && hubOf(views, { W, H, y0 });
   // 左右に分かれた絵なら、付け根を背中へ寄せる。付け根の高さは、肩甲骨の辺りに合わせる
   const gap = [99, 99]; let mid = false; for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) if (F[j * nx + i] > 0) { const x = X(i); if (Math.abs(x) < c) mid = true; gap[x < 0 ? 0 : 1] = Math.min(gap[x < 0 ? 0 : 1], Math.abs(x)); }
   const pull = gap.map((g) => (mid || g > 90 ? 0 : Math.max(0, g - 0.2))), rootX = mid ? [0.4, 0.4] : gap.map((g) => g + 0.4); let s = 0, n = 0, low = Infinity; for (let j = 0; j < ny; j += 1) for (let i = 0; i < nx; i += 1) if (F[j * nx + i] > 0) { low = Math.min(low, Y(j)); if (Math.abs(X(i)) < rootX[X(i) < 0 ? 0 : 1]) { s += Y(j); n += 1; } }
   const lift = Math.max(1.2 - (n ? s / n : y0 + H / 2), -5 - low), sweep = side ? clamp((H * side.width) / side.height - 0.3, 0.3, 4.2) : 1.9, half = W / 2;
   // 輪郭に沿って面を切る。表と裏の2枚と、ふち
-  const P = [], I = [], ids = new Map(), N = nx * ny, vert = (key, x, y, d) => { if (!ids.has(key)) { ids.set(key, P.length / 6); const q = Math.min(1, Math.abs(x) / half), z = BODY - sweep * q ** 1.4, t = 0.035 + Math.min(0.13, d * c * 0.4); P.push(x, y, z - t, x, y, z + t); } return ids.get(key); };
+  const P = [], I = [], ids = new Map(), N = nx * ny, vert = (key, x, y, d) => { if (!ids.has(key)) { ids.set(key, P.length / 6); const q = Math.min(1, Math.abs(x) / half), z = BODY - sweep * q ** 1.4, t = 0.035 + Math.min(0.13, d * c * 0.4); const more = hub ? hub(x, y) : 0; P.push(x, y, z - t - more, x, y, z + t + more * 0.25); } return ids.get(key); };
   for (let j = 0; j < ny - 1; j += 1) for (let i = 0; i < nx - 1; i += 1) {
     const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], v = q.map(([a, b]) => F[b * nx + a] > 0); if (!v.includes(true)) continue; const ring = [];
     for (let k = 0; k < 4; k += 1) { const [a, b] = q[k], [d, e] = q[(k + 1) % 4], o = b * nx + a, r = e * nx + d; if (v[k]) ring.push([vert(o, X(a), Y(b), D[o]), 0]); if (v[k] !== v[(k + 1) % 4]) { const t = F[o] / (F[o] - F[r]); ring.push([vert(N + Math.min(o, r) * 2 + (Math.abs(o - r) === 1 ? 0 : 1), X(a) + (X(d) - X(a)) * t, Y(b) + (Y(e) - Y(b)) * t, 0), v[k] ? 1 : 2]); } }
@@ -64,8 +75,8 @@ async function makePack(views, say) {
   return refitPack(blankPack(), views, say);
 }
 // 無地の形とは作りのちがうリュック（動物の形など）：絵の輪郭から形を作り、半回転させて背中に付ける
-export async function carvePack(views, say = () => {}) {
-  const { mesh, image, notes } = await makeHat(views, say, { ratio: 0.6, p: 3.2, pair: false }), P = mesh.positions, lo = [9, 9, 9], hi = [-9, -9, -9]; P.forEach((p, i) => { lo[i % 3] = Math.min(lo[i % 3], p); hi[i % 3] = Math.max(hi[i % 3], p); });
+export async function carvePack(views, say = () => {}, more = {}) {
+  const { mesh, image, notes } = await makeHat(views, say, { ratio: 0.6, p: 3.2, pair: false, ...more }), P = mesh.positions, lo = [9, 9, 9], hi = [-9, -9, -9]; P.forEach((p, i) => { lo[i % 3] = Math.min(lo[i % 3], p); hi[i % 3] = Math.max(hi[i % 3], p); });
   const k = Math.min(5.6 / (hi[0] - lo[0]), 5 / (hi[1] - lo[1]), 3.8 / (hi[2] - lo[2])), positions = P.map((p, i) => (i % 3 === 0 ? -(p - (lo[0] + hi[0]) / 2) * k : i % 3 === 1 ? 0.3 + (p - (lo[1] + hi[1]) / 2) * k : -0.95 - (p - lo[2]) * k));
   return { mesh: { ...mesh, positions, normals: mesh.normals.map((e, i) => (i % 3 === 1 ? e : -e)), exact: true }, image, notes };
 }

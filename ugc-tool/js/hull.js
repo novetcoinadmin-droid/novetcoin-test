@@ -64,7 +64,7 @@ function fillHead(F, { front, back, side, toward, cut, wide, deep, nx, ny, nz, X
 }
 // 体に合わせる：あごと、頭のてっぺん（耳や角は数えない）の高さを、ゲームの顔（あご 0.02、髪の上 3.57。cm、頭の取り付け位置が原点）に合わせる
 function seatOf(cut, P) { const s = 3.55 / Math.max(0.05, cut.chin - cut.top), y = 1 - cut.chin; let z = -9; for (let i = 0; i < P.length; i += 3) if (P[i + 1] > 1 - cut.y0 && P[i + 1] < 1 - cut.top - 0.02) z = Math.max(z, P[i + 2]); return { s, at: [0, 0.02 - y * s, 1.72 - z * s] }; }
-export async function makeHat(views, say = () => {}, { ratio: thick = 1, p: round = 2, pair = true, cut = null } = {}) {
+export async function makeHat(views, say = () => {}, { ratio: thick = 1, p: round = 2, pair = true, cut = null, target = TARGET } = {}) {
   await S.ready; say('shape');
   const { front, back, left, right, top, bottom } = views, wide = front.width / front.height, side = left || right, plan = top || bottom, ratio = plan ? clamp(plan.height / plan.width, 0.4, 2) : thick, deep = side ? side.width / side.height : wide * ratio;
   if (Math.max(wide, deep) > 12) throw new ShapeError('形がうまく読み取れませんでした。武器がはっきり写った画像を選んでください。');
@@ -105,7 +105,7 @@ export async function makeHat(views, say = () => {}, { ratio: thick = 1, p: roun
   // 段々を、軽くならす
   for (let turn = 0; turn < 2; turn += 1) { const sum = new Float64Array(pos.length), cnt = new Float64Array(pos.length / 3); for (let f = 0; f < idx.length; f += 3) for (let e = 0; e < 3; e += 1) { const a = idx[f + e], b = idx[f + ((e + 1) % 3)]; cnt[a] += 1; for (let q = 0; q < 3; q += 1) sum[a * 3 + q] += pos[b * 3 + q]; } for (let i = 0; i < pos.length; i += 1) pos[i] += (sum[i] / cnt[(i / 3) | 0] - pos[i]) * 0.5; }
   say('uv'); const P = Float32Array.from(pos), I = Uint32Array.from(idx); let low = I;
-  if (I.length > TARGET * 3) { low = S.simplify(I, P, 3, TARGET * 3, 1, ['Prune'])[0]; if (low.length > TARGET * 3) low = S.simplify(I, P, 3, TARGET * 3, 1, ['Permissive'])[0]; }
+  if (I.length > target * 3) { low = S.simplify(I, P, 3, target * 3, 1, ['Prune'])[0]; if (low.length > target * 3) low = S.simplify(I, P, 3, target * 3, 1, ['Permissive'])[0]; }
   const m = compact(P, low), { uvs } = unwrap(m.pos, m.index);
 
   // 絵を塗る。面の向きに合う絵から、同じ場所の色を写す

@@ -10,6 +10,7 @@ import { cornerNormals } from './normals.js';
 import { repair, spots } from './refine.js';
 import { makeHat } from './hull.js';
 import { splitHead } from './head.js';
+import { makeCharms, splitBag } from './charms.js';
 import { makeMantle, ready } from './mantle.js';
 import { makeBoard, faceOnly } from './shield.js';
 import { makeBrooch } from './brooch.js';
@@ -38,7 +39,7 @@ async function makeWeapon(base, template, views, say, keep) {
   // 持ち手と武器の部分に分けて作り直す。絵とくらべて、分ける前より悪くなければ、こちらを使う（持ち手が丸くきれいになる）
   const even = lineUp(template, views, HAND[base]); if (!even) return best; const tune = { ...best.tune, hand: HAND[base] }, look = (m, prior) => score(m.mesh, m.image, even, 512, prior);
   let two; try { two = { ...await makeShape(template, even, say, null, false, null, tune), kept: false, tune }; } catch (e) { if (e instanceof ShapeError) return best; throw e; } two.rate = look(two);
-  two = await polish(two, even, say, look); if (two.fix && best.fix) two.fix.from = best.fix.from; const was = look(best); if (globalThis.TRY) globalThis.TRY({ rate: was }, two);
+  two = await polish(two, even, say, look); if (two.fix && best.fix) two.fix.from = best.fix.from; const was = look(best);
   return two.rate.shape >= was.shape - EVEN && two.rate.color >= was.color - EVEN ? two : best;
 }
 // 一致度が基準に届かなければ、絵とちがう場所を直して、もう一度くらべる。良くなったときだけ使い、届くか、良くならなくなったら終わる
@@ -55,10 +56,10 @@ async function polish(best, views, say, rate, others = [], pose = (m) => m.mesh)
 }
 const spin = (A) => { const o = new Float32Array(A.length); for (let i = 0; i < A.length; i += 3) { o[i] = A[i + 2]; o[i + 1] = A[i + 1]; o[i + 2] = -A[i]; } return o; }, pose = ({ mesh }) => ({ ...mesh, positions: spin(mesh.positions), normals: spin(mesh.normals) }); // 正面を +Z から +X へ
 // 帽子と肩の布。形は1とおり。点を付けるときだけ、武器と同じ向き（正面が +X）にそろえる　make：形を作る処理
-async function makeWorn(make, views, say, cloth, look = pose, fair = (v) => v) { // cloth：肩の布と背中は、側面の形だけで見分ける　look：正面を +X に向けた形　fair：点の付け方の調整
+async function makeWorn(make, views, say, cloth, look = pose, fair = (v) => v, tell = null) { // cloth：肩の布と背中は、側面の形だけで見分ける　look：正面を +X に向けた形　fair：点の付け方の調整
   const sum = (m, v) => { const r = score(look(m), m.image, v, 512, null, 200); if (cloth) { const l = r.list.filter((x) => x.id === 'left' || x.id === 'right'); return l.reduce((n, x) => n + x.shape, 0) / l.length; } return r.shape < GOAL || r.color < GOAL ? r.shape + r.color : 9; }; let m = await make(views, say), use = views, other = (id) => id;
   // 側面の左と右が入れちがっていないか（「着る人から見た左」で描かれた絵が多い）。入れかえたほうがはっきり近ければ、入れかえて使う
-  if (views.left || views.right) { const now = sum(m, views), turned = { ...views, left: views.right, right: views.left }, t = now < 9 && await make(turned, say); if (t && sum(t, turned) > now + (cloth ? 0.02 : 0.012)) { m = t; use = turned; other = (id) => ({ left: 'right', right: 'left' })[id] || id; m.notes = [...m.notes, '側面の「左」と「右」が入れかわっていたので、入れかえて作りました。']; } }
+  if (views.left || views.right) { const now = sum(m, views), turned = { ...views, left: views.right, right: views.left }, gain = tell && (await tell(turned)) - (await tell(views)), t = now < 9 && (!tell || gain > 0.02) && await make(turned, say); if (t && (tell || sum(t, turned) > now + (cloth ? 0.02 : 0.012))) { m = t; use = turned; other = (id) => ({ left: 'right', right: 'left' })[id] || id; m.notes = [...m.notes, '側面の「左」と「右」が入れかわっていたので、入れかえて作りました。']; } }
   const rate = (q, prior) => fair(score(look(q), q.image, use, 512, prior)); m.rate = rate(m); const best = await polish(m, use, say, rate, [], look);
   for (const x of [...best.rate.list, ...(best.fix?.left || [])]) x.id = other(x.id); best.used = use; best.swap = use !== views; return best;
 }
@@ -76,10 +77,15 @@ async function makeShoulder(base, views, say) {
 const turn = (A) => { const o = new Float32Array(A.length); for (let i = 0; i < A.length; i += 3) { o[i] = -A[i + 2]; o[i + 1] = A[i + 1]; o[i + 2] = A[i]; } return o; }, behind = ({ mesh }) => ({ ...mesh, positions: turn(mesh.positions), normals: turn(mesh.normals) });
 function makeCarried(base, views, say) {
   if (base === 'bwing') return makeWorn((v, f) => makeBack(base, v, f), views, say, true, behind, (v) => { const l = v.list.filter((x) => x.id === 'front' || x.id === 'back'); for (const x of v.list) if (!l.includes(x)) x.color = null; v.color = l.reduce((t, x) => t + x.color * (x.id === 'front' ? 2 : 1), 0) / (l.length + 1); return v; }); // 羽の横は薄く、色はくらべない
-  return makeWorn(async (v, f) => { // リュック：選んだ形を直すのが基本。形がはっきり離れているときだけ、絵の輪郭から作る
-    const a = await makeBack(base, v, f), near = score(behind(a), a.image, v, 512, null, 200).shape; if (near > 1 - GAIN) return a;
-    const b = await carvePack(v, f).catch((e) => { if (e instanceof ShapeError) return null; throw e; }); return b && score(behind(b), b.image, v, 512, null, 200).shape > near + 0.04 ? b : a;
-  }, views, say, true, behind);
+  const front = (m, v) => { const l = score(behind(m), m.image, v, 512, null, 200).list.filter((x) => x.id === 'front' || x.id === 'back'); return l.reduce((t, x) => t + x.shape, 0) / l.length; };
+  const bag = async (v, f, more) => { // リュック：選んだ形を直すのが基本。形がはっきり離れているときだけ、絵の輪郭から作る
+    const a = await makeBack(base, v, f), seen = score(behind(a), a.image, v, 512, null, 200), near = seen.shape, fits = Math.min(...seen.list.map((x) => x.shape)) > 0.95; if (near > 1 - GAIN && fits) return a; // どれか1つの向きだけ離れているのは、無地にある部品（丸めた毛布など）が絵に無いとき
+    const b = await carvePack(v, f, more).catch((e) => { if (e instanceof ShapeError) return null; throw e; }); return b && score(behind(b), b.image, v, 512, null, 200).shape > near + (fits ? 0.04 : 0.02) ? b : a;
+  };
+  return makeWorn(async (v, f) => { // 飾り（羽・とげ・鈴など）があれば、袋と分けて作る。分けないほうは、飾りが奥まで伸びて輪になるので、輪郭が少し近いだけなら選ばない
+    await ready(); const one = await bag(v, f), two = await makeCharms(v, f, (u) => bag(u, f, { target: 1250 })); return two && front(two, v) >= front(one, v) - 0.05 ? { ...two, info: { cut: 'charms' } } : one;
+  }, views, say, true, behind, undefined, async (v) => { // 左右の見分けは、前後のちがいがある無地の形で行う（絵の輪郭から作る形は、どちら向きでも同じ点になる）
+    const u = splitBag(v), w = u ? Object.fromEntries(Object.entries(u).map(([k, x]) => [k, x.body.img])) : v, m = await makeBack(base, w), l = score(behind(m), m.image, w, 512, null, 200).list.filter((x) => x.id === 'left' || x.id === 'right'); return l.reduce((n, x) => n + x.shape, 0) / l.length; });
 }
 // 部位の中を分けて合わせたものと、分けずに合わせたものを作り、絵に近いほうを使う（身体は上下、足は腰・脚・くつ）
 const makeParted = (base, views, say, look, near = 0.01) => { const sum = (m, v) => score(look(m), m.image, v, 512, null, 200); return makeWorn((v, f) => { const one = refitWear(base, v, f), two = refitWear(base, v, f, true), a = sum(one, v), b = sum(two, v); return b.shape + b.color >= a.shape + a.color - near && b.shape >= a.shape - 0.015 ? two : one; }, views, say, true, look); };
