@@ -41,8 +41,9 @@ function opening(img, sp, N = 60) {
   const calm = rows.map((x, i) => { if (!x) return 0; const l = rows.slice(Math.max(0, i - 3), i + 4); return l.reduce((s, e) => s + e, 0) / l.length; }), f = (v) => { const u = clamp((v - 0.04) / 0.86, 0, 1) * N, i = Math.min(N - 1, Math.floor(u)); return lerp(calm[i], calm[i + 1], u - i); }; f.from = V(shut + 4); f.tone = (v) => { const u = clamp((v - 0.04) / 0.86, 0, 1) * N, i = Math.min(N - 1, Math.floor(u)); return [0, 1, 2].map((k) => lerp(even[i][k], even[i + 1][k], u - i)); }; return f;
 }
 
-export function makeCloth(base, views = null, say = () => {}) {
-  const F = FORM[base], notes = [], { cols, rows } = F, top = F.rows0[0][1], long0 = top - F.rows0.at(-1)[1], wide0 = Math.max(...F.rows0.map((r) => r[2])); say('shape');
+// extra：布とは別に作る飾り（mantle.js）。{ cols, rows（布の細かさ）, make(絵と場所の関係) → { P, I }, color(点, 向き) }
+export function makeCloth(base, views = null, say = () => {}, extra = null) {
+  const F = FORM[base], notes = [], { cols, rows } = extra || F, top = F.rows0[0][1], long0 = top - F.rows0.at(-1)[1], wide0 = Math.max(...F.rows0.map((r) => r[2])); say('shape');
   let fit = null, H = long0, wide = wide0 * 2;
   if (views) { // 横幅は基本の形にそろえ、丈は絵の縦横の割合で決める。公式の大きさ（合計 0.300）にも収める
     const f = views.front, sideImg = views.left || views.right; if (f.width / f.height > 8) throw new ShapeError('形がうまく読み取れませんでした。武器がはっきり写った画像を選んでください。');
@@ -93,7 +94,8 @@ export function makeCloth(base, views = null, say = () => {}) {
   const clothEnd = I.length; if (F.hood && !views) hood(P, quad); // 絵から作るときは、フードも輪郭に入っているので足さない
   // 表が外を向くようにそろえる
   for (const [from, to] of [[0, clothEnd], [clothEnd, I.length]]) { let vol = 0; for (let f = from; f < to; f += 3) { const [a, b, c] = [0, 1, 2].map((k) => P.slice(I[f + k] * 3, I[f + k] * 3 + 3)); vol += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]); } if (vol < 0) for (let f = from; f < to; f += 3) [I[f + 1], I[f + 2]] = [I[f + 2], I[f + 1]]; }
-  say('uv'); const positions = Float32Array.from(P), index = Uint32Array.from(I), normals = cornerNormals(positions, index, 0.35), { uvs } = unwrap(positions, index, (l) => (inner[l[0]] ? 0.62 : 1)), mesh = { positions, index, normals, uvs, exact: true }; if (!views) return { mesh };
+  if (extra) { const at = P.length / 3, { P: p, I: q } = extra.make({ top, H, wide, deep: fit.deep, toward: fit.toward, neck: fit.neck || 0 }, { P, I }); for (const v of p) P.push(v); for (const v of q) I.push(v + at); for (let f = 0; f < q.length; f += 3) inner.push(2); }
+  say('uv'); const positions = Float32Array.from(P), index = Uint32Array.from(I), normals = cornerNormals(positions, index, 0.35), { uvs } = unwrap(positions, index, (l) => (inner[l[0]] === 1 ? 0.62 : 1)), mesh = { positions, index, normals, uvs, exact: true }; if (!views) return { mesh };
 
   // 絵を塗る。表地は向きに合う絵から、マントの裏地は正面の絵（開いた所から見えている裏地）から写す
   say('paint'); const { front, back, left, right, top: plan } = views, clear = (t) => t && bleed(t, Math.max(1, Math.round(t.height / 500)), 2000), X = { front: clear(front), back: clear(back), left: clear(left), right: clear(right), plan: clear(plan) }, softF = soften(front), softB = back ? soften(back) : softF, side = left || right, image = new Uint8ClampedArray(SIZE * SIZE * 4), done = new Uint8Array(SIZE * SIZE);
@@ -103,6 +105,7 @@ export function makeCloth(base, views = null, say = () => {}) {
   // 側面の絵の前のふち（金のふちや胸の飾り）は、正面の絵にもある。横に引きのばされて二重に出ないよう、ふちの手前で折り返して使う
   const sideU = (u, v) => { if (!wrap) return u; const q = fit.side.span(v), l = fit.toward > 0 ? q : [1 - q[1], 1 - q[0]], w = l[1] - l[0], end = l[1] - w * 0.38; return clamp(u > end ? end - Math.min(u - end, w * 0.4) : u, l[0] + w * 0.03, l[1]); };
   const colorAt = ([x, y, z], [a, b, c], lining) => {
+    if (lining === 2) return extra.color([x, y, z], [a, b, c]);
     const v = clamp((top - y) / H, 0.002, 0.998), uf = uOf(fit.front, x, v, false), ub = fit.back ? uOf(fit.back, x, v, true) : uf;
     if (lining) { if (base === 'bcape' && c > 0.1) { if (!open) return pixel(X.front, uf, v); const [l, r] = fit.front.span(v), w = open(v), t = v < open.from || v > 0.86 ? 1 : clamp((Math.abs(uf - (l + r) / 2) / (w || 1) - 0.55) / 0.3, 0, 1), px = pixel(X.front, uf, v), tone = open.tone(v); return [0, 1, 2].map((k) => lerp(px[k], tone[k], t)).concat(255); } // 絵に写っている裏地はそのまま。前の布にかくれる所は、同じ高さの裏地の色でうめる
        return pixel(c > 0 ? softB : softF, c > 0 && back ? ub : uf, v).map((e, k) => (k < 3 ? e * 0.6 : e)); }
@@ -114,7 +117,7 @@ export function makeCloth(base, views = null, say = () => {}) {
     const q = [0, 1, 2].map((e) => [0, 1, 2].map((k) => positions[index[f + e] * 3 + k])), N = [0, 1, 2].map((e) => [0, 1, 2].map((k) => normals[(f + e) * 3 + k])), t = [0, 1, 2].map((e) => [uvs[f * 2 + e * 2] * SIZE, (1 - uvs[f * 2 + e * 2 + 1]) * SIZE]);
     raster(t, SIZE, SIZE, (x, y, a, b, e) => { const o = y * SIZE + x; if (done[o]) return; done[o] = 1; const mix = (l) => [0, 1, 2].map((k) => a * l[0][k] + b * l[1][k] + e * l[2][k]), n = mix(N), l = Math.hypot(...n) || 1; image.set(colorAt(mix(q), n.map((k) => k / l), inner[f / 3]), o * 4); }, grow);
   }
-  spread(image, done); if (open) mesh.skip = inner; return { mesh, image, notes }; // skip：色の直しをしない面（裏地に、手前の布の柄をうつさないため）
+  spread(image, done); if (open) mesh.skip = inner.map((v) => (v === 1 ? 1 : 0)); return { mesh, image, notes }; // skip：色の直しをしない面（裏地に、手前の布の柄をうつさないため）
 }
 // 背中にたたんだフード：首の後ろを回る、三日月形のふくらみ
 function hood(P, quad) {

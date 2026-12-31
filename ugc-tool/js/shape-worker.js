@@ -10,6 +10,7 @@ import { cornerNormals } from './normals.js';
 import { repair, spots } from './refine.js';
 import { makeHat } from './hull.js';
 import { splitHead } from './head.js';
+import { makeMantle, ready } from './mantle.js';
 import { makeBoard, faceOnly } from './shield.js';
 import { makeBrooch } from './brooch.js';
 import { makeCloth } from './cloth.js';
@@ -67,6 +68,10 @@ async function makeHead(views, say) {
   const m = await makeHat(use, say, { cut }), rate = (q, prior) => score(pose(q), q.image, use, 512, prior); m.rate = rate(m); const best = await polish(m, use, say, rate, [], pose);
   for (const x of [...best.rate.list, ...(best.fix?.left || [])]) x.id = flip(x.id); best.used = use; best.swap = cut.turn; best.notes = [...best.notes, '顔が描かれていたので、顔は作らず、ゲームのキャラクターの顔が見えるように空けました。']; best.info = { cut: 'face' }; return best;
 }
+// 肩。布から飛び出した飾り（肩当て・とげ・羽など）があれば、布と飾りに分けて作る。無ければ、これまでどおり
+async function makeShoulder(base, views, say) {
+  await ready(); return makeWorn((v, f) => { const one = makeCloth(base, v, f), two = makeMantle(base, v, f); if (!two) return one; const near = (m) => { const l = score(pose(m), m.image, v, 512, null, 200).list.filter((x) => x.id === 'front' || x.id === 'back'); return l.reduce((t, x) => t + x.shape, 0) / l.length; }; return near(two) >= near(one) - 0.015 ? { ...two, info: { cut: 'mantle' } } : one; }, views, say, true);
+}
 // 背中。正面の絵は、背負ったとき後ろから見える面（−Z）
 const turn = (A) => { const o = new Float32Array(A.length); for (let i = 0; i < A.length; i += 3) { o[i] = -A[i + 2]; o[i + 1] = A[i + 1]; o[i + 2] = A[i]; } return o; }, behind = ({ mesh }) => ({ ...mesh, positions: turn(mesh.positions), normals: turn(mesh.normals) });
 function makeCarried(base, views, say) {
@@ -117,7 +122,7 @@ onmessage = async ({ data: { template, views, redo, mold, base, n, from, tune, f
     if (mold) { const image = kept.paint(kept.mesh, base, mold); if (kept.over) kept.over(image); postMessage({ painted: image, n }, [image.buffer]); return; }
     if (redo) { const keep = keepOf(from); redo.normals ||= cornerNormals(redo.positions, redo.index, keep ? undefined : 0.6); // 色を直すときに、面の向きを使う
       if (tune?.hand !== undefined) views = lineUp(template, views, tune.hand) || views; kept = { ...(await makeShape(keep?.template || template, tune?.face ? faceOnly(views) : views, undefined, redo, false, keep, tune)), mesh: redo }; if (fixed || marks.length) kept.over = again(kept.paint(redo), redo, views, fixed || 0, marks); postMessage({ ready: true }); return; }
-    const say = (step, fix) => postMessage({ step, fix }), keep = keepOf(base); const made = brooch ? await makeFlat(views, say, brooch) : isGarment(base) ? (garmentSlot(base) === 'body' ? await makeTop(base, views, say) : await makeBottom(base, views, say)) : isCloth(base) ? await makeWorn((v, f) => makeCloth(base, v, f), views, say, true) : isBack(base) ? await makeCarried(base, views, say) : isHat(base) ? await makeHead(views, say) : keep ? await makeWeapon(base, template, views, say, keep) : await makeShape(keep?.template || template, views, say, null, GEAR.has(base), keep); let { mesh } = made; const { image, notes } = made;
+    const say = (step, fix) => postMessage({ step, fix }), keep = keepOf(base); const made = brooch ? await makeFlat(views, say, brooch) : isGarment(base) ? (garmentSlot(base) === 'body' ? await makeTop(base, views, say) : await makeBottom(base, views, say)) : isCloth(base) ? await makeShoulder(base, views, say) : isBack(base) ? await makeCarried(base, views, say) : isHat(base) ? await makeHead(views, say) : keep ? await makeWeapon(base, template, views, say, keep) : await makeShape(keep?.template || template, views, say, null, GEAR.has(base), keep); let { mesh } = made; const { image, notes } = made;
     if (isHat(base)) mesh = made.seat ? { ...mesh, seat: made.seat } : settle(mesh, base); else if (GEAR.has(base) && !isCloth(base) && !isBack(base) && !isGarment(base)) { if (!made.kept && !views.left && !views.right) for (let i = 0; i < mesh.positions.length; i += 3) if (mesh.positions[i] < 0) mesh.positions[i] *= 0.35; mesh = toRaw(mesh, base); } // 盾の裏は、平らに近づける
     const r = { mesh, image, notes, why: made.rate?.shape > 0.85 ? [] : made.why || [], tilt: made.tilt || null, kept: made.kept ?? true, tune: made.tune || null, cut: made.info?.cut ?? made.info?.three, fixed: made.fixed || 0, swap: !!made.swap, fix: made.fix || null, rate: made.rate && { shape: made.rate.shape, color: made.rate.color, list: made.rate.list.map(({ id, shape, color }) => ({ id, shape, color })) }, apart: !brooch && !isGarment(base) && !(made.rate?.shape > 0.85) && await apart(base, views.front) };
     const own = brooch ? { front: made.front, ...(made.back ? { back: made.back } : {}), ...(views.left ? { left: views.left } : {}), ...(views.right ? { right: views.right } : {}) } : made.used || views; postMessage({ done: r });
