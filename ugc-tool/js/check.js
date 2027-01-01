@@ -1,6 +1,7 @@
 // 画像と見くらべる画面。左に参照画像、右に取り込み後を同じ向きで並べ、崩れた所を囲んで直す（直す計算は touch.js）
 //   openCheck({ $, dlg, show, worker, names, head, foot, no, yes, solid, marks })
 //   names：向きの呼び名　solid(mesh)：立体で見せる形　marks：前に囲んだ所（作り直したとき、同じ所を直し直す）
+//   goal：完成イメージの絵。あれば「回して見る」の左に出す
 //   raise：「盛り上げる」も選べるようにする（画像から作った小物だけ）
 //   yes({ mesh, image, rate, marks })　no()：やめたとき
 import { compare } from './viewer.js';
@@ -8,7 +9,7 @@ import { EDGE } from './touch.js';
 const KINDS = [['auto', 'おまかせ'], ['color', '色・模様'], ['shape', '輪郭'], ['bump', 'でこぼこ']], RAISE = ['raise', '盛り上げる'];
 const toCanvas = ({ width, height, data }) => { const c = document.createElement('canvas'); c.width = width; c.height = height; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0); return c; };
 
-export async function openCheck({ $, dlg, show, worker, names, head = '', rate: drawRate, no, yes, solid = async (m) => m, from, marks: old = [], raise = false }) {
+export async function openCheck({ $, dlg, show, worker, names, head = '', rate: drawRate, no, yes, solid = async (m) => m, from, marks: old = [], raise = false, goal = null }) {
   let now = null, view = '', part = 0, mode = 'see', loop = [], drawing = false, busy = false, say = '', stop = () => {}, over = false; const marks = [], pics = new Map();
   const ask = (msg) => new Promise((ok, ng) => { worker.onerror = (e) => { e.preventDefault(); ng(new Error('この端末では処理できませんでした。')); }; worker.onmessage = ({ data: d }) => { if (d.error) ng(new Error(d.error)); else if (d.checked) ok(d.checked); }; worker.postMessage(msg); });
   const take = (c) => { now = c; for (const [k, s] of Object.entries(c.shots)) { if (!pics.has(k)) pics.set(k, toCanvas(s.pic)); s.canvas = toCanvas(s); } };
@@ -41,7 +42,7 @@ export async function openCheck({ $, dlg, show, worker, names, head = '', rate: 
     $('#ckKinds').innerHTML = mode === 'fix' && loop.length > 2 && !busy ? [...KINDS, ...(raise && ['front', 'back'].includes(view) ? [RAISE] : [])].map(([k, n], i) => `<button class="btn ${i ? 'small' : 'main'}" data-ckkind="${k}">${n}</button>`).join('') : ''; $('#ckRate').innerHTML = mode === 'see' && drawRate ? drawRate(now.rate, marks.length) : '';
     $('#ckNo').textContent = mode === 'fix' ? '囲むのをやめる' : now.back ? '1つ前に戻す' : 'やめる'; $('#ckFix').textContent = marks.length ? '続けて修正する' : '修正する'; $('#ckFix').hidden = mode === 'fix'; for (const id of ['#ckNo', '#ckFix', '#ckYes']) $(id).disabled = busy; $('#ckYes').hidden = mode === 'fix';
     stop(); stop = () => {}; const box = $('#ckSolid'); box.hidden = !!s; side[1].hidden = !s; if (s) return paint();
-    const g = side[0], r = g.parentElement.getBoundingClientRect(), p = pics.get(now.ids[0]), k = Math.min(r.width / p.width, r.height / p.height) * 0.9; g.width = r.width * 2; g.height = r.height * 2; const x = g.getContext('2d'); x.scale(2, 2); x.drawImage(p, (r.width - p.width * k) / 2, (r.height - p.height * k) / 2, p.width * k, p.height * k);
+    const g = side[0], r = g.parentElement.getBoundingClientRect(), p = goal || pics.get(now.ids[0]), k = Math.min(r.width / p.width, r.height / p.height) * 0.9; g.width = r.width * 2; g.height = r.height * 2; const x = g.getContext('2d'); x.scale(2, 2); x.drawImage(p, (r.width - p.width * k) / 2, (r.height - p.height * k) / 2, p.width * k, p.height * k);
     const mine = now, mesh = await solid(now.mesh); if (over || mine !== now || view !== 'solid') return; box.replaceChildren(); try { stop = compare(null, box, { mesh, rich: now.image, from }); } catch (e) { console.error(e); }
   }
   // 囲む。画面を離れても続くように、押した指を捕まえておく
