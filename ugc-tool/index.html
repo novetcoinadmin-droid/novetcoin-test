@@ -17,7 +17,13 @@
     <div>
       <h1>自分だけの装備を<wbr>創造しよう。</h1>
       <p class="lead"><b>UGC</b>は「<b>U</b>ser <b>G</b>enerated <b>C</b>ontent（ユーザー・ジェネレーテッド・コンテンツ）」の頭文字で、<b>ユーザーが自分で作ったもの</b>という意味です。元素騎士では、自分で作った装備のことです。</p>
-      <div class="links"><a class="btn main" href="editor.html">作りはじめる</a><a class="btn" href="editor.html?template=sword">剣で試してみる</a></div>
+      <div class="links"><a class="btn main" href="editor.html">作りはじめる</a><a class="btn" id="mybox" href="editor.html?folder=1">自分のボックスを作る</a></div>
+      <ul class="boxnote">
+        <li>任意のIDとPWで、自分のボックスを作れます。</li>
+        <li>自分のボックスを作ると、編集中の装備、完成した装備の情報が保存できます。</li>
+        <li>30日更新のない装備は、削除されます。</li>
+        <li>書き出しまで行うと、装備の形が共有ライブラリに自動で公開されます（付けたアクセサリーの形も含みます）。「公開しない」を選ぶと、公開されません。</li>
+      </ul>
     </div>
     <div class="view" id="view"></div>
   </section>
@@ -77,6 +83,10 @@
   import { SERVICES, MAKER_URL } from './js/data.js';
   import { startRain } from './js/rain.js';
   import { createViewer } from './js/viewer.js';
+  import { login } from './js/net.js';
+  // ログインしている端末では「開く」、まだなら「作る」。戻るボタンで戻ったときや、別のタブでログインしたときも合わせる
+  const mybox = () => { document.getElementById('mybox').textContent = login() ? '自分のボックスを開く' : '自分のボックスを作る'; };
+  mybox(); addEventListener('pageshow', mybox); addEventListener('storage', mybox);
   startRain(document.getElementById('bg')); document.getElementById('maker').href = MAKER_URL;
   document.getElementById('services').innerHTML = SERVICES.map(([n, u]) => `<a class="btn" href="${u}" target="_blank" rel="noopener">${n}</a>`).join('');
   const item = (asset, weapon) => ({ asset, weapon, tint: '#ffffff', t: [0, 0, 0], r: [0, 0, 0], s: 1, visible: true });
