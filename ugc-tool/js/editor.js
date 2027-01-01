@@ -144,7 +144,7 @@ function drawPanel() {
   const shape = it.fit ? `${bends}${fitPanel(it, s)}` : it.tune ? `${bends}${tunePanel(it, s)}` : s.wear ? `${bends}<p class="note">素体の${s.id === 'body' ? '上の服' : '下の服'}と入れ替わっています。体と一緒に動くように、大きさと位置は決まっています。</p><div class="acts"><button class="btn small" data-act="del">この服をやめて、元の白い服に戻す</button></div>` : `${s.weapons ? `<label class="row" style="grid-template-columns:5.4em 1fr"><span>武器の種類</span><select id="weapon">${s.weapons.map(([v, n]) => `<option value="${v}" ${it.weapon === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
     ${canDodge(s.id) ? `<h3>腕をよける</h3>${it.dodge ? `<label class="row"><span>下げる深さ</span><input type="range" data-dodge min="0" max="2" step="0.05" value="${it.dodge.gap}"><output>${it.dodge.gap.toFixed(2)}</output></label><button class="btn small" id="undodge">よけるのをやめる</button>` : '<button class="btn lasso" id="dodge">腕の後ろによける</button><p class="note">二の腕から拳までにかぶる所を、腕の後ろへ下げます。肩とえりは、そのまま残ります。</p>'}` : ''}
     <h3>大きさ</h3>${range('全体', 's', null, 0.3, 2.5, 0.01)}${sizesOf(it).map(([n, i]) => range(n, 'k', i, 0.3, 3, 0.01)).join('')}
-    <h3>位置</h3>${MOVE.map(([n, i]) => range(n, 't', i, -5, 5, 0.05)).join('')}
+    <h3>位置</h3>${MOVE.map(([n, i]) => range(n, 't', i, -15, 15, 0.05)).join('')}
     <h3>向き</h3>${TURN.map(([n, i]) => range(n, 'r', i, -180, 180, 1)).join('')}
     <div class="acts">
       ${canFlip(it.dodge?.from || it.asset) ? `<button class="btn small" data-act="flip">${s.weapons ? '持つ向きを逆にする' : '前後を逆にする'}</button>` : ''}<button class="btn small" data-act="mirror">左右を反転</button><button class="btn small" data-act="reset">形と位置を最初に戻す</button><button class="btn small" data-act="del">この装備を外す</button>
@@ -326,7 +326,7 @@ const UNDER = [['#e4e7ee', '白'], ['#8b919d', '灰'], ['#23252e', '黒'], ['#2a
 const FITS = { body: [['大きさ', [['横幅', 'w', 0.5, 2], ['高さ', 'h', 0.5, 2], ['奥行き', 'd', 0.5, 2]]], ['腕', [['腕の角度', 'ang', -45, 45, 1], ['腕の長さ', 'len', 0.4, 2], ['腕の太さ', 'fat', 0.4, 2.5]]], ['位置', [['上下', 'y', -2, 2], ['前後', 'z', -2, 2]]]],
   leg: [['大きさ', [['横幅', 'w', 0.5, 2], ['高さ', 'h', 0.5, 2], ['奥行き', 'd', 0.5, 2]]], ['位置', [['上下', 'y', -2, 2], ['前後', 'z', -2, 2], ['脚の間', 'gap', -0.5, 0.8]]]] };
 // 形をそのまま着せたとき：大きさも位置も、手で直す
-const KEEPS = [['大きさ', [['全体', 's', 0.2, 3], ['横幅', 'w', 0.3, 3], ['高さ', 'h', 0.3, 3], ['奥行き', 'd', 0.3, 3]]], ['位置', [['上下', 'y', -6, 6, 0.05], ['前後', 'z', -5, 5, 0.05]]]];
+const KEEPS = [['大きさ', [['全体', 's', 0.2, 3], ['横幅', 'w', 0.3, 3], ['高さ', 'h', 0.3, 3], ['奥行き', 'd', 0.3, 3]]], ['位置', [['上下', 'y', -12, 12, 0.05], ['前後', 'z', -15, 15, 0.05]]]];
 const PLACE = (keep, id) => `<h3>形の置き方</h3><span class="seg wide" role="group" aria-label="形の置き方">${[['1', '形をそのまま'], ['', '体に合わせる']].map(([k, n]) => `<button data-place="${k}" aria-pressed="${keep === !!k}">${n}</button>`).join('')}</span><p class="note">${keep ? `${id === 'body' ? '手' : '脚やくつ'}の付いていない服は、「体に合わせる」にすると、足りない所を無地でおおいます。` : '体の線に沿わせて、足りない所を無地でおおいます。もとの形の特徴は弱くなります。'}</p>`;
 const MOVE_AS = { body: [['', '体と一緒に動く'], ['solid', 'かたまりで動く']], leg: [['pants', 'ズボン'], ['skirt', 'スカート'], ['solid', 'かたまりで動く']] };
 function keepPanel(it, s) {
