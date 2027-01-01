@@ -326,7 +326,7 @@ const UNDER = [['#e4e7ee', '白'], ['#8b919d', '灰'], ['#23252e', '黒'], ['#2a
 const FITS = { body: [['大きさ', [['横幅', 'w', 0.5, 2], ['高さ', 'h', 0.5, 2], ['奥行き', 'd', 0.5, 2]]], ['腕', [['腕の角度', 'ang', -45, 45, 1], ['腕の長さ', 'len', 0.4, 2], ['腕の太さ', 'fat', 0.4, 2.5]]], ['位置', [['上下', 'y', -2, 2], ['前後', 'z', -2, 2]]]],
   leg: [['大きさ', [['横幅', 'w', 0.5, 2], ['高さ', 'h', 0.5, 2], ['奥行き', 'd', 0.5, 2]]], ['位置', [['上下', 'y', -2, 2], ['前後', 'z', -2, 2], ['脚の間', 'gap', -0.5, 0.8]]]] };
 // 形をそのまま着せたとき：大きさも位置も、手で直す
-const KEEPS = [['大きさ', [['全体', 's', 0.2, 3], ['横幅', 'w', 0.3, 3], ['高さ', 'h', 0.3, 3], ['奥行き', 'd', 0.3, 3]]], ['位置', [['上下', 'y', -12, 12, 0.05], ['前後', 'z', -15, 15, 0.05]]]];
+const KEEPS = [['大きさ', [['全体', 's', 0.2, 3], ['横幅', 'w', 0.3, 3], ['高さ', 'h', 0.3, 3], ['奥行き', 'd', 0.3, 3]]], ['位置', [['左右', 'x', -15, 15, 0.05], ['上下', 'y', -12, 12, 0.05], ['前後', 'z', -15, 15, 0.05]]]];
 const PLACE = (keep, id) => `<h3>形の置き方</h3><span class="seg wide" role="group" aria-label="形の置き方">${[['1', '形をそのまま'], ['', '体に合わせる']].map(([k, n]) => `<button data-place="${k}" aria-pressed="${keep === !!k}">${n}</button>`).join('')}</span><p class="note">${keep ? `${id === 'body' ? '手' : '脚やくつ'}の付いていない服は、「体に合わせる」にすると、足りない所を無地でおおいます。` : '体の線に沿わせて、足りない所を無地でおおいます。もとの形の特徴は弱くなります。'}</p>`;
 const MOVE_AS = { body: [['', '体と一緒に動く'], ['solid', 'かたまりで動く']], leg: [['pants', 'ズボン'], ['skirt', 'スカート'], ['solid', 'かたまりで動く']] };
 function keepPanel(it, s) {
@@ -338,8 +338,8 @@ function keepPanel(it, s) {
 }
 // 足：ズボン・スカートではない装備の手順。体から大きく離したら、ガイドがオフでも知らせる
 const solidTip = (it) => { const k = it.fit.kind === 'solid', T = TIPS.solid; return (guideOn() ? `<div class="order"><b>${T.title}</b><small>${T.what}</small><ol>${T.steps.map((x, i) => `<li class="${k && !i ? 'ok' : i === (k ? 1 : 0) ? 'now' : ''}"><span>${x}</span></li>`).join('')}</ol><p>${k ? T.after : T.before}</p></div>` : ''); };
-function drawSolid() { const b = $('#solidTip'), it = item(); if (!b || !it?.fit) return; const far = it.fit.kind !== 'solid' && Math.abs(it.fit.hand.z || 0) > 2.5; b.innerHTML = solidTip(it); $('#solidFar').innerHTML = far ? `<p class="warn" role="alert">${TIPS.solid.far}</p>` : ''; $('[data-kind=solid]', panel)?.classList.toggle('blink', far && guideOn()); }
-const fitShow = (k, v) => (k === 'ang' ? fmt.r(v) : 'yz'.includes(k) || k === 'gap' ? (v > 0 ? '+' : '') + Number(v).toFixed(2) : pct(v));
+function drawSolid() { const b = $('#solidTip'), it = item(); if (!b || !it?.fit) return; const far = it.fit.kind !== 'solid' && Math.hypot(it.fit.hand.x || 0, it.fit.hand.z || 0) > 2.5; b.innerHTML = solidTip(it); $('#solidFar').innerHTML = far ? `<p class="warn" role="alert">${TIPS.solid.far}</p>` : ''; $('[data-kind=solid]', panel)?.classList.toggle('blink', far && guideOn()); }
+const fitShow = (k, v) => (k === 'ang' ? fmt.r(v) : 'xyz'.includes(k) || k === 'gap' ? (v > 0 ? '+' : '') + Number(v).toFixed(2) : pct(v));
 function fitPanel(it, s) {
   if (it.fit.hand?.keep) return keepPanel(it, s);
   const h = { ...FIT, ...it.fit.hand }, row = ([n, k, a, b, st = 0.01]) => `<label class="row"><span>${n}</span><input type="range" data-fit="${k}" min="${a}" max="${b}" step="${st}" value="${h[k]}"><output>${fitShow(k, h[k])}</output></label>`;
@@ -409,7 +409,7 @@ panel.addEventListener('click', async (e) => {
   const bd = e.target.closest('[data-bend]'), kd = e.target.closest('[data-kind]'), un = e.target.closest('[data-under]');
   if (bd) { posing = bd.dataset.bend; $$('[data-bend]', panel).forEach((b) => b.setAttribute('aria-pressed', b === bd)); return refresh(); }
   const pl = e.target.closest('[data-place]'); if (pl) return !!pl.dataset.place === !!item().fit.hand?.keep ? 0 : refitted((f) => { f.hand = { ...(pl.dataset.place ? { keep: true } : {}), turn: f.hand?.turn }; }).then(() => { if (state.slot === 'leg' && item()?.fit) { item().type = { pants: 'ズボン', skirt: 'スカート' }[item().fit.kind]; refresh(); } });
-  if (kd && item().fit.hand?.keep) return refitted((f) => { const { s: _s, w: _w, h: _h, d: _d, y: _y, z: _z, ...rest } = f.hand; f.hand = { ...rest, kind: kd.dataset.kind }; }); // 動き方を変えると置き場所も変わるので、大きさと位置は最初に戻す
+  if (kd && item().fit.hand?.keep) return refitted((f) => { const { s: _s, w: _w, h: _h, d: _d, x: _x, y: _y, z: _z, ...rest } = f.hand; f.hand = { ...rest, kind: kd.dataset.kind }; }); // 動き方を変えると置き場所も変わるので、大きさと位置は最初に戻す
   if (kd) return refitted((f) => { f.hand = { ...f.hand, kind: kd.dataset.kind }; item().type = kd.dataset.kind === 'pants' ? 'ズボン' : 'スカート'; });
   if (un) return refitted((f) => { f.color = un.dataset.under; });
   if (e.target.id === 'fitTurn') return refitted((f) => { f.hand = { ...f.hand, turn: ((f.hand.turn || 0) + 1) % 4 }; });

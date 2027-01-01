@@ -186,7 +186,7 @@ function lining(slot, cloth, I, room, kind) {
 // ---------- 形をそのまま着せる ----------
 // 読み込んだ形の特徴を最優先にする。体の線に沿わせず、縦横の割合も変えない。置く大きさは1つの倍率だけで、あとは手で直す
 // kind：'solid'＝ひとかたまりで動く（着ぐるみ・乗り物など）、それ以外＝腕や脚が体と一緒に動く
-export const KEEP = { ...FIT, keep: true, s: 1 };
+export const KEEP = { ...FIT, keep: true, s: 1, x: 0 };
 const turnBy = (p, axis, a) => { const c = Math.cos(a), s = Math.sin(a), x = cross(axis, p), t = dot(axis, p) * (1 - c); return p.map((v, k) => v * c + x[k] * s + axis[k] * t); };
 function keepFit(P, all, slot, o) {
   const n = P.length / 3, body = slot === 'body', out = [], bi = [], bw = [], add = (w) => { for (const [b, g] of w) { bi.push(b); bw.push(g); } }, sx = o.s * o.w, sy = o.s * o.h, sz = o.s * o.d, faces = Array.from({ length: all.length / 3 }, (_, f) => f);
@@ -195,11 +195,11 @@ function keepFit(P, all, slot, o) {
   if (!a) { // 床に置く。まん中は体のまん中
     const lo = [Infinity, Infinity, Infinity], hi = lo.map((x) => -x); P.forEach((x, i) => { lo[i % 3] = Math.min(lo[i % 3], x); hi[i % 3] = Math.max(hi[i % 3], x); });
     const L = hi.map((x, i) => x - lo[i]), y0 = lo[1], k = Math.min((body ? 14 : 7) / L[1], 19 / Math.max(...L), 29 / (L[0] + L[1] + L[2])); // 体をなるべくおおえるように、公式規格に入るいちばん大きい所から始める
-    for (let v = 0; v < n; v += 1) { out.push(P[v * 3] * k * sx, (P[v * 3 + 1] - y0) * k * sy + o.y, P[v * 3 + 2] * k * sz + o.z); add(pack([body ? 'root' : 'waist', 1])); }
+    for (let v = 0; v < n; v += 1) { out.push(P[v * 3] * k * sx + o.x, (P[v * 3 + 1] - y0) * k * sy + o.y, P[v * 3 + 2] * k * sz + o.z); add(pack([body ? 'root' : 'waist', 1])); }
     return { faces, positions: out, bi, bw, kind: 'solid' };
   }
   if (!body) { // 足先まである形は床に立たせる。無い形は、腰からつるす
-    const k = a.full ? 6.95 / (a.y1 - a.S.y0) : 1.28 / a.half; for (let v = 0; v < n; v += 1) out.push(P[v * 3] * k * sx, (a.full ? (P[v * 3 + 1] - a.S.y0) * k * sy : 6.95 + (P[v * 3 + 1] - a.y1) * k * sy) + o.y, (P[v * 3 + 2] - a.Z.mid) * k * sz + o.z);
+    const k = a.full ? 6.95 / (a.y1 - a.S.y0) : 1.28 / a.half; for (let v = 0; v < n; v += 1) out.push(P[v * 3] * k * sx + o.x, (a.full ? (P[v * 3 + 1] - a.S.y0) * k * sy : 6.95 + (P[v * 3 + 1] - a.y1) * k * sy) + o.y, (P[v * 3 + 2] - a.Z.mid) * k * sz + o.z);
     return { faces: a.faces, positions: out, bi: a.bi, bw: a.bw, kind: a.kind }; // 左右の脚の間に渡った面は、動かすと膜になるので省く
   }
   // 腕があれば、付け根から向きだけを真横へ回す（太さと長さは変えない）
@@ -207,7 +207,7 @@ function keepFit(P, all, slot, o) {
   const spin = Object.fromEntries(Object.entries(a.arms).map(([s, A]) => { const to = [Number(s), 0, 0], c = cross(A.d, to), l = Math.hypot(...c); return [s, { J: A.J, axis: l > 1e-6 ? c.map((x) => x / l) : [0, 0, 1], ang: Math.atan2(l, dot(A.d, to)) }]; }));
   for (let v = 0; v < n; v += 1) {
     let p = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]; const s = p[0] >= 0 ? 1 : -1, A = spin[s], al = A ? a.arm[v] : 0; if (al > 0) { p = turnBy(sub(p, A.J), A.axis, A.ang * al); p = turnBy(p, [0, 0, 1], (s * o.ang * Math.PI) / 180 * al).map((x, i) => x + A.J[i]); }
-    const q = [p[0] * k * sx, Y + (p[1] - y0) * k * sy + o.y, (p[2] - a.Z.mid) * k * sz + o.z]; out.push(...q);
+    const q = [p[0] * k * sx, Y + (p[1] - y0) * k * sy + o.y, (p[2] - a.Z.mid) * k * sz + o.z]; out.push(q[0] + o.x, q[1], q[2]);
     add(blendW(W.hem(q), W.arm([s * Math.max(1.5, Math.abs(q[0])), q[1], q[2]]), al * soft(Math.abs(q[0]), 0.8, 1.5)));
   }
   // 袖とすそが1枚につながっていて、腕を広げると大きく伸びる面だけを省く
