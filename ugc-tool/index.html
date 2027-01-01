@@ -9,19 +9,41 @@
 <link rel="stylesheet" href="app.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 </head>
-<body>
+<body class="home">
+<div id="bg" aria-hidden="true"></div>
 <header class="top"><a class="name" href="index.html">UGC制作</a><span class="mock">開発中</span><span class="gap"></span><a class="btn small" href="editor.html?folder=1" aria-label="自分のボックスを開く"><span class="wide">自分の</span>ボックス<span class="wide">を開く</span></a><a class="btn small" href="library.html">共有ライブラリ</a></header>
 <main class="page">
   <section class="hero">
     <div>
-      <h1>元素騎士の装備を、ブラウザで作ろう</h1>
-      <p class="lead">3Dを作ったことがなくても大丈夫。形を選んで、装備して、画像を貼るだけ。PCでもスマホでも使えます。</p>
+      <h1>自分だけの装備を<wbr>創造しよう。</h1>
+      <p class="lead"><b>UGC</b>は「<b>U</b>ser <b>G</b>enerated <b>C</b>ontent（ユーザー・ジェネレーテッド・コンテンツ）」の頭文字で、<b>ユーザーが自分で作ったもの</b>という意味です。元素騎士では、自分で作った装備のことです。</p>
       <div class="links"><a class="btn main" href="editor.html">作りはじめる</a><a class="btn" href="editor.html?template=sword">剣で試してみる</a></div>
     </div>
     <div class="view" id="view"></div>
   </section>
-  <section>
-    <h2>できあがるまで</h2>
+  <section class="sheet">
+    <h2>UGCの簡単な手順</h2>
+    <ol class="road">
+      <li class="here"><b>元素メーカー用の装備ファイルを作る</b><small>ドリペディアが支援するのは、ここです</small></li>
+      <li><b><a id="maker" target="_blank" rel="noopener">元素メーカー（UGCモデルプレビュー）</a>を開く</b></li>
+      <li><b>作ったファイルを読み込む</b></li>
+      <li><b>動作・位置・見た目を確認する</b></li>
+      <li><b>装備情報を入力する</b><small>名前、装備の説明など</small></li>
+      <li><b>エフェクトを付けたい場合は、設定する</b><small>設定はAIで作って、読み込ませることもできます</small></li>
+      <li><b>ZIPファイルを出力する</b></li>
+      <li><b>元素メーカー（UGCデータ）を開く</b></li>
+      <li><b>データ登録に進み、ZIPファイルをアップロードする</b></li>
+      <li><b>前審査を実施する</b><small>ウォレットに接続し、5 USDTを支払う必要があります</small></li>
+      <li><b>審査が終わったら、NFT化に進む</b><small>※NFT化を進める中で、25ドルの手数料や粘土が必要になります</small></li>
+    </ol>
+  </section>
+  <section class="sheet help">
+    <h2>ドリペディアのUGC制作支援</h2>
+    <p>ドリペディアのUGC制作支援では、<b>最初の装備データを作る部分の支援</b>ができます。</p>
+    <p>3Dを作ったことがなくても大丈夫。形を選んで、装備して、画像を貼るだけ。PCでもスマホでも使えます。</p>
+  </section>
+  <section class="sheet">
+    <h2>装備データができあがるまで</h2>
     <ol class="flow">
       <li><h3>1. 形を選ぶ</h3><p>近い形を選んで3面図や5面図を入れると、その形が図に合わせて直ります。自分の3Dファイルも使えます。</p></li>
       <li><h3>2. 装備する</h3><p>選ぶとすぐ素体に付きます。回して見ながら、大きさと位置を直します。</p></li>
@@ -29,15 +51,15 @@
       <li><h3>4. 書き出す</h3><p>公式の規格に合ったファイルを保存して、元素メーカーで開きます。</p></li>
     </ol>
   </section>
-  <section>
+  <section class="sheet">
     <h2>作れる部位</h2>
     <p>頭・身体・足・右手・左手・肩・背中が作れます。顔は準備中です。</p>
   </section>
-  <section>
+  <section class="sheet">
     <h2>保存と公開</h2>
     <p>作っている途中の装備は、この端末の中だけにあります。「保存・開く」から、自分のボックス（IDとパスワード・20個まで・30日）や、端末のファイルに保存できます。書き出した装備の形は、「公開しない」を選ばなければ、共有ライブラリに公開されます。</p>
   </section>
-  <section>
+  <section class="sheet">
     <h2>3Dファイルを持っていないとき</h2>
     <p style="margin-bottom:10px">AIで3Dを作れるサイトがあります。GLB形式で保存して、編集画面で読み込んでください。</p>
     <div class="links" id="services"></div>
@@ -45,8 +67,10 @@
   </section>
 </main>
 <script type="module">
-  import { SERVICES } from './js/data.js';
+  import { SERVICES, MAKER_URL } from './js/data.js';
+  import { startRain } from './js/rain.js';
   import { createViewer } from './js/viewer.js';
+  startRain(document.getElementById('bg')); document.getElementById('maker').href = MAKER_URL;
   document.getElementById('services').innerHTML = SERVICES.map(([n, u]) => `<a class="btn" href="${u}" target="_blank" rel="noopener">${n}</a>`).join('');
   const item = (asset, weapon) => ({ asset, weapon, tint: '#ffffff', t: [0, 0, 0], r: [0, 0, 0], s: 1, visible: true });
   try { (await createViewer(document.getElementById('view'))).update({ sex: 'female', items: { rhand: item('sword', 'Sword'), lhand: item('shield', 'Shield'), head: { ...item('hat'), noHair: false }, shoulder: item('pauldron') } }); } catch (e) { console.error(e); document.getElementById('view').hidden = true; }
