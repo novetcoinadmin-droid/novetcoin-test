@@ -64,8 +64,12 @@ const PLAIN = '#bfc6d2'; // 共有ライブラリの形の、無地の色（真�
 const makeItem = (asset, name, slot, plain = false) => ({ asset, name, plain, tint: '#ffffff', stickers: [], t: [0, 0, 0], r: [0, 0, 0], s: 1, k: [1, 1, 1], mirror: false, visible: true, ...(BASICS.has(asset) ? { shape: { base: asset, views: {}, made: '', count: 3 } } : {}), step: BASICS.has(asset) ? 1 : 2, max: BASICS.has(asset) ? 1 : 2, weapon: asset === 'sword' && slotOf(slot).weapons ? 'Sword' : slotOf(slot).weapons?.[0][0] });
 // 共有ライブラリの形を土台にする装備。はじめに「画像を入れる」画面を出し、画像に合わせて形と絵を直す。own＝選んだままの形、base＝いちばん近い種類（画面の文と、図の向きのため）
 const LIKE = { head: 'bhat', shoulder: 'bcape', back: 'bpack', body: 'wshirt', leg: 'wgakupants' }, HANDS = { Sword: 'bsword', Dagger: 'bdagger', Staff: 'bstaff', Shield: 'bshield' };
-const likeOf = ({ slot, weapon, kind, type }) => (slotOf(slot).weapons ? (BASICS.has(kind) && !GEAR.has(kind) ? kind : HANDS[weapon] || 'bsword') : slot === 'back' && type === '羽' ? 'bwing' : LIKE[slot]);
-const fromShared = (asset, x) => { const it = Object.assign(makeItem(asset, x.name, x.slot, true), { weapon: x.weapon || undefined, kind: x.kind || '', type: typeOf(x), tint: PLAIN, step: 1, max: 1 }); it.shape = { own: asset, base: likeOf(it.weapon ? { ...x, weapon: it.weapon } : x), views: {}, made: '', count: 3 }; return it; };
+const likeOf = ({ slot, weapon, kind, type }) => (slotOf(slot).weapons ? (BASICS.has(kind) && !GEAR.has(kind) ? kind : HANDS[weapon] || 'bsword') : slot === 'back' ? { 羽: 'bwing', 傘: 'bstaff', '武器・盾': 'bshield', マント: 'bcape' }[type] || 'bpack' : LIKE[slot]);
+const fromShared = (asset, x) => { const it = Object.assign(makeItem(asset, x.name, x.slot, true), { weapon: x.weapon || undefined, kind: x.kind || '', type: typeOf(x), tint: PLAIN, step: 1, max: 1 }); return withShape(it, x.slot); };
+// 用意してある色つきの形（剣・盾・帽子など）と、前に読み込んで続きを開いた共有の形にも、画像を入れる画面を付ける
+const COLORED = { sword: 'bsword', katana: 'bsword', staff: 'bstaff', shield: 'bshield', wagasa: 'bstaff', hat: 'bhat', pauldron: 'bcape', wings: 'bwing' };
+function withShape(it, slot) { if (it && !it.shape && !it.fit) { const base = COLORED[it.asset] || (it.plain && /^m\d/.test(it.asset) && likeOf({ slot, weapon: it.weapon, kind: it.kind, type: it.type })); if (base) it.shape = { own: it.asset, base, ...(it.asset === 'pauldron' || it.type === '肩当て' ? { noun: '肩当て' } : {}), views: {}, made: '', count: 3 }; } return it; }
+const nounIn = (sh) => sh.noun || nounOf(sh.base), sayIn = (t, sh) => (sh?.noun ? speak(t, sh.base).replaceAll('布だけ', `${sh.noun}だけ`).replaceAll(nounOf(sh.base), sh.noun) : speak(t, sh?.base));
 // 髪の表示・非表示は、頭の装備を編集している間だけ出す
 function drawHair() { $('#reset').disabled = !Object.keys(state.items).length; const b = $('#hair'), it = state.slot === 'head' && state.items.head; b.hidden = !it || !!it.noHead; const w = $('#swapHead'); w.hidden = !it; if (it) w.textContent = it.noHead ? '元の頭に戻す' : '頭を装備と入れ替える'; if (it) b.textContent = it.noHair ? '髪を表示する' : '髪をかくす'; drawHairTip(b, it); const m = $('#base'); m.hidden = !(isWear(state.slot) && item()?.visible); m.textContent = state.withBase ? '素体をはずす' : '素体を表示する'; }
 // ガイドがオンのとき：頭の装備を付けたら、髪のボタンを点滅させて、すぐ上に案内を出す。ボタンか×を押すまで
@@ -127,7 +131,7 @@ function drawPanel() {
   if (acc.on) return acc.draw();
   if (tool?.type === 'mold' && item()) return moldPanel();
   if (tool?.type === 'lay' && item()) return layPanel();
-  const s = slotOf(state.slot), it = state.items[s.id], p = $('#panel');
+  const s = slotOf(state.slot), it = withShape(state.items[s.id], s.id), p = $('#panel');
   const step = stepOf(it), max = it ? it.max || 3 : 1;
   const bar = `<ol class="stepper">${['形を選ぶ', '装備する', 'テクスチャを<wbr>仕上げる', '書き出す'].map((n, i) => { const k = i + 1, can = k === 1 || k <= max || (k === 4 && max >= 3); return `<li><button data-step="${k}" ${can ? '' : 'disabled'} ${k === step ? 'aria-current="step"' : ''} class="${k < step ? 'past' : ''}"><i>${k}</i><span>${n}</span></button></li>`; }).join('')}</ol>`;
   if (step === 1 && it?.shape && !choosing) return shapePanel(it, s, bar);
@@ -138,8 +142,8 @@ function drawPanel() {
       p.innerHTML = `${bar}<h2>${s.name}：どうやって作りますか？</h2><div class="choices">${[canImg ? ['tpl', '画像から作る', '3面図や5面図の形にする'] : ['tpl', '形を選ぶ', '用意してある形から作る'], ['file', '3Dファイルを<wbr>読み込む', '持っているGLBファイルを使う'], ['shared', '共有ライブラリから<wbr>読み込む', 'みんなの形から作る'], ['service', 'AIで作れる<wbr>サイトを見る', '画像や文から3Dを作るサイト']].map(([w, n, say]) => { return `<button class="choice" data-way="${w}">${wayIcon(w)}<b>${n}</b><small>${say}</small></button>`; }).join('')}</div>${canImg ? `<button class="btn cutway" data-way="split">${wayIcon('split')}<span>画像から四面図を切り取る<small>画像から作るの補助です</small></span></button>` : ''}
         ${s.wear ? '<p class="note">選ぶと、素体の服と入れ替わります。やめると、元の白い服に戻ります。</p>' : ''}${it ? '<p class="note">今の装備は、新しい形を選ぶまでそのまま残ります。選んだあとでも「元に戻す」で戻せます。</p>' : ''}${back}`; return;
     }
-    p.innerHTML = `${bar}<button class="btn small" data-way="back4">← 選び方に戻る</button><h2>${s.name}：${canImg ? '画像から作る' : '形を選ぶ'}</h2><p class="note">${canImg ? `作りたい${s.id === 'body' ? '服' : s.id === 'leg' ? 'ズボンやスカート' : s.id === 'shoulder' ? 'マントやローブ' : s.id === 'back' ? '羽やリュック' : nounOf(list.find((t) => BASICS.has(t.id)).id)}に近い形を選びます。次の画面で、3面図か5面図を入れます。` : ''}${it ? '選んだ形に入れ替わります。「元に戻す」で戻せます。' : canImg ? '' : '選ぶと、すぐに装備されます。'}</p>
-      ${[[canImg ? '近い形を選ぶ' : '色なしの基本の形', list.filter((t) => t.plain)], [canImg ? '画像を使わず、色つきの形をそのまま使う' : '色つきの形', list.filter((t) => !t.plain)]].map(([h, l], i, all) => (l.length ? `${all.every((x) => x[1].length) ? `<h3>${h}</h3>` : ''}<div class="cards tpl">${l.map((t) => `<button class="card" data-t="${t.id}"><span class="pic" data-pic="${t.id}"></span><span class="txt"><b>${t.name}</b></span></button>`).join('')}</div>` : '')).join('')}${back}`;
+    p.innerHTML = `${bar}<button class="btn small" data-way="back4">← 選び方に戻る</button><h2>${s.name}：${canImg ? '画像から作る' : '形を選ぶ'}</h2><p class="note">${canImg ? `作りたい${s.id === 'body' ? '服' : s.id === 'leg' ? 'ズボンやスカート' : s.id === 'shoulder' ? 'マントやローブ' : s.id === 'back' ? '羽やリュック' : s.id === 'lhand' ? '盾や武器' : nounOf(list.find((t) => BASICS.has(t.id)).id)}に近い形を選びます。次の画面で、3面図か5面図を入れます。` : ''}${it ? '選んだ形に入れ替わります。「元に戻す」で戻せます。' : canImg ? '' : '選ぶと、すぐに装備されます。'}</p>
+      ${[[canImg ? '近い形を選ぶ' : '色なしの基本の形', list.filter((t) => t.plain)], [canImg ? '色つきの形から選ぶ' : '色つきの形', list.filter((t) => !t.plain)]].map(([h, l], i, all) => (l.length ? `${all.every((x) => x[1].length) ? `<h3>${h}</h3>` : ''}<div class="cards tpl">${l.map((t) => `<button class="card" data-t="${t.id}"><span class="pic" data-pic="${t.id}"></span><span class="txt"><b>${t.name}</b></span></button>`).join('')}</div>` : '')).join('')}${back}`;
     drawPics(p); return;
   }
   it.k ||= [1, 1, 1]; if (step === 2 && !s.wear) { pivot = null; finish(it, s.id).then((r) => { if (item() === it) pivot = baseOf(r.mesh, it); }); }
@@ -188,9 +192,9 @@ function shapePanel(it, s, bar) {
     <h3>参照画像（完成イメージ）</h3>${sh.ref ? `<div class="gone goal"><div class="view"><label class="vpic has" id="goalBox"><input type="file" id="goalIn" accept="image/*" aria-label="参照画像を選び直す"></label><span class="vact"><button class="btn small" id="goalDel" aria-label="参照画像を消す">消す</button></span></div></div>` : `<label class="btn bigpick" id="goalBox">参照画像を入れる<input type="file" id="goalIn" accept="image/*"></label>`}<p class="note">完成した姿の絵を1枚入れます。なくても作れます。形は下の${n}面図から作り、参照画像は、できた形との見くらべと、色を合わせるときに使います。</p>
     <span class="seg wide" role="group" aria-label="図の種類">${[3, 5].map((k) => `<button data-count="${k}" aria-pressed="${n === k}">${k}面図</button>`).join('')}</span>
     <p class="warn" id="shErr" role="alert" hidden></p>
-    <h3>入れた図（${have}／${n}）</h3><div class="views">${all.map((k) => { const { name, say } = VIEWS.find((x) => x.id === k), v = sh.views[k]; return `<div class="view"><b>${name}<small class="${k === 'front' ? 'must' : k === 'back' && sh.base === 'bcape' ? 'tip' : ''}">${k === 'front' ? '必要' : k === 'back' && sh.base === 'bcape' ? 'おすすめ' : 'あると正確'}</small></b><label class="vpic ${v ? 'has' : ''}" ${v ? `data-vpic="${k}"` : ''}><input type="file" data-view="${k}" accept="image/*" aria-label="${name}の画像を選ぶ（${speak(say, sh.base)}）">${v ? '' : `${viewPic(k, sh.base)}<span>＋</span>`}</label>${v ? `<span class="vact"><select data-swap="${k}" aria-label="${name}に入っている図の、本当の向き">${all.map((q) => `<option value="${q}" ${q === k ? 'selected' : ''}>${VIEWS.find((x) => x.id === q).name}</option>`).join('')}</select><button class="btn small" data-vfix="${k}">直す</button><button class="btn small" data-vdel="${k}" aria-label="${name}の画像を消す">消す</button></span>` : `<small>${speak(say, sh.base)}</small>`}</div>`; }).join('')}</div>
-    <p class="note vkey"><i></i>図の黄色い所が、${nounOf(sh.base)}の正面です。${have > 1 ? '向きがちがうときは、図の下で正しい向きを選ぶと入れ替わります。' : ''}</p>
-    <details class="more ask"><summary>図がないとき：AI（GPTやGemini、MuseAIなど）に描いてもらう</summary><ol class="how"><li>ボタンを押して、出てきた文をコピーする</li><li>AIに${nounOf(sh.base)}の絵を添付し、文を貼り付けて送る</li><li>できた図を保存して、上から入れる</li></ol><div class="links">${ids.map((k) => `<button class="btn small" data-ask="${k}">${VIEWS.find((x) => x.id === k).name}</button>`).join('')}</div><p class="note">1枚にまとまった四面図があるときは、向きごとに切り取ってから入れます。</p><button class="btn small" data-way="split">画像から四面図を切り取る</button></details>
+    <h3>入れた図（${have}／${n}）</h3><div class="views">${all.map((k) => { const { name, say } = VIEWS.find((x) => x.id === k), v = sh.views[k]; return `<div class="view"><b>${name}<small class="${k === 'front' ? 'must' : k === 'back' && sh.base === 'bcape' ? 'tip' : ''}">${k === 'front' ? '必要' : k === 'back' && sh.base === 'bcape' ? 'おすすめ' : 'あると正確'}</small></b><label class="vpic ${v ? 'has' : ''}" ${v ? `data-vpic="${k}"` : ''}><input type="file" data-view="${k}" accept="image/*" aria-label="${name}の画像を選ぶ（${sayIn(say, sh)}）">${v ? '' : `${viewPic(k, sh.base)}<span>＋</span>`}</label>${v ? `<span class="vact"><select data-swap="${k}" aria-label="${name}に入っている図の、本当の向き">${all.map((q) => `<option value="${q}" ${q === k ? 'selected' : ''}>${VIEWS.find((x) => x.id === q).name}</option>`).join('')}</select><button class="btn small" data-vfix="${k}">直す</button><button class="btn small" data-vdel="${k}" aria-label="${name}の画像を消す">消す</button></span>` : `<small>${sayIn(say, sh)}</small>`}</div>`; }).join('')}</div>
+    <p class="note vkey"><i></i>図の黄色い所が、${nounIn(sh)}の正面です。${have > 1 ? '向きがちがうときは、図の下で正しい向きを選ぶと入れ替わります。' : ''}</p>
+    <details class="more ask"><summary>図がないとき：AI（GPTやGemini、MuseAIなど）に描いてもらう</summary><ol class="how"><li>ボタンを押して、出てきた文をコピーする</li><li>AIに${nounIn(sh)}の絵を添付し、文を貼り付けて送る</li><li>できた図を保存して、上から入れる</li></ol><div class="links">${ids.map((k) => `<button class="btn small" data-ask="${k}">${VIEWS.find((x) => x.id === k).name}</button>`).join('')}</div><p class="note">1枚にまとまった四面図があるときは、向きごとに切り取ってから入れます。</p><button class="btn small" data-way="split">画像から四面図を切り取る</button></details>
     ${fresh && sh.rate ? `${rateBox(sh.rate, sh.fix)}<button class="btn lasso" id="recheck">画像と見くらべて、崩れた所を直す</button>` : ''}
     <div class="acts">${sh.made ? '<button class="btn small" id="unmake">基本の形に戻す</button>' : '<button class="btn small" data-step="2">画像を使わず、基本の形のまま進む</button>'}</div>
     <div class="next">${fresh ? '<button class="btn main" data-step="2">次へ：装備する</button>' : `<button class="btn ${sh.views.front ? 'main' : ''}" id="make" ${sh.views.front ? '' : 'disabled'}>${!sh.views.front ? '図を入れてください（正面は必要）' : sh.made ? 'もう一度、この画像の形にする' : 'この画像の形にする'}</button>`}</div>`;
@@ -401,9 +405,9 @@ panel.addEventListener('click', async (e) => {
   const ask = e.target.closest('[data-ask]')?.dataset.ask;
   if (e.target.id === 'goalDel') return samePlace(() => change(() => { const { ref, ...rest } = item().shape; item().shape = rest; }));
   if (e.target.id === 'useGoal') return takeRef(null, item().shape.ref);
-  if (ask) { const x = VIEWS.find((v) => v.id === ask); return askDialog({ ...x, ask: speak(x.ask, item().shape.base) }); }
+  if (ask) { const x = VIEWS.find((v) => v.id === ask); return askDialog({ ...x, ask: sayIn(x.ask, item().shape) }); }
   if (e.target.id === 'toWays') { if (tool) endTool(); choosing = true; picking = false; posing = ''; refresh(); drawPanel(); panel.scrollTop = 0; return; }
-  if (e.target.id === 'otherShape' && item()?.shape?.own) return open.shared();
+  if (e.target.id === 'otherShape' && item()?.shape?.own && !COLORED[item().shape.own]) return open.shared();
   if (e.target.id === 'otherShape') { choosing = picking = true; drawPanel(); panel.scrollTop = 0; return; }
   const count = e.target.closest('[data-count]')?.dataset.count; if (count) { item().shape = { ...item().shape, count: Number(count) }; refresh(); return samePlace(drawPanel); }
   if (fix) return fixView(fix.dataset.vfix);
@@ -436,8 +440,8 @@ panel.addEventListener('click', async (e) => {
   if (e.target.id === 'refOff') return change(() => { const { pal, ...rest } = item().look; item().look = rest; fins[state.slot] = 'ref'; });
   if (e.target.id === 'undodge') { change(() => undodge(item())); return toast('元の形に戻しました'); }
   if (e.target.id === 'recheck') return makeForm(true);
-  if (e.target.id === 'unmake') return change(() => { const it = item(); it.asset = it.shape.own || it.shape.base; if (it.shape.own) { it.plain = true; it.tint = PLAIN; } it.stickers = []; delete it.mold; delete it.dodge; delete it.fit; delete it.tune; it.shape = { ...it.shape, made: '', rate: undefined, tune: undefined, fixed: undefined, fix: undefined, marks: undefined }; });
-  if (tp) { const t = TEMPLATES.find((x) => x.id === tp.dataset.t); return put(t.id, t.name, state.slot, false, t.slots[state.slot]); }
+  if (e.target.id === 'unmake') return change(() => { const it = item(); it.asset = it.shape.own || it.shape.base; if (it.shape.own && !COLORED[it.shape.own]) { it.plain = true; it.tint = PLAIN; } it.stickers = []; delete it.mold; delete it.dodge; delete it.fit; delete it.tune; it.shape = { ...it.shape, made: '', rate: undefined, tune: undefined, fixed: undefined, fix: undefined, marks: undefined }; });
+  if (tp) { const t = TEMPLATES.find((x) => x.id === tp.dataset.t); const sl = state.slot, it = COLORED[t.id] && withShape(Object.assign(makeItem(t.id, t.name, sl), { weapon: t.slots[sl] || undefined, step: 1, max: 1 }), sl); return put(t.id, t.name, sl, false, t.slots[sl], undefined, undefined, it); }
   if (pk) { state.pick = Number(pk.dataset.pick); refresh(); drawPanel(); return; }
   if (e.target.closest('#relay')) return startLay(item().stickers[state.pick].img, state.pick); if (e.target.closest('#laySnap')) { snapLay(); return drawPanel(); } if (e.target.closest('#layGo')) return putLay(); if (e.target.closest('#layEnd')) return endTool();
   if (act?.startsWith('st')) return change(() => {
@@ -455,7 +459,7 @@ panel.addEventListener('click', async (e) => {
 });
 
 // ---------- 絵に合わせて形を変える ----------
-const shapeError = (t) => { const m = speak(t, item()?.shape?.base), el = $('#shErr'); if (el) { el.textContent = m; el.hidden = false; el.scrollIntoView({ block: 'nearest' }); } else toast(m); };
+const shapeError = (t) => { const m = sayIn(t, item()?.shape), el = $('#shErr'); if (el) { el.textContent = m; el.hidden = false; el.scrollIntoView({ block: 'nearest' }); } else toast(m); };
 async function pickView(kind, file) {
   if (!file) return; const it = item(), box = $(`[data-view="${kind}"]`)?.closest('.vpic'); box?.classList.add('busy');
   await new Promise((r) => setTimeout(r, 30)); // 「読み込み中」を先に見せる
@@ -489,7 +493,7 @@ function fixView(kind) {
 // 画像から作った服：「形はこれでいいですか？」→ はい → 元素騎士UGC用に処理して着せる
 // 選んだ形と画像が離れすぎているとき：無理に直さず、別の形か、外部サービスをすすめる
 const FAR = (why) => `<div class="warn" id="farBox"><b>選んだ形と、画像の形が、大きくちがいます。</b>${why?.length ? `（${why.join('・')}）` : ''}<br>直せる範囲をこえているので、きれいに仕上がらないことがあります。画像に近い形を選び直すか、外部サービスで作ってください。<div class="acts"><button class="btn small" id="farShape">別の形を選ぶ</button><button class="btn small" id="farService">外部サービスで作る</button></div></div>`;
-function bindFar() { if (!$('#farShape')) return; $('#farShape').onclick = () => { if (item()?.shape?.own) return open.shared(); dlg.close(); choosing = picking = true; state.items[state.slot].step = 1; refresh(); drawPanel(); panel.scrollTop = 0; }; $('#farService').onclick = () => { dlg.close(); open.service(); }; }
+function bindFar() { if (!$('#farShape')) return; $('#farShape').onclick = () => { if (item()?.shape?.own && !COLORED[item().shape.own]) return open.shared(); dlg.close(); choosing = picking = true; state.items[state.slot].step = 1; refresh(); drawPanel(); panel.scrollTop = 0; }; $('#farService').onclick = () => { dlg.close(); open.service(); }; }
 const colored = (it) => { if (it.shape.own) { it.plain = false; it.tint = '#ffffff'; } }; // 無地の形に、画像の絵が付いた
 // 作った形を、参照画像と並べて見せる。崩れた所は、囲んで直せる（check.js）
 const isHandShape = (base) => !GEAR.has(base); // 武器は、+X が正面
@@ -528,7 +532,7 @@ async function makeForm(again = false) { // again：前に囲んで直した所�
   let worker, fixing = null;
   try {
     const views = {}; for (const { id: k } of VIEWS) if (it.shape.views[k]) { const p = await viewPixels(it.shape.views[k]); views[k] = { width: p.width, height: p.height, data: p.data }; }
-    let own = null; if (it.shape.own) { const { mesh: m } = await loadAsset(it.shape.own), wear = isWear(slot) && await toRest(m, m); own = { positions: wear ? wear.positions : m.positions, index: m.index, slot, weapon: it.weapon === 'Gun' && !baseOf(m, it).tilt ? 'Staff' : it.weapon, ...(wear ? { bi: m.bi, bw: m.bw, cls: limbsOf(m, slot) } : {}) }; }
+    let own = null; if (it.shape.own) { const { mesh: m } = await assetOf({ ...it, asset: it.shape.own }, slot), wear = isWear(slot) && await toRest(m, m); own = { positions: wear ? wear.positions : m.positions, index: m.index, slot, weapon: it.weapon === 'Gun' && !baseOf(m, it).tilt ? 'Staff' : it.weapon, ...(wear ? { bi: m.bi, bw: m.bw, cls: limbsOf(m, slot) } : {}) }; }
     const r = await new Promise((ok, ng) => { worker = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' }); worker.onerror = (e) => { e.preventDefault(); ng(new Error('この端末では処理できませんでした。ブラウザを新しくしてください。')); }; worker.onmessage = ({ data: d }) => { if (d.error) ng(new Error(d.error)); else if (d.done) ok(d.done); else if (go()) { if (d.step === 'fix') fixing = d.fix; go().textContent = fixing ? `画像とちがう所を直しています…（${fixing.n}回目／今は 形${Math.round(fixing.shape * 100)}%・色${Math.round(fixing.color * 100)}%）` : names[d.step]; } }; worker.postMessage(own ? { own, views, base: it.shape.base } : { template: templateMesh(it.shape.base), views, base: it.shape.base }); });
     if (state.items[slot] !== it) return; drawPanel(); const w = worker; worker = null; await (isGarment(it.shape.base) ? askForm : askGear)(r, it, slot, key, w, again && it.shape.made === key ? it.shape.marks : []);
   } catch (e) { drawPanel(); shapeError(e.message); } finally { worker?.terminate(); making = false; }

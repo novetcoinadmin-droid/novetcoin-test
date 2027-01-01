@@ -15,17 +15,17 @@ export const SET = 'set', slotName = (id) => (id === SET ? 'セット' : id === 
 
 // 基本のテンプレート。slots：使える部位と、そのときの武器の種類
 export const TEMPLATES = [
-  // plain：色なしの基本の形（画像に合わせて変形する土台）。公式の武器の種類に弓・ハンマー・槍は無いので、動きの近いものを選んでいる
-  { id: 'bsword', name: '片手剣', plain: true, slots: { rhand: 'Sword' } },
-  { id: 'bdagger', name: '短剣', plain: true, slots: { rhand: 'Dagger' } },
-  { id: 'bstaff', name: '杖', plain: true, slots: { rhand: 'Staff' } },
-  { id: 'bhammer', name: 'ハンマー', plain: true, slots: { rhand: 'Sword' } },
-  { id: 'btrident', name: '槍A', plain: true, slots: { rhand: 'Sword' } },
-  { id: 'bdrape', name: '槍B', plain: true, slots: { rhand: 'Sword' } },
-  { id: 'blance', name: '槍C', plain: true, slots: { rhand: 'Sword' } },
-  { id: 'bbow', name: '弓', plain: true, slots: { rhand: 'Gun' } },
+  // plain：色なしの基本の形（画像に合わせて変形する土台）。公式の武器の種類に弓・ハンマー・槍は無いので、動きの近いものを選んでいる。左手の公式の種類は盾・片手剣・グローブだけなので、盾のほかは片手剣にする
   { id: 'bshield', name: '盾', plain: true, slots: { lhand: 'Shield' } },
   { id: 'bround', name: '丸い盾', plain: true, slots: { lhand: 'Shield' } },
+  { id: 'bsword', name: '片手剣', plain: true, slots: { rhand: 'Sword', lhand: 'Sword' } },
+  { id: 'bdagger', name: '短剣', plain: true, slots: { rhand: 'Dagger', lhand: 'Sword' } },
+  { id: 'bstaff', name: '杖', plain: true, slots: { rhand: 'Staff', lhand: 'Sword' } },
+  { id: 'bhammer', name: 'ハンマー', plain: true, slots: { rhand: 'Sword', lhand: 'Sword' } },
+  { id: 'btrident', name: '槍A', plain: true, slots: { rhand: 'Sword', lhand: 'Sword' } },
+  { id: 'bdrape', name: '槍B', plain: true, slots: { rhand: 'Sword', lhand: 'Sword' } },
+  { id: 'blance', name: '槍C', plain: true, slots: { rhand: 'Sword', lhand: 'Sword' } },
+  { id: 'bbow', name: '弓', plain: true, slots: { rhand: 'Gun', lhand: 'Sword' } },
   { id: 'bhat', name: 'つばのある帽子', plain: true, slots: { head: '' } },
   { id: 'bcap', name: 'つばのない帽子・かぶと', plain: true, slots: { head: '' } },
   { id: 'bcape', name: 'マント', plain: true, slots: { shoulder: '' } },
@@ -66,7 +66,7 @@ export const TEMPLATES = [
 export const TYPES = {
   acc: ['リボン・布', '宝石・ブローチ', '花・植物', '髪飾り・冠', '羽・しっぽ', 'マーク・紋章', 'その他'],
   rhand: ['片手剣', '短剣', '杖', '槍', 'ハンマー', '弓', '銃', 'グローブ', 'その他'],
-  lhand: ['盾', '片手剣', 'グローブ', 'その他'],
+  lhand: ['盾', '片手剣', '短剣', '杖', '槍', 'ハンマー', '弓', 'グローブ', 'その他'],
   head: ['帽子', 'かぶと', '髪かざり', 'その他'],
   body: ['長そでの服', 'ジャケット', 'メイド服', 'ドレス', '制服', 'スーツ', '水着', 'すその長い服', 'その他'],
   leg: ['ズボン', 'スカート', 'メイド服', 'ドレス', '制服', 'スーツ', '水着', 'その他'],
@@ -79,7 +79,7 @@ export function typeOf({ slot, type, weapon, kind, asset }) {
   if (slot === SET) return 'セット';
   const list = TYPES[slot] || ['その他']; if (list.includes(type)) return type;
   const weapons = slotOf(slot).weapons;
-  const name = weapon && weapons ? (['btrident', 'bdrape', 'blance'].includes(kind) && slot === 'rhand' ? '槍' : kind === 'bhammer' && weapon === 'Sword' ? 'ハンマー' : kind === 'bbow' && weapon === 'Gun' ? '弓' : weapons.find(([v]) => v === weapon)?.[1]) : BY_SHAPE[asset];
+  const name = weapon && weapons ? (slot === 'lhand' && weapon === 'Sword' && { bdagger: '短剣', bstaff: '杖', bbow: '弓' }[kind]) || (['btrident', 'bdrape', 'blance'].includes(kind) && weapon === 'Sword' ? '槍' : kind === 'bhammer' && weapon === 'Sword' ? 'ハンマー' : kind === 'bbow' && weapon === 'Gun' ? '弓' : weapons.find(([v]) => v === weapon)?.[1]) : BY_SHAPE[asset];
   return list.includes(name) ? name : 'その他';
 }
 // しぼり込みのボタンに出す件数。0件のものは出さない（選んでいるものは残す）
