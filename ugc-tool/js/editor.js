@@ -63,7 +63,7 @@ const dlg = $('#dlg');
 const PLAIN = '#bfc6d2'; // 共有ライブラリの形の、無地の色（真っ白だと凹凸が見えにくい）
 const makeItem = (asset, name, slot, plain = false) => ({ asset, name, plain, tint: '#ffffff', stickers: [], t: [0, 0, 0], r: [0, 0, 0], s: 1, k: [1, 1, 1], mirror: false, visible: true, ...(BASICS.has(asset) ? { shape: { base: asset, views: {}, made: '', count: 3 } } : {}), step: BASICS.has(asset) ? 1 : 2, max: BASICS.has(asset) ? 1 : 2, weapon: asset === 'sword' && slotOf(slot).weapons ? 'Sword' : slotOf(slot).weapons?.[0][0] });
 // 髪の表示・非表示は、頭の装備を編集している間だけ出す
-function drawHair() { const b = $('#hair'), it = state.slot === 'head' && state.items.head; b.hidden = !it || !!it.noHead; const w = $('#swapHead'); w.hidden = !it; if (it) w.textContent = it.noHead ? '元の頭に戻す' : '頭を装備と入れ替える'; if (it) b.textContent = it.noHair ? '髪を表示する' : '髪をかくす'; drawHairTip(b, it); const m = $('#base'); m.hidden = !(isWear(state.slot) && item()?.visible); m.textContent = state.withBase ? '素体をはずす' : '素体を表示する'; }
+function drawHair() { $('#reset').hidden = !Object.keys(state.items).length; const b = $('#hair'), it = state.slot === 'head' && state.items.head; b.hidden = !it || !!it.noHead; const w = $('#swapHead'); w.hidden = !it; if (it) w.textContent = it.noHead ? '元の頭に戻す' : '頭を装備と入れ替える'; if (it) b.textContent = it.noHair ? '髪を表示する' : '髪をかくす'; drawHairTip(b, it); const m = $('#base'); m.hidden = !(isWear(state.slot) && item()?.visible); m.textContent = state.withBase ? '素体をはずす' : '素体を表示する'; }
 // ガイドがオンのとき：頭の装備を付けたら、髪のボタンを点滅させて、すぐ上に案内を出す。ボタンか×を押すまで
 let hairSeen = false; try { hairSeen = !!sessionStorage.getItem('ugc-hello-hair'); } catch { /* この画面の間だけ覚える */ }
 const hairDone = (v) => { hairSeen = v; try { if (v) sessionStorage.setItem('ugc-hello-hair', '1'); else sessionStorage.removeItem('ugc-hello-hair'); } catch { /* この画面の間だけ覚える */ } };
@@ -1098,6 +1098,11 @@ function hello() {
 $('#guide').onclick = () => { setGuide(!guideOn()); if (guideOn()) hairDone(false); drawGuide(); drawHair(); drawSolid(); if (acc.on) drawPanel(); if (guideOn()) { if (acc.on) { if (!tool) helloAcc(); } else if (!tool) hello(); } };
 drawGuide();
 $('#home').onclick = () => viewer?.home();
+// 編集中の装備を全部外して、基礎モデルだけに戻す。保存したもの（仮保存・ボックス・端末）は消えない
+$('#reset').onclick = () => {
+  acc.close(); if (tool) endTool(); choosing = picking = false; posing = '';
+  change(() => { state.items = {}; delete state.draft; delete state.folder; state.pick = 0; }); $('#panel').scrollTop = 0; viewer?.home(); toast('全装備を外しました。「元に戻す」で戻せます');
+};
 $('#base').onclick = () => { state.withBase = !state.withBase; refresh(); }; // 身体・足だけ。見え方だけで、書き出しは変わらない
 $('#hairTip button').onclick = () => { hairDone(true); drawHair(); }; addEventListener('resize', drawHair);
 $('#swapHead').onclick = () => { hairDone(true); if (state.items.head) change(() => { state.items.head.noHead = !state.items.head.noHead; }); }; // 素体の髪と顔を出さず、装備だけにする
