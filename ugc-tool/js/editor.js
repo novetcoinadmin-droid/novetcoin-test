@@ -18,7 +18,7 @@ import { device, savePlace } from './device.js';
 import { cleanText } from './project.js';
 import { keeper } from './keep.js';
 import { onlineList, meshOf, publish, publishSet, usedSet, edit, penName, isOnline } from './net.js';
-import { isSet, partsOf, slotNames, pickParts, startPick } from './sets.js';
+import { isSet, partsOf, slotNames, pickParts, startPick, latest } from './sets.js';
 import { BASICS } from './basics.js';
 import { GEAR, GEAR_TYPE, isGarment } from './gear.js';
 import { VIEWS, SETS, speak, nounOf, newView, viewPixels, viewCanvas, templateMesh, viewPic, renameViews } from './views.js';
@@ -830,7 +830,7 @@ const open = {
   },
   async shared(sort = 'date', type = '', sets = false) {
     const s = slotOf(state.slot); if (!sharedNow) { show(`${s.name}：共有ライブラリ`, '<p>読み込んでいます…</p>'); const t = $('.dlg-body', dlg), own = await allShared().catch(() => []); let net = [], bad = ''; try { net = await onlineList(); } catch (e) { bad = e.message; } if (!t.isConnected || !dlg.open) return; sharedNow = { list: [...own.filter((x) => !net.some((n) => n.id === x.pub)), ...net], own, net, bad }; setTimeout(() => { sharedNow = null; }, 60000); }
-    const { list: mine, own, net, bad } = sharedNow, all = mine.filter((x) => (sets ? isSet(x) && partsOf(x, own, net).length : x.slot === s.id)), list = all.filter((x) => !type || typeOf(x) === type).sort((a, b) => b[sort] - a[sort]);
+    const { list: mine, own, net, bad } = sharedNow, all = latest(mine).filter((x) => (sets ? isSet(x) && partsOf(x, own, net).length : x.slot === s.id)), list = all.filter((x) => !type || typeOf(x) === type).sort((a, b) => b[sort] - a[sort]);
     show(`${s.name}：共有ライブラリ`, `<div class="filters"><span class="seg" role="group" aria-label="出すもの"><button data-sets="" aria-pressed="${!sets}">${s.name}の装備</button><button data-sets="1" aria-pressed="${sets}">セット</button></span><span class="seg" role="group" aria-label="並び順">${SORTS.map(([k, n]) => `<button data-sort="${k}" aria-pressed="${k === sort}">${n}</button>`).join('')}</span></div>
       ${sets ? '<p class="note">まとめて書き出された装備です。部位を選んでも、まとめても読み込めます。</p>' : `<div class="chips"><b>種類</b><button class="chip" data-type="" aria-pressed="${!type}">すべて ${all.length}</button>${tally(all, typeOf, TYPES[s.id], type).map(([t, n]) => `<button class="chip" data-type="${t}" aria-pressed="${t === type}">${t} ${n}</button>`).join('')}</div>`}
       ${bad ? `<p class="warn">${bad}この端末にあるものだけを出しています。</p>` : ''}${list.length ? `<div class="cards">${list.map(sharedCard).join('')}</div>` : `<p>${sets ? 'セットは、まだありません。装備を2つ以上まとめて書き出すと、ここに並びます。' : 'この部位の形は、まだありません。'}</p>`}

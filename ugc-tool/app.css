@@ -296,3 +296,5 @@ dialog:has(.hello) .dlg-head h2 { word-break: keep-all; }
 @media (max-width: 480px) { .editor .top .name { font-size: 0; } .editor .top .name::before { content: "UGC"; font-size: 13px; } .editor .top .btn.small { padding: 6px 4px; font-size: 11px; } .editor .top { gap: 3px; } }
 @media (max-width: 480px) { .editor .top:lang(id) { padding: 8px 4px; gap: 2px; } .editor .top:lang(id) .btn.small { padding: 6px 3px; font-size: 10.5px; } }
 @media (max-width: 700px) { .page { grid-template-columns: minmax(0, 1fr); } .page > * { min-width: 0; } .filters .seg { flex: 0 1 auto; min-width: 0; } .filters .seg button { padding-left: 8px; padding-right: 8px; } }
+.vers { display: grid; gap: 6px; margin: 8px 0; } .vers p { color: #ffc94d; }
+.lead-box { margin-top: 12px; padding: 14px 18px; border: 2px solid var(--cyan); border-radius: var(--r); background: rgba(62, 232, 255, .1); color: var(--text); font-size: 17px; font-weight: 700; line-height: 1.7; } @media (max-width: 480px) { .lead-box { padding: 12px 14px; font-size: 15.5px; } }
