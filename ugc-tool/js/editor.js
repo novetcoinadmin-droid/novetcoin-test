@@ -61,7 +61,14 @@ const dlg = $('#dlg');
 const PLAIN = '#bfc6d2'; // 共有ライブラリの形の、無地の色（真っ白だと凹凸が見えにくい）
 const makeItem = (asset, name, slot, plain = false) => ({ asset, name, plain, tint: '#ffffff', stickers: [], t: [0, 0, 0], r: [0, 0, 0], s: 1, k: [1, 1, 1], mirror: false, visible: true, ...(BASICS.has(asset) ? { shape: { base: asset, views: {}, made: '', count: 3 } } : {}), step: BASICS.has(asset) ? 1 : 2, max: BASICS.has(asset) ? 1 : 2, weapon: asset === 'sword' && slotOf(slot).weapons ? 'Sword' : slotOf(slot).weapons?.[0][0] });
 // 髪の表示・非表示は、頭の装備を編集している間だけ出す
-function drawHair() { const b = $('#hair'), it = state.slot === 'head' && state.items.head; b.hidden = !it; if (it) b.textContent = it.noHair ? '髪を表示する' : '髪をかくす'; const m = $('#base'); m.hidden = !(isWear(state.slot) && item()?.visible); m.textContent = state.withBase ? '素体をはずす' : '素体を表示する'; }
+function drawHair() { const b = $('#hair'), it = state.slot === 'head' && state.items.head; b.hidden = !it; if (it) b.textContent = it.noHair ? '髪を表示する' : '髪をかくす'; drawHairTip(b, it); const m = $('#base'); m.hidden = !(isWear(state.slot) && item()?.visible); m.textContent = state.withBase ? '素体をはずす' : '素体を表示する'; }
+// ガイドがオンのとき：頭の装備を付けたら、髪のボタンを点滅させて、すぐ上に案内を出す。ボタンか×を押すまで
+let hairSeen = false; try { hairSeen = !!sessionStorage.getItem('ugc-hello-hair'); } catch { /* この画面の間だけ覚える */ }
+const hairDone = (v) => { hairSeen = v; try { if (v) sessionStorage.setItem('ugc-hello-hair', '1'); else sessionStorage.removeItem('ugc-hello-hair'); } catch { /* この画面の間だけ覚える */ } };
+function drawHairTip(b, it) {
+  const t = $('#hairTip'), on = !!(it && it.visible && !it.noHair && guideOn() && !hairSeen && !acc.on); b.classList.toggle('blink', on); t.hidden = !on; if (!on) return;
+  $('span', t).textContent = TIPS.hair; t.style.left = '0px'; const x = b.offsetLeft + b.offsetWidth / 2, left = Math.max(0, Math.min(x - t.offsetWidth / 2, t.parentElement.clientWidth - t.offsetWidth)); t.style.left = `${left}px`; t.style.bottom = `${t.parentElement.clientHeight - b.offsetTop + 16}px`; $('i', t).style.left = `${x - left}px`;
+}
 let flashing = 0; // 光らせている途中で見た目が変わったら、すぐやめる
 const refresh = () => { flashing += 1; sessionStorage.setItem(KEY, JSON.stringify(state)); $('#undo').disabled = !undo.length; drawHair(); $('#export').disabled = !ready(); viewer?.update({ ...state, items: acc.preview(state.items), ...(tool?.type === 'lay' && tool.edit >= 0 ? { items: { ...state.items, [state.slot]: { ...item(), stickers: item().stickers.filter((x, i) => i !== tool.edit) } } } : {}), pick: stepOf(item()) === 3 && tool?.type !== 'lay' && !acc.on ? state.pick : -1, look: tool?.type === 'mold' ? lookNow() : null, act: isWear(state.slot) && stepOf(item()) === 2 && !acc.on ? posing : '' }); if (tool?.type === 'rub' && !line && !eraser?.fits(item())) { clearTimeout(remake); eraser = null; remake = setTimeout(() => { if (tool?.type === 'rub' && !eraser) readyEraser(); }, 60); } };
 let remake = 0, posing = ''; // posing：体を動かして見ている姿
@@ -1052,11 +1059,12 @@ function hello() {
   show(h.title, `<ul class="hello">${h.ways.map(([w, n, sub]) => `<li>${wayIcon(w)}<span><b>${n}</b>${sub ? `<small>${sub}</small>` : ''}</span></li>`).join('')}</ul><p class="note">${h.off}</p>`, `<button class="btn main" data-close>${h.go}</button>`);
   $('.dlg-foot .btn', dlg).focus();
 }
-$('#guide').onclick = () => { setGuide(!guideOn()); drawGuide(); if (acc.on) drawPanel(); if (guideOn()) { if (acc.on) { if (!tool) helloAcc(); } else if (!tool) hello(); } };
+$('#guide').onclick = () => { setGuide(!guideOn()); if (guideOn()) hairDone(false); drawGuide(); drawHair(); if (acc.on) drawPanel(); if (guideOn()) { if (acc.on) { if (!tool) helloAcc(); } else if (!tool) hello(); } };
 drawGuide();
 $('#home').onclick = () => viewer?.home();
 $('#base').onclick = () => { state.withBase = !state.withBase; refresh(); }; // 身体・足だけ。見え方だけで、書き出しは変わらない
-$('#hair').onclick = () => { if (state.items.head) change(() => { state.items.head.noHair = !state.items.head.noHair; }); };
+$('#hairTip button').onclick = () => { hairDone(true); drawHair(); }; addEventListener('resize', drawHair);
+$('#hair').onclick = () => { hairDone(true); if (state.items.head) change(() => { state.items.head.noHair = !state.items.head.noHair; }); };
 $('#undo').onclick = () => { if (!undo.length) return; acc.close(); if (tool?.type === 'acc') endTool(); const { sex, slot } = state; choosing = picking = false; dropPaint(); state = { ...JSON.parse(undo.pop()), sex }; if (tool && (tool.type === 'lay' || state.slot !== slot || (tool.type !== 'box' && tool.type !== 'mold' && !item()?.stickers?.[state.pick]) || !item() || (tool.type === 'mold' && !canMold(item())))) endTool(); refresh(); drawSlots(); drawPanel(); };
 
 // トップや共有ライブラリのページから、素材を選んで来たとき
