@@ -17,6 +17,7 @@ const W = {
   file: '<path d="M12 3.500 19.500 7.500v9L12 20.500 4.500 16.500v-9ZM4.500 7.500 12 11.500l7.500-4M12 11.500v9"/>',
   shared: '<path d="M4 19V6.500h6l2 2.500h8v10ZM8.500 14h7M12 10.500v7"/>',
   service: '<path d="M11 4l1.800 5.200L18 11l-5.200 1.800L11 18l-1.800-5.200L4 11l5.200-1.800ZM18.500 15.500v5M16 18h5"/>',
+  split: '<rect x="4" y="4" width="16" height="16" rx="1.500" stroke-dasharray="2.500 2"/><path d="M12 2v20M2 12h20"/>',
   flat: '<rect x="4" y="5" width="16" height="14" rx="1.500"/><path d="m4 16 5-5 4 4 3-3 4 4"/><circle cx="15.500" cy="9" r="1.300"/>',
   tone: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16M12 8h6.900M12 12h8M12 16h6.900"/>',
   ref: '<rect x="3.500" y="4" width="8" height="10" rx="1.200"/><rect x="12.500" y="10" width="8" height="10" rx="1.200"/><path d="M14.500 6h3v2M9.500 18h-3v-2"/>',

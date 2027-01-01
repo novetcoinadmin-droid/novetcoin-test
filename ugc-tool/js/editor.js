@@ -25,7 +25,7 @@ import { openCheck } from './check.js';
 import { checkSpec } from './spec.js';
 import { dressed } from './join.js';
 import { accessories } from './accpanel.js';
-import { guideOn, setGuide } from './tips.js';
+import { guideOn, setGuide, TIPS } from './tips.js';
 import { writeFBX } from './fbx-writer.js';
 import { writeGLB } from './glb-writer.js';
 import { ZONES, DIRS, START, zoneNames, canPick, canMold, kindOf, pinAt, isMold, molder, blockAt } from './mold.js';
@@ -122,7 +122,7 @@ function drawPanel() {
     const canImg = TEMPLATES.some((t) => s.id in t.slots && BASICS.has(t.id)); // 画像から作れる形がある部位
     const list = TEMPLATES.filter((t) => s.id in t.slots), back = it ? `<div class="next"><button class="btn" data-step="${it.step || 2}">今の装備のまま戻る</button></div>` : '';
     if (!picking) { // はじめに、4つの選び方だけを見せる
-      p.innerHTML = `${bar}<h2>${s.name}：どうやって作りますか？</h2><div class="choices">${[canImg ? ['tpl', '画像から作る', '3面図や5面図の形にする'] : ['tpl', '形を選ぶ', '用意してある形から作る'], ['file', '3Dファイルを<wbr>読み込む', '持っているGLBファイルを使う'], ['shared', '共有素材から<wbr>選ぶ', 'みんなの形から作る'], ['service', 'AIで作れる<wbr>サイトを見る', '画像や文から3Dを作るサイト']].map(([w, n, say]) => { return `<button class="choice" data-way="${w}">${wayIcon(w)}<b>${n}</b><small>${say}</small></button>`; }).join('')}</div>
+      p.innerHTML = `${bar}<h2>${s.name}：どうやって作りますか？</h2><div class="choices">${[canImg ? ['tpl', '画像から作る', '3面図や5面図の形にする'] : ['tpl', '形を選ぶ', '用意してある形から作る'], ['file', '3Dファイルを<wbr>読み込む', '持っているGLBファイルを使う'], ['shared', '共有ライブラリから<wbr>読み込む', 'みんなの形から作る'], ['service', 'AIで作れる<wbr>サイトを見る', '画像や文から3Dを作るサイト']].map(([w, n, say]) => { return `<button class="choice" data-way="${w}">${wayIcon(w)}<b>${n}</b><small>${say}</small></button>`; }).join('')}</div>${canImg ? `<button class="btn cutway" data-way="split">${wayIcon('split')}<span>画像から四面図を切り取る<small>画像から作るの補助です</small></span></button>` : ''}
         ${s.wear ? '<p class="note">選ぶと、素体の服と入れ替わります。やめると、元の白い服に戻ります。</p>' : ''}${it ? '<p class="note">今の装備は、新しい形を選ぶまでそのまま残ります。選んだあとでも「元に戻す」で戻せます。</p>' : ''}${back}`; return;
     }
     p.innerHTML = `${bar}<button class="btn small" data-way="back4">← 選び方に戻る</button><h2>${s.name}：${canImg ? '画像から作る' : '形を選ぶ'}</h2><p class="note">${canImg ? `作りたい${s.id === 'body' ? '服' : s.id === 'leg' ? 'ズボンやスカート' : s.id === 'shoulder' ? 'マントやローブ' : s.id === 'back' ? '羽やリュック' : nounOf(list.find((t) => BASICS.has(t.id)).id)}に近い形を選びます。次の画面で、3面図か5面図を入れます。` : ''}${it ? '選んだ形に入れ替わります。「元に戻す」で戻せます。' : canImg ? '' : '選ぶと、すぐに装備されます。'}</p>
@@ -152,7 +152,7 @@ function drawPanel() {
     ${s.id && (!sh || sh.made) && list.length < MAX_STICKERS ? '<button class="btn lasso" id="lasso">四角で選んで、画像を入れ直す</button>' : ''}
     ${st ? `<button class="btn lasso" id="relay">画像の位置と大きさを変える</button>${st.lay ? '' : `${st.lens ? `<p class="hint">四角の中で、画像の合わせ方を直します。</p>${one('大きさ', 'size', 0.3, 4, 0.01, pct)}${one('左右', 'dx', -1, 1, 0.01, pct)}${one('上下', 'dy', -1, 1, 0.01, pct)}` : `<p class="hint">装備をタップすると、その場所に動きます。</p>${one('大きさ', 'size', 0.03, 1, 0.01, pct)}`}${one('角度', 'angle', -180, 180, 1, fmt.r)}`}
       <div class="acts" style="margin-top:8px"><button class="btn small" id="rub">はみ出した所を消す</button><button class="btn small" data-act="stFlip">画像を左右反転</button>${list.length > 1 ? `<button class="btn small" data-act="stUp" ${state.pick === list.length - 1 ? 'disabled' : ''}>上に重ねる</button><button class="btn small" data-act="stDown" ${state.pick === 0 ? 'disabled' : ''}>下に重ねる</button>` : ''}<button class="btn small" data-act="stDel">この画像を消す</button></div>` : ''}`;
-  const way = wayOf(it), paint = `<div class="choices fin">${FINISH.map(([w, n, say]) => { const no = w === 'ref' && it.plain; return `<button class="choice" data-fin="${w}" aria-pressed="${way === w}" ${no ? 'disabled' : ''}>${wayIcon(w)}<b>${n}</b><small>${no ? '無地の共有素材には使えません' : say}</small></button>`; }).join('')}</div><div id="finBody">${way === 'flat' ? flat : way === 'tone' ? swatches : way === 'ref' ? refPanel(it) : ''}</div>`;
+  const way = wayOf(it), paint = `<div class="choices fin">${FINISH.map(([w, n, say]) => { const no = w === 'ref' && it.plain; return `<button class="choice" data-fin="${w}" aria-pressed="${way === w}" ${no ? 'disabled' : ''}>${wayIcon(w)}<b>${n}</b><small>${no ? '共有ライブラリの無地の形には使えません' : say}</small></button>`; }).join('')}</div><div id="finBody">${way === 'flat' ? flat : way === 'tone' ? swatches : way === 'ref' ? refPanel(it) : ''}</div>`;
   const nextMain = sh?.made || list.length;
   const redraw = sh ? `<div class="acts"><button class="btn small" data-step="1">${sh.made ? '画像を入れ直して、形を直す' : '画像から形を作る'}</button></div>` : '';
   p.innerHTML = `${bar}<div class="acts" style="margin-bottom:12px">${toWays}</div><h2>${s.name}：<span id="itName"></span></h2>
@@ -812,11 +812,11 @@ const open = {
     drop.ondrop = (e) => { e.preventDefault(); go(e.dataTransfer.files[0]); };
   },
   async shared(sort = 'date', type = '') {
-    const s = slotOf(state.slot); if (!sharedNow) { show(`${s.name}：共有素材`, '<p>読み込んでいます…</p>'); const t = $('.dlg-body', dlg), own = await allShared().catch(() => []); let net = [], bad = ''; try { net = await onlineList(); } catch (e) { bad = e.message; } if (!t.isConnected || !dlg.open) return; sharedNow = { list: [...own.filter((x) => !net.some((n) => n.id === x.pub)), ...net], bad }; setTimeout(() => { sharedNow = null; }, 60000); }
+    const s = slotOf(state.slot); if (!sharedNow) { show(`${s.name}：共有ライブラリ`, '<p>読み込んでいます…</p>'); const t = $('.dlg-body', dlg), own = await allShared().catch(() => []); let net = [], bad = ''; try { net = await onlineList(); } catch (e) { bad = e.message; } if (!t.isConnected || !dlg.open) return; sharedNow = { list: [...own.filter((x) => !net.some((n) => n.id === x.pub)), ...net], bad }; setTimeout(() => { sharedNow = null; }, 60000); }
     const { list: mine, bad } = sharedNow, all = mine.filter((x) => x.slot === s.id), list = all.filter((x) => !type || typeOf(x) === type).sort((a, b) => b[sort] - a[sort]);
-    show(`${s.name}：共有素材`, `<div class="filters"><span class="seg" role="group" aria-label="並び順">${SORTS.map(([k, n]) => `<button data-sort="${k}" aria-pressed="${k === sort}">${n}</button>`).join('')}</span></div>
+    show(`${s.name}：共有ライブラリ`, `<div class="filters"><span class="seg" role="group" aria-label="並び順">${SORTS.map(([k, n]) => `<button data-sort="${k}" aria-pressed="${k === sort}">${n}</button>`).join('')}</span></div>
       <div class="chips"><b>種類</b><button class="chip" data-type="" aria-pressed="${!type}">すべて ${all.length}</button>${tally(all, typeOf, TYPES[s.id], type).map(([t, n]) => `<button class="chip" data-type="${t}" aria-pressed="${t === type}">${t} ${n}</button>`).join('')}</div>
-      ${bad ? `<p class="warn">${bad}この端末にあるものだけを出しています。</p>` : ''}${list.length ? `<div class="cards">${list.map(sharedCard).join('')}</div>` : '<p>この部位の共有素材は、まだありません。</p>'}
+      ${bad ? `<p class="warn">${bad}この端末にあるものだけを出しています。</p>` : ''}${list.length ? `<div class="cards">${list.map(sharedCard).join('')}</div>` : '<p>この部位の形は、まだありません。</p>'}
       <p class="note">共有されるのは形だけです。色と模様は、自分で付けて仕上げます。</p>`);
     mine.forEach((x) => fillShared($(`[data-s="${x.id}"]`, dlg), x));
     dlg.querySelector('.dlg-body').onclick = (e) => {
@@ -1041,14 +1041,20 @@ const drawSex = () => $$('[data-sex]').forEach((b) => b.setAttribute('aria-press
 $$('[data-sex]').forEach((b) => { b.onclick = () => { state.sex = b.dataset.sex; drawSex(); refresh(); }; });
 // 上のメニューの「ガイド」：矢印つきの案内を、まとめて出す・消す
 const drawGuide = () => { const b = $('#guide'), v = guideOn(); b.setAttribute('aria-pressed', v); $('i', b).textContent = v ? 'オン' : 'オフ'; document.body.classList.toggle('noguide', !v); };
-$('#guide').onclick = () => { setGuide(!guideOn()); drawGuide(); if (acc.on) drawPanel(); };
+// ガイドがオンのとき、編集画面を最初に開いたら出す案内。同じタブで読み込み直したときは出さない
+function hello() {
+  if (!guideOn()) return; const h = TIPS.hello;
+  show(h.title, `<ul class="hello">${h.ways.map(([w, n, sub]) => `<li>${wayIcon(w)}<span><b>${n}</b>${sub ? `<small>${sub}</small>` : ''}</span></li>`).join('')}</ul><p class="note">${h.off}</p>`, `<button class="btn main" data-close>${h.go}</button>`);
+  $('.dlg-foot .btn', dlg).focus();
+}
+$('#guide').onclick = () => { setGuide(!guideOn()); drawGuide(); if (acc.on) drawPanel(); else if (!tool) hello(); };
 drawGuide();
 $('#home').onclick = () => viewer?.home();
 $('#base').onclick = () => { state.withBase = !state.withBase; refresh(); }; // 身体・足だけ。見え方だけで、書き出しは変わらない
 $('#hair').onclick = () => { if (state.items.head) change(() => { state.items.head.noHair = !state.items.head.noHair; }); };
 $('#undo').onclick = () => { if (!undo.length) return; acc.close(); if (tool?.type === 'acc') endTool(); const { sex, slot } = state; choosing = picking = false; dropPaint(); state = { ...JSON.parse(undo.pop()), sex }; if (tool && (tool.type === 'lay' || state.slot !== slot || (tool.type !== 'box' && tool.type !== 'mold' && !item()?.stickers?.[state.pick]) || !item() || (tool.type === 'mold' && !canMold(item())))) endTool(); refresh(); drawSlots(); drawPanel(); };
 
-// トップや共有素材のページから、素材を選んで来たとき
+// トップや共有ライブラリのページから、素材を選んで来たとき
 const q = new URLSearchParams(location.search), want = q.get('shared') || ''; let from = null;
 if (/^u\d/.test(want)) from = await getShared(want).catch(() => null); else if (/^[0-9a-f-]{36}$/.test(want)) try { const x = (await onlineList()).find((v) => v.id === want); if (!x) throw new Error('この素材は、もうありません。'); from = { ...x, mesh: await meshOf(want) }; } catch (e) { toast(e.message); }
 if (from) { remember(); state.items[from.slot] = makeItem(await addShared(from), cleanText(from.name), from.slot, true); Object.assign(state.items[from.slot], { weapon: from.weapon || undefined, kind: from.kind, type: typeOf(from), tint: PLAIN }); if (!isOnline(from)) countShared(from.id, 'uses').catch(() => {}); state.slot = from.slot; }
@@ -1056,6 +1062,7 @@ if (q.get('template') === 'sword') { state.items.rhand = { ...makeItem('sword', 
 const toFolder = q.has('folder'); if (location.search) history.replaceState(null, '', location.pathname);
 
 drawSex(); drawSlots(); drawPanel(); refresh();
+if (!from && !toFolder) { let seen = ''; try { seen = sessionStorage.getItem('ugc-hello'); sessionStorage.setItem('ugc-hello', '1'); } catch { /* 覚えられない端末では、開くたびに出す */ } if (!seen) hello(); }
 startRain($('#stage'));
 try { viewer = await createViewer($('#stage'), onTap, () => acc.turned()); $('#stageMsg').hidden = true; await viewer.update(state); if (from) viewer.focus(from.slot); } catch (e) {
   $('#stageMsg').textContent = 'このブラウザでは3D表示が使えません。ChromeやFirefoxで開いてください。'; console.error(e);

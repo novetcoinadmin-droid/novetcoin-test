@@ -6,6 +6,11 @@ export function setGuide(v) { on = v; try { localStorage.setItem(KEY, v ? 'on' :
 
 // 工程ごとの文
 export const TIPS = {
+  hello: { // 編集画面を最初に開いたとき
+    title: '部位を選んで<wbr>UGCを作りましょう。',
+    ways: [['tpl', '画像から作る'], ['file', '3Dファイルを読み込む'], ['shared', '共有ライブラリから読み込む'], ['split', '画像から四面図を切り取る', '画像から作るの補助です']],
+    off: '上の「ガイド」をオフにすると、この案内は出なくなります。', go: '部位を選ぶ',
+  },
   acc: { // アクセサリー
     pick: '小物をきめてください', // 1 小物を選ぶ
     kind: 'どちらかをきめてください', photo: '正面の画像を入れてください', make: 'よければ押してください', // 1 画像から小物を作る
