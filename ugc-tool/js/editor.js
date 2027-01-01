@@ -141,7 +141,7 @@ function drawPanel() {
   if (it.dodge && it.dodge.v !== DODGE_VERSION) redodge(it.dodge.gap).catch(() => { it.dodge.v = DODGE_VERSION; toast('もとの3Dファイルが端末に残っていないため、よけた形を直せません。手順1で読み込み直してください'); }); // 前の作り方でよけた形は、作り直す
   const range = (label, key, i, min, max, step) => { const v = i === null ? it[key] : it[key][i]; return `<label class="row"><span>${label}</span><input type="range" data-k="${key}" data-i="${i ?? ''}" min="${min}" max="${max}" step="${step}" value="${v}"><output>${fmt[key](v)}</output></label>`; };
   const bends = s.wear ? `<h3>動かして見る</h3><span class="seg wide" role="group" aria-label="体の姿">${POSES[s.id].map(([k, n]) => `<button data-bend="${k}" aria-pressed="${posing === k}">${n}</button>`).join('')}</span>` : '';
-  const shape = it.fit ? `${bends}${fitPanel(it, s)}` : it.tune ? `${bends}${tunePanel(it, s)}` : s.wear ? `${bends}<p class="note">素体の${s.id === 'body' ? '上の服' : '下の服'}と入れ替わっています。体と一緒に動くように、大きさと位置は決まっています。</p><div class="acts"><button class="btn small" data-act="del">この服をやめて、元の白い服に戻す</button></div>` : `${s.weapons ? `<label class="row" style="grid-template-columns:5.4em 1fr"><span>武器の種類</span><select id="weapon">${s.weapons.map(([v, n]) => `<option value="${v}" ${it.weapon === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
+  const shape = it.fit ? `${s.id === 'leg' && it.fit.hand?.keep ? '<div id="solidTip"></div>' : ''}${bends}${fitPanel(it, s)}` : it.tune ? `${bends}${tunePanel(it, s)}` : s.wear ? `${bends}<p class="note">素体の${s.id === 'body' ? '上の服' : '下の服'}と入れ替わっています。体と一緒に動くように、大きさと位置は決まっています。</p><div class="acts"><button class="btn small" data-act="del">この服をやめて、元の白い服に戻す</button></div>` : `${s.weapons ? `<label class="row" style="grid-template-columns:5.4em 1fr"><span>武器の種類</span><select id="weapon">${s.weapons.map(([v, n]) => `<option value="${v}" ${it.weapon === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
     ${canDodge(s.id) ? `<h3>腕をよける</h3>${it.dodge ? `<label class="row"><span>下げる深さ</span><input type="range" data-dodge min="0" max="2" step="0.05" value="${it.dodge.gap}"><output>${it.dodge.gap.toFixed(2)}</output></label><button class="btn small" id="undodge">よけるのをやめる</button>` : '<button class="btn lasso" id="dodge">腕の後ろによける</button><p class="note">二の腕から拳までにかぶる所を、腕の後ろへ下げます。肩とえりは、そのまま残ります。</p>'}` : ''}
     <h3>大きさ</h3>${range('全体', 's', null, 0.3, 2.5, 0.01)}${sizesOf(it).map(([n, i]) => range(n, 'k', i, 0.3, 3, 0.01)).join('')}
     <h3>位置</h3>${MOVE.map(([n, i]) => range(n, 't', i, -15, 15, 0.05)).join('')}
@@ -167,7 +167,7 @@ function drawPanel() {
     ${step === 2 ? shape : `${redraw}${canMold(it) && (!sh || sh.made) ? '<h3>形を整える</h3>' + partButtons(it) + '<h3>仕上げ方</h3>' : ''}${sh?.made ? paint.replace('btn main bigpick', 'btn bigpick') : paint}`}
     ${step === 3 ? betterNote(true) : ''}
     <h3>公式規格</h3><ul class="spec" id="spec"></ul>
-    <div class="next">${step === 2 ? '<button class="btn main" data-step="3">次へ：テクスチャを仕上げる</button>' : `<button class="btn ${nextMain ? 'main' : ''}" data-step="4">次へ：書き出す</button>`}</div>`;
+    <div class="next">${step === 2 ? '<button class="btn main" data-step="3">次へ：テクスチャを仕上げる</button>' : `<button class="btn ${nextMain ? 'main' : ''}" data-step="4">次へ：書き出す</button>`}</div>`; drawSolid();
   $$('[data-img]', p).forEach(async (el) => { const c = await imageOf(el.dataset.img).catch(() => null); if (!c) { el.textContent = '？'; return; } const v = document.createElement('canvas'), k = 112 / Math.max(c.width, c.height); v.width = Math.max(1, c.width * k); v.height = Math.max(1, c.height * k); v.getContext('2d').drawImage(c, 0, 0, v.width, v.height); el.replaceChildren(v); });
   $('#itName').textContent = it.name; if ($('#refPic')) imageOf(it.look.pal.img).then((c) => { if (!c || !$('#refPic')) return; const v = document.createElement('canvas'), k = 360 / Math.max(c.width, c.height); v.width = c.width * k; v.height = c.height * k; v.getContext('2d').drawImage(c, 0, 0, v.width, v.height); $('#refPic').replaceChildren(v); }).catch(() => {});
   $$('[data-tshow]', p).forEach(async (el) => { const c = await imageOf(el.dataset.tshow).catch(() => null); if (!c) return el.append('？'); const v = document.createElement('canvas'), k = 260 / Math.max(c.width, c.height); v.width = c.width * k; v.height = c.height * k; v.getContext('2d').drawImage(c, 0, 0, v.width, v.height); el.append(v); });
@@ -305,7 +305,7 @@ panel.addEventListener('change', (e) => {
   if (e.target.id === 'traceOne') return takeTrace('', e.target.files[0]);
   if (e.target.dataset.tpic) return takeTrace(e.target.dataset.tpic, e.target.files[0]);
   if (e.target.dataset.m) { dragging = false; return repaint(true); }
-  if (e.target.dataset.fit) { dragging = false; return refit(); }
+  if (e.target.dataset.fit) { dragging = false; drawSolid(); return refit(); }
   if (e.target.dataset.tune) { dragging = false; return retune(); }
   if (e.target.dataset.view) return pickView(e.target.dataset.view, e.target.files[0]); dragging = false; if ((e.target.dataset.k || 'dodge' in e.target.dataset) && item()?.dodge) redodge('dodge' in e.target.dataset ? Number(e.target.value) : item().dodge.gap); if (e.target.dataset.k === 'r') { const now = $$('[data-k=k]', panel).map((x) => Number(x.dataset.i)); if (sizesOf(item()).some(([, i], n) => i !== now[n])) { const y = panel.scrollTop; drawPanel(); panel.scrollTop = y; } } if (e.target.id === 'weapon') replace((it) => { it.weapon = e.target.value; delete it.type; }); });
 // ---- 腕の後ろによける（肩・背中だけ）。it.dodge = { from: もとの形, gap: 下げる深さ } ----
@@ -332,10 +332,13 @@ const MOVE_AS = { body: [['', '体と一緒に動く'], ['solid', 'かたまり�
 function keepPanel(it, s) {
   const h = { ...KEEP, ...it.fit.hand }, kind = it.fit.kind || '', row = ([n, k, a, b, st = 0.01]) => `<label class="row"><span>${n}</span><input type="range" data-fit="${k}" min="${a}" max="${b}" step="${st}" value="${h[k]}"><output>${fitShow(k, h[k])}</output></label>`;
   return `${PLACE(true, s.id)}<h3>動き方</h3><span class="seg wide" role="group" aria-label="動き方">${MOVE_AS[s.id].map(([k, n]) => `<button data-kind="${k}" aria-pressed="${kind === k}">${n}</button>`).join('')}</span><p class="note">着ぐるみや乗り物のように、体と形がちがうものは「かたまりで動く」にします。</p>
-    ${KEEPS.map(([t, l]) => `<h3>${t}</h3>${l.map(row).join('')}`).join('')}<p class="note">読み込んだ形のまま置いています。下の「公式規格」に×が出たら、「全体」を小さくしてください。</p>
+    ${KEEPS.map(([t, l]) => `<h3>${t}</h3>${l.map(row).join('')}`).join('')}<div id="solidFar"></div><p class="note">読み込んだ形のまま置いています。下の「公式規格」に×が出たら、「全体」を小さくしてください。</p>
     ${s.id === 'body' && kind !== 'solid' ? `<h3>腕</h3>${row(['腕の角度', 'ang', -60, 60, 1])}` : ''}
     <div class="acts"><button class="btn small" id="fitTurn">向きを90°回す</button><button class="btn small" id="fitReset">最初の大きさと位置に戻す</button><button class="btn small" data-act="del">この装備をやめて、元の白い服に戻す</button></div>`;
 }
+// 足：ズボン・スカートではない装備の手順。体から大きく離したら、ガイドがオフでも知らせる
+const solidTip = (it) => { const k = it.fit.kind === 'solid', T = TIPS.solid; return (guideOn() ? `<div class="order"><b>${T.title}</b><small>${T.what}</small><ol>${T.steps.map((x, i) => `<li class="${k && !i ? 'ok' : i === (k ? 1 : 0) ? 'now' : ''}"><span>${x}</span></li>`).join('')}</ol><p>${k ? T.after : T.before}</p></div>` : ''); };
+function drawSolid() { const b = $('#solidTip'), it = item(); if (!b || !it?.fit) return; const far = it.fit.kind !== 'solid' && Math.abs(it.fit.hand.z || 0) > 2.5; b.innerHTML = solidTip(it); $('#solidFar').innerHTML = far ? `<p class="warn" role="alert">${TIPS.solid.far}</p>` : ''; $('[data-kind=solid]', panel)?.classList.toggle('blink', far && guideOn()); }
 const fitShow = (k, v) => (k === 'ang' ? fmt.r(v) : 'yz'.includes(k) || k === 'gap' ? (v > 0 ? '+' : '') + Number(v).toFixed(2) : pct(v));
 function fitPanel(it, s) {
   if (it.fit.hand?.keep) return keepPanel(it, s);
@@ -1056,7 +1059,7 @@ function hello() {
   show(h.title, `<ul class="hello">${h.ways.map(([w, n, sub]) => `<li>${wayIcon(w)}<span><b>${n}</b>${sub ? `<small>${sub}</small>` : ''}</span></li>`).join('')}</ul><p class="note">${h.off}</p>`, `<button class="btn main" data-close>${h.go}</button>`);
   $('.dlg-foot .btn', dlg).focus();
 }
-$('#guide').onclick = () => { setGuide(!guideOn()); if (guideOn()) hairDone(false); drawGuide(); drawHair(); if (acc.on) drawPanel(); if (guideOn()) { if (acc.on) { if (!tool) helloAcc(); } else if (!tool) hello(); } };
+$('#guide').onclick = () => { setGuide(!guideOn()); if (guideOn()) hairDone(false); drawGuide(); drawHair(); drawSolid(); if (acc.on) drawPanel(); if (guideOn()) { if (acc.on) { if (!tool) helloAcc(); } else if (!tool) hello(); } };
 drawGuide();
 $('#home').onclick = () => viewer?.home();
 $('#base').onclick = () => { state.withBase = !state.withBase; refresh(); }; // 身体・足だけ。見え方だけで、書き出しは変わらない
