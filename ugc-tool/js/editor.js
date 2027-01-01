@@ -86,7 +86,7 @@ function drawSlots() {
 $('#slots').onclick = (e) => {
   const v = e.target.closest('[data-eye]'), b = e.target.closest('[data-slot]');
   if (v) return change(() => { const it = state.items[v.dataset.eye]; it.visible = !it.visible; });
-  if (b?.dataset.slot === 'acc') { if (tool) endTool(); posing = ''; choosing = picking = false; acc.open(); drawSlots(); refresh(); $('#panel').scrollTop = 0; return; }
+  if (b?.dataset.slot === 'acc') { if (tool) endTool(); posing = ''; choosing = picking = false; acc.open(); drawSlots(); refresh(); $('#panel').scrollTop = 0; if (first('acc')) helloAcc(); return; }
   if (b) { acc.close(); state.slot = b.dataset.slot; state.pick = 0; posing = ''; choosing = picking = false; if (tool) endTool(); refresh(); drawSlots(); drawPanel(); viewer?.focus(state.slot); $('#panel').scrollTop = 0; }
 };
 
@@ -1041,13 +1041,18 @@ const drawSex = () => $$('[data-sex]').forEach((b) => b.setAttribute('aria-press
 $$('[data-sex]').forEach((b) => { b.onclick = () => { state.sex = b.dataset.sex; drawSex(); refresh(); }; });
 // 上のメニューの「ガイド」：矢印つきの案内を、まとめて出す・消す
 const drawGuide = () => { const b = $('#guide'), v = guideOn(); b.setAttribute('aria-pressed', v); $('i', b).textContent = v ? 'オン' : 'オフ'; document.body.classList.toggle('noguide', !v); };
-// ガイドがオンのとき、編集画面を最初に開いたら出す案内。同じタブで読み込み直したときは出さない
+// ガイドがオンのとき、その画面を最初に開いたら出す案内。タブごとに1回だけ
+function first(key) { if (!guideOn()) return false; try { const k = key ? `ugc-hello-${key}` : 'ugc-hello', seen = sessionStorage.getItem(k); sessionStorage.setItem(k, '1'); return !seen; } catch { return true; /* 覚えられない端末では、開くたびに出す */ } }
+function helloAcc() {
+  const h = TIPS.acc.hello; show(h.title, `<div class="hello-say">${h.say.map((t) => `<p>${t}</p>`).join('')}</div><ul class="hello-notes">${h.notes.map((t) => `<li>${t}</li>`).join('')}</ul><p class="note">${TIPS.hello.off}</p>`, `<button class="btn main" data-close>${h.go}</button>`);
+  $('.dlg-foot .btn', dlg).focus();
+}
 function hello() {
-  if (!guideOn()) return; const h = TIPS.hello;
+  const h = TIPS.hello;
   show(h.title, `<ul class="hello">${h.ways.map(([w, n, sub]) => `<li>${wayIcon(w)}<span><b>${n}</b>${sub ? `<small>${sub}</small>` : ''}</span></li>`).join('')}</ul><p class="note">${h.off}</p>`, `<button class="btn main" data-close>${h.go}</button>`);
   $('.dlg-foot .btn', dlg).focus();
 }
-$('#guide').onclick = () => { setGuide(!guideOn()); drawGuide(); if (acc.on) drawPanel(); else if (!tool) hello(); };
+$('#guide').onclick = () => { setGuide(!guideOn()); drawGuide(); if (acc.on) drawPanel(); if (guideOn()) { if (acc.on) { if (!tool) helloAcc(); } else if (!tool) hello(); } };
 drawGuide();
 $('#home').onclick = () => viewer?.home();
 $('#base').onclick = () => { state.withBase = !state.withBase; refresh(); }; // 身体・足だけ。見え方だけで、書き出しは変わらない
@@ -1062,7 +1067,7 @@ if (q.get('template') === 'sword') { state.items.rhand = { ...makeItem('sword', 
 const toFolder = q.has('folder'); if (location.search) history.replaceState(null, '', location.pathname);
 
 drawSex(); drawSlots(); drawPanel(); refresh();
-if (!from && !toFolder) { let seen = ''; try { seen = sessionStorage.getItem('ugc-hello'); sessionStorage.setItem('ugc-hello', '1'); } catch { /* 覚えられない端末では、開くたびに出す */ } if (!seen) hello(); }
+if (!from && !toFolder && first('')) hello();
 startRain($('#stage'));
 try { viewer = await createViewer($('#stage'), onTap, () => acc.turned()); $('#stageMsg').hidden = true; await viewer.update(state); if (from) viewer.focus(from.slot); } catch (e) {
   $('#stageMsg').textContent = 'このブラウザでは3D表示が使えません。ChromeやFirefoxで開いてください。'; console.error(e);
