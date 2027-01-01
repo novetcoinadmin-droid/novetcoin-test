@@ -73,14 +73,14 @@ const answerContent = $('#answerContent');
 
 // ---------------------------------------------------------------- 待機中の表示（自動で切り替え）
 // 最新の回答は、回答から10分間（ほかの質問が来るまで）表示する。
-// 10分たったら「サイトの使い方 → よくある質問 → ホットトピックス → 学習更新」を順に切り替える。
+// 10分たったら「サイトの使い方 → よくある質問 → ホットトピックス → 学習・更新情報」を順に切り替える。
 const ANSWER_KEEP_MS = 10 * 60 * 1000;
 const SLIDE_MS = 15_000;
 const SLIDES = [
   ['howto', 'サイトの使い方'],
   ['faq', 'よくある質問'],
   ['hot', 'ホットトピックス'],
-  ['learn', '学習更新'],
+  ['learn', '学習・更新情報'],
 ];
 let slideIndex = 0;
 let slideTimer = null;
@@ -152,7 +152,7 @@ function renderLearnSlide() {
         h('span', { class: 'learn-detail' }, u.detail)),
     ))),
   );
-  decodeText(title, '学習更新');
+  decodeText(title, '学習・更新情報');
 }
 
 async function renderHotSlide() {
