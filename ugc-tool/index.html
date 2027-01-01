@@ -18,7 +18,7 @@
     <div>
       <h1>自分だけの装備を<wbr>創造しよう。</h1>
       <p class="lead"><b>UGC</b>は「<b>U</b>ser <b>G</b>enerated <b>C</b>ontent（ユーザー・ジェネレーテッド・コンテンツ）」の頭文字で、<b>ユーザーが自分で作ったもの</b>という意味です。元素騎士では、自分で作った装備のことです。</p>
-      <div class="links"><a class="btn main" href="editor.html">作りはじめる</a><a class="btn" id="mybox" href="editor.html?folder=1">自分のボックスを作る</a></div>
+      <div class="links"><a class="btn main" href="editor.html">作りはじめる</a><button class="btn" id="play" aria-haspopup="dialog">▶ <span>紹介動画を再生</span></button><a class="btn" id="mybox" href="editor.html?folder=1">自分のボックスを作る</a></div>
       <ul class="boxnote">
         <li>任意のIDとPWで、自分のボックスを作れます。</li>
         <li>自分のボックスを作ると、編集中の装備、完成した装備の情報が保存できます。</li>
@@ -80,6 +80,7 @@
     </ol>
   </section>
 </main>
+<dialog id="movie" aria-labelledby="movieTitle"><div class="dlg-head"><h2 id="movieTitle">紹介動画（1分32秒・音なし）</h2><button class="x" aria-label="閉じる">×</button></div><video controls muted playsinline preload="none" poster="video/intro.jpg"></video><p class="note" id="movieNote">動画の中の字幕は、日本語です。</p><p class="warn" id="movieBad" role="alert" hidden>動画を読み込めませんでした。電波の良い所で、もう一度お試しください。</p></dialog>
 <script type="module">
   import { SERVICES, MAKER_URL } from './js/data.js';
   import { startRain } from './js/rain.js';
@@ -88,6 +89,11 @@
   // ログインしている端末では「開く」、まだなら「作る」。戻るボタンで戻ったときや、別のタブでログインしたときも合わせる
   const mybox = () => { document.getElementById('mybox').textContent = login() ? '自分のボックスを開く' : '自分のボックスを作る'; };
   mybox(); addEventListener('pageshow', mybox); addEventListener('storage', mybox);
+  // 紹介動画。ボタンを押すまで読み込まない。閉じたら止めて、次は最初から
+  const movie = document.getElementById('movie'), video = movie.querySelector('video'), bad = document.getElementById('movieBad');
+  document.getElementById('play').onclick = () => { bad.hidden = true; if (!video.getAttribute('src') || video.error) video.src = 'video/intro.mp4'; movie.showModal(); video.play().catch(() => {}); };
+  video.onerror = () => { bad.hidden = false; }; movie.addEventListener('close', () => { video.pause(); video.currentTime = 0; });
+  movie.onclick = (e) => { if (e.target === movie || e.target.closest('.x')) movie.close(); };
   startRain(document.getElementById('bg')); document.getElementById('maker').href = MAKER_URL;
   document.getElementById('services').innerHTML = SERVICES.map(([n, u]) => `<a class="btn" href="${u}" target="_blank" rel="noopener">${n}</a>`).join('');
   const item = (asset, weapon) => ({ asset, weapon, tint: '#ffffff', t: [0, 0, 0], r: [0, 0, 0], s: 1, visible: true });

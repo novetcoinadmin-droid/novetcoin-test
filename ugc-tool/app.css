@@ -308,3 +308,5 @@ dialog:has(.hello) .dlg-head h2 { word-break: keep-all; }
 
 .next #accQuit { min-height: 40px; margin-top: 8px; font-size: 14px; }
 @media (max-width: 860px) { .next:has(#accQuit) { display: grid; grid-template-columns: 124px minmax(0, 1fr); column-gap: 8px; } .next:has(#accQuit) > :not(.btn) { grid-column: 1 / -1; } .next #accQuit { grid-column: 1; grid-row: 9; min-height: 50px; margin: 0; padding: 4px 6px; font-size: 12px; line-height: 1.35; } .next:has(#accQuit) > .btn:not(#accQuit) { grid-column: 2; grid-row: 9; } }
+
+#movie { width: min(1180px, calc(100vw - 24px), calc((100dvh - 130px) * 16 / 9)); min-width: min(340px, calc(100vw - 24px)); } #movie video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; } #movie .note, #movie .warn { margin: 8px 16px; } #movieNote:lang(ja) { display: none; }
