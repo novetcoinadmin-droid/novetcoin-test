@@ -302,3 +302,6 @@ dialog:has(.hello) .dlg-head h2 { word-break: keep-all; }
 .made { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; } .made .pic { width: 96px; height: 96px; border-radius: 10px; overflow: hidden; background: #245083; } .made .pic img { width: 100%; height: 100%; object-fit: contain; }
 .about { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; } .about .note { min-width: 0; overflow-wrap: anywhere; } .about .btn { flex: 0 0 auto; max-width: 55%; }
 .accs .host b::after { content: '：'; } .accs .host { overflow-wrap: anywhere; }
+.top .btn { white-space: nowrap; } .top .fold { display: none; }
+@media (max-width: 480px) { .editor .top, .editor .top:lang(id) { flex-wrap: wrap; gap: 5px; padding: 6px 8px; } .editor .top .fold { display: block; flex-basis: 100%; height: 0; } .editor .top .btn.small, .editor .top:lang(id) .btn.small { padding: 5px 8px; font-size: 12px; } .editor .top .fold ~ .btn { flex: 1 1 auto; justify-content: center; text-align: center; } }
+@media (max-width: 1240px) { .editor .top { flex-wrap: wrap; row-gap: 6px; } .editor .top .fold { display: block; flex-basis: 100%; height: 0; margin-top: -6px; } .editor .top .fold ~ .btn { flex: 1 1 auto; justify-content: center; text-align: center; } }
