@@ -462,6 +462,8 @@ function longHem(P, bi, bw) {
   return [I, W];
 }
 const isTop = ({ bi, bw }) => bi.some((b, i) => b === NO.wrist_L && bw[i] > 0) || bi.some((b, i) => b === NO.arm_L && bw[i] > 0);
+// 共有ライブラリの服の、そで（身体）・脚（足）の点。1＝そで・脚、0＝胴や布
+export const limbsOf = ({ positions: P, bi, bw }, slot) => Uint8Array.from({ length: P.length / 3 }, (_, v) => { let t = 0; for (let j = 0; j < 4; j += 1) if ((slot === 'body' ? /arm|wrist/ : /leg|calf|foot|ankle|toe/).test(BONES[bi[v * 4 + j]][0])) t += bw[v * 4 + j]; return t > (slot === 'body' ? 0.5 : 0.97) ? 1 : 0; });
 // 前に作って残してある服も、今の割り当てにする。もう直してある服はそのまま返す
 export async function renew(mesh) {
   if (!mesh.bi) return mesh; const P = (await toRest(mesh, mesh)).positions, s = isTop(mesh) ? settleSkin(P, mesh.index, mesh.bi, mesh.bw) : settleSkirt(P, mesh.bi, mesh.bw), sum = (I, W, v) => { const t = new Array(BONES.length).fill(0); for (let j = 0; j < 4; j += 1) t[I[v * 4 + j]] += W[v * 4 + j]; return t; };

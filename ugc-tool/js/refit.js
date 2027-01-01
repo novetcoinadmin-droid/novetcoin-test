@@ -32,11 +32,12 @@ export const likeness = ({ positions, index }, front, axis, flip) => alike(maskO
 // ---------- 身体を測る ----------
 // 胴のまん中 cx、腕の線（付け根 O・向き・長さ）、わきの下、すそ、胴の左右の幅、腕の太さ
 // 腕と胴の間に囲まれて残った白い背景を消す。左右に対であり、外がわに腕（太い部分）がある所だけ（白い そで や服の模様は消さない）
-export function openGaps({ width: W, height: H, data: D }) {
+export function openGaps({ width: W, height: H, data: D }, lone = false) { // lone：片方だけ囲まれて残ったすき間も消す（反対側が、もう背景として消えているとき）
   const n = W * H, id = new Int32Array(n), list = [], pale = (i) => D[i * 4 + 3] > 127 && Math.min(D[i * 4], D[i * 4 + 1], D[i * 4 + 2]) > 240; let body = 0; for (let i = 0; i < n; i += 1) if (D[i * 4 + 3] > 127) body += 1;
   for (let s = 0; s < n; s += 1) { if (id[s] || !pale(s)) continue; const part = [s]; id[s] = list.length + 1; let x0 = W, x1 = 0, y0 = H, y1 = 0, sum = 0, xs = 0; for (let q = 0; q < part.length; q += 1) { const i = part[q], x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); xs += x; sum += Math.hypot(254 - D[i * 4], 254 - D[i * 4 + 1], 254 - D[i * 4 + 2]); for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < n && !id[j] && pale(j)) { id[j] = list.length + 1; part.push(j); } } list.push({ part, x: xs / part.length / W - 0.5, y0, y1, x0, x1, far: sum / part.length }); }
   const ok = list.filter((g) => { if (g.part.length < body * 0.004 || g.part.length > body * 0.1 || g.far > 7 || Math.abs(g.x) < 0.08 || g.y1 - g.y0 < (g.x1 - g.x0) * 1.2) return false; const y = (g.y0 + g.y1) >> 1, s = Math.sign(g.x); let x = s > 0 ? g.x1 + 1 : g.x0 - 1, k = 0; while (x >= 0 && x < W && D[(y * W + x) * 4 + 3] > 127) { x += s; k += 1; } return k > W * 0.05; });
-  for (const g of ok) if (ok.some((o) => o !== g && Math.abs(o.x + g.x) < 0.06 && Math.abs(o.y0 - g.y0) < H * 0.08 && o.part.length / g.part.length < 2 && g.part.length / o.part.length < 2)) for (const i of g.part) { const x = i % W, y = (i / W) | 0; for (let v = Math.max(0, y - 2); v <= Math.min(H - 1, y + 2); v += 1) for (let u = Math.max(0, x - 2); u <= Math.min(W - 1, x + 2); u += 1) { const j = (v * W + u) * 4; if (D[j] + D[j + 1] + D[j + 2] > 500) D[j + 3] = 0; } }
+  const open = (g) => { const x = Math.round((0.5 - g.x) * W), y = (g.y0 + g.y1) >> 1; return lone && [-0.07, -0.04, 0, 0.04, 0.07].some((d) => D[(y * W + clamp(Math.round(x + d * W), 0, W - 1)) * 4 + 3] < 128); };
+  for (const g of ok) if (open(g) || ok.some((o) => o !== g && Math.abs(o.x + g.x) < 0.06 && Math.abs(o.y0 - g.y0) < H * 0.08 && o.part.length / g.part.length < 2 && g.part.length / o.part.length < 2)) for (const i of g.part) { const x = i % W, y = (i / W) | 0; for (let v = Math.max(0, y - 2); v <= Math.min(H - 1, y + 2); v += 1) for (let u = Math.max(0, x - 2); u <= Math.min(W - 1, x + 2); u += 1) { const j = (v * W + u) * 4; if (D[j] + D[j + 1] + D[j + 2] > 500) D[j + 3] = 0; } }
 }
 // 輪郭の外に残った、背景の白いふちをけずる（貼ったときに、白い点線になって見えるため）
 export function peel({ width: W, height: H, data: D }) {
@@ -137,6 +138,7 @@ function refitBody(T, views, half = false) {
 
 // くらべるための姿（画面にも書き出しにも使わない）：両腕を、絵と同じ角度に下ろし、正面を +X に向ける。絵に無い手は、くらべないのではずす
 const SHOULDER = [0.95, 8.56];
+export const gauge = (front) => measureBody(front.m ? front : partArms(maskOf(front))); // 身体の服の、腕の長さ・胴の幅・丈を測る
 export const tiltOf = (front) => { const m = measureBody(partArms(maskOf(front))); return { sl: m.arms ? m.sl : 0, hand: m.hand }; };
 export function lookBody({ positions: P, normals: N, index: I, uvs: U, cls, bare }, { sl, out = 0, pit = 99, wide = 1 }) {
   const a = Math.atan(sl), q = new Float32Array(P.length), turn = (v) => (cls[v] ? soft(Math.abs(P[v * 3]), SHOULDER[0] - 0.35, SHOULDER[0] + 0.45) * a : 0), spin = (x, y, z, t, s) => [Math.cos(t) * x + s * Math.sin(t) * y, Math.cos(t) * y - s * Math.sin(t) * x, z];
@@ -246,7 +248,7 @@ function refitLeg(T, views, base, three = false) {
 
 // ---------- 絵を写す ----------
 const mostColor = ({ data: D }) => { const n = new Map(); for (let i = 0; i < D.length; i += 32) { if (D[i + 3] < 200) continue; const k = (D[i] >> 5) * 64 + (D[i + 1] >> 5) * 8 + (D[i + 2] >> 5), v = n.get(k) || [0, 0, 0, 0]; v[0] += 1; for (let q = 0; q < 3; q += 1) v[q + 1] += D[i + q]; n.set(k, v); } const v = [...n.values()].sort((a, b) => b[0] - a[0])[0] || [1, 228, 231, 238]; return v.slice(1).map((x) => x / v[0]); };
-function paint(P, I, uvs, normals, R, views, front = 1) {
+export function paint(P, I, uvs, normals, R, views, front = 1) {
   const clear = (t) => t && bleed(t, Math.max(2, Math.round(t.height / 150)), 2000, true), A = clear(views.front), B = clear(views.back), L = R.side && clear(views.left || views.right), image = new Uint8ClampedArray(SIZE * SIZE * 4), done = new Uint8Array(SIZE * SIZE), solid = mostColor(views.front).map((c) => c * 0.88 + 6);
   for (const grow of [0, 1]) for (let k = 0; k < I.length; k += 3) {
     const V = [0, 1, 2].map((e) => I[k + e]), t = [0, 1, 2].map((e) => [uvs[k * 2 + e * 2] * SIZE, (1 - uvs[k * 2 + e * 2 + 1]) * SIZE]), flat = V.every((v) => R.plain[v]), sx = Math.sign(P[V[0] * 3] + P[V[1] * 3] + P[V[2] * 3]);

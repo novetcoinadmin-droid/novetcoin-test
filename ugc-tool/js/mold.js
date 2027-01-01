@@ -8,8 +8,8 @@ import { moveArea, areaMoved, pinOf } from './area.js';
 export const ZONES = ['a', 'b', 'c'], DIRS = ['front', 'left', 'right', 'back', 'top', 'bottom'];
 const POLE = ['武器の部分', '柄', '持つ部分'], NAMES = { btrident: POLE, bdrape: POLE, blance: POLE, bhammer: ['武器の部分', '柄', '持つ部分'], bstaff: ['武器の部分', '柄', '持つ部分'], bsword: ['武器の部分', '鍔', '持つ部分'], bdagger: ['武器の部分', '鍔', '持つ部分'], bbow: ['上の部分', '持つ部分', '下の部分'] };
 // どの作りとして直すか。画像から作った形は元の基本の形、それ以外の武器は種類で決める
-export const kindOf = (it) => (it.shape ? (NAMES[it.shape.base] ? it.shape.base : '') : it.kind || { Sword: 'bsword', Dagger: 'bdagger', Staff: 'bstaff' }[it.weapon] || '');
-export const canMold = (it) => !!it && (it.shape ? !!it.shape.made && !!NAMES[it.shape.base] : !!kindOf(it));
+export const kindOf = (it) => (it.shape && !it.shape.own ? (NAMES[it.shape.base] ? it.shape.base : '') : it.kind || { Sword: 'bsword', Dagger: 'bdagger', Staff: 'bstaff' }[it.weapon] || '');
+export const canMold = (it) => !!it && (it.shape && !it.shape.own ? !!it.shape.made && !!NAMES[it.shape.base] : !!kindOf(it));
 export const zoneNames = (base) => NAMES[base] || ['上', '中', '下'];
 export const START = { w: 1, t: 1, l: 1, o: 0, b: 0, z: 1, x: 0, y: 0, r: 0, fit: 0 };
 // 上と下は、動かして意味のある所だけ

@@ -8,7 +8,7 @@ import { startNudge } from './nudge.js';
 import { assetOf, addFile, addMade, bakeMesh, unbakeDir, bodyAxes, stretched, canFlip, loadAsset, setLive, addSkin, addShared } from './assets.js';
 import { LOOK, lookOf, lookShow } from './grade.js';
 import { mainColors, pairUp, isSkin, glowOf, toRgb, hex } from './match.js';
-import { isWear, toRest, faceDir, stand, toSaved, POSES } from './wear.js';
+import { isWear, toRest, limbsOf, faceDir, stand, toSaved, POSES } from './wear.js';
 import { wearFit, FIT, KEEP, FIT_VERSION } from './wearfit.js';
 import { tuneWear, TUNE } from './refit.js';
 import { dodge, DODGE_VERSION } from './dodge.js';
@@ -62,6 +62,10 @@ const dlg = $('#dlg');
 
 const PLAIN = '#bfc6d2'; // 共有ライブラリの形の、無地の色（真っ白だと凹凸が見えにくい）
 const makeItem = (asset, name, slot, plain = false) => ({ asset, name, plain, tint: '#ffffff', stickers: [], t: [0, 0, 0], r: [0, 0, 0], s: 1, k: [1, 1, 1], mirror: false, visible: true, ...(BASICS.has(asset) ? { shape: { base: asset, views: {}, made: '', count: 3 } } : {}), step: BASICS.has(asset) ? 1 : 2, max: BASICS.has(asset) ? 1 : 2, weapon: asset === 'sword' && slotOf(slot).weapons ? 'Sword' : slotOf(slot).weapons?.[0][0] });
+// 共有ライブラリの形を土台にする装備。はじめに「画像を入れる」画面を出し、画像に合わせて形と絵を直す。own＝選んだままの形、base＝いちばん近い種類（画面の文と、図の向きのため）
+const LIKE = { head: 'bhat', shoulder: 'bcape', back: 'bpack', body: 'wshirt', leg: 'wgakupants' }, HANDS = { Sword: 'bsword', Dagger: 'bdagger', Staff: 'bstaff', Shield: 'bshield' };
+const likeOf = ({ slot, weapon, kind, type }) => (slotOf(slot).weapons ? (BASICS.has(kind) && !GEAR.has(kind) ? kind : HANDS[weapon] || 'bsword') : slot === 'back' && type === '羽' ? 'bwing' : LIKE[slot]);
+const fromShared = (asset, x) => { const it = Object.assign(makeItem(asset, x.name, x.slot, true), { weapon: x.weapon || undefined, kind: x.kind || '', type: typeOf(x), tint: PLAIN, step: 1, max: 1 }); it.shape = { own: asset, base: likeOf(it.weapon ? { ...x, weapon: it.weapon } : x), views: {}, made: '', count: 3 }; return it; };
 // 髪の表示・非表示は、頭の装備を編集している間だけ出す
 function drawHair() { $('#reset').disabled = !Object.keys(state.items).length; const b = $('#hair'), it = state.slot === 'head' && state.items.head; b.hidden = !it || !!it.noHead; const w = $('#swapHead'); w.hidden = !it; if (it) w.textContent = it.noHead ? '元の頭に戻す' : '頭を装備と入れ替える'; if (it) b.textContent = it.noHair ? '髪を表示する' : '髪をかくす'; drawHairTip(b, it); const m = $('#base'); m.hidden = !(isWear(state.slot) && item()?.visible); m.textContent = state.withBase ? '素体をはずす' : '素体を表示する'; }
 // ガイドがオンのとき：頭の装備を付けたら、髪のボタンを点滅させて、すぐ上に案内を出す。ボタンか×を押すまで
@@ -158,7 +162,7 @@ function drawPanel() {
   const flat = `${list.length ? `<h3>貼った画像</h3><div class="stks">${list.map((x, i) => `<button class="stk" data-pick="${i}" data-img="${x.img}" aria-pressed="${i === state.pick}" aria-label="${i + 1}枚目の画像"></button>`).join('')}
       ${list.length < MAX_STICKERS ? `<label class="stk add">${input}<span>＋</span><small>画像を足す</small></label>` : ''}</div>`
     : `<label class="btn main bigpick">${input}画像を選ぶ</label><p class="note">選んだ画像を装備に重ねて、位置と大きさを自分で合わせてから貼ります。</p>`}
-    ${s.id && (!sh || sh.made) && list.length < MAX_STICKERS ? '<button class="btn lasso" id="lasso">四角で選んで、画像を入れ直す</button>' : ''}
+    ${s.id && (!sh || sh.own || sh.made) && list.length < MAX_STICKERS ? '<button class="btn lasso" id="lasso">四角で選んで、画像を入れ直す</button>' : ''}
     ${st ? `<button class="btn lasso" id="relay">画像の位置と大きさを変える</button>${st.lay ? '' : `${st.lens ? `<p class="hint">四角の中で、画像の合わせ方を直します。</p>${one('大きさ', 'size', 0.3, 4, 0.01, pct)}${one('左右', 'dx', -1, 1, 0.01, pct)}${one('上下', 'dy', -1, 1, 0.01, pct)}` : `<p class="hint">装備をタップすると、その場所に動きます。</p>${one('大きさ', 'size', 0.03, 1, 0.01, pct)}`}${one('角度', 'angle', -180, 180, 1, fmt.r)}`}
       <div class="acts" style="margin-top:8px"><button class="btn small" id="rub">はみ出した所を消す</button><button class="btn small" data-act="stFlip">画像を左右反転</button>${list.length > 1 ? `<button class="btn small" data-act="stUp" ${state.pick === list.length - 1 ? 'disabled' : ''}>上に重ねる</button><button class="btn small" data-act="stDown" ${state.pick === 0 ? 'disabled' : ''}>下に重ねる</button>` : ''}<button class="btn small" data-act="stDel">この画像を消す</button></div>` : ''}`;
   const way = wayOf(it), paint = `<div class="choices fin">${FINISH.map(([w, n, say]) => { const no = w === 'ref' && it.plain; return `<button class="choice" data-fin="${w}" aria-pressed="${way === w}" ${no ? 'disabled' : ''}>${wayIcon(w)}<b>${n}</b><small>${no ? '共有ライブラリの無地の形には使えません' : say}</small></button>`; }).join('')}</div><div id="finBody">${way === 'flat' ? flat : way === 'tone' ? swatches : way === 'ref' ? refPanel(it) : ''}</div>`;
@@ -166,7 +170,7 @@ function drawPanel() {
   const redraw = sh ? `<div class="acts"><button class="btn small" data-step="1">${sh.made ? '画像を入れ直して、形を直す' : '画像から形を作る'}</button></div>` : '';
   p.innerHTML = `${bar}<div class="acts" style="margin-bottom:12px">${toWays}</div><h2>${s.name}：<span id="itName"></span></h2>
     <p class="note">${step === 2 && it.tune ? '画像に合わせて直しました。回したり動かしたりして見て、気になる所を直してください。' : step === 2 && it.fit?.hand?.keep ? '読み込んだ形を、そのまま置きました。回して見ながら、大きさと位置を直してください。' : step === 2 && it.fit ? '自動で体に合わせました。回したり動かしたりして見て、ずれている所を直してください。' : step === 2 && s.wear ? '回して見て、よければ次へ進んでください。' : step === 2 ? '回して見ながら、大きさと位置を直します。このままでよければ、次へ進んでください。' : '仕上げ方を選びます。組み合わせて使えます。'}</p>
-    ${step === 2 ? shape : `${redraw}${canMold(it) && (!sh || sh.made) ? '<h3>形を整える</h3>' + partButtons(it) + '<h3>仕上げ方</h3>' : ''}${sh?.made ? paint.replace('btn main bigpick', 'btn bigpick') : paint}`}
+    ${step === 2 ? shape : `${redraw}${canMold(it) && (!sh || sh.own || sh.made) ? '<h3>形を整える</h3>' + partButtons(it) + '<h3>仕上げ方</h3>' : ''}${sh?.made ? paint.replace('btn main bigpick', 'btn bigpick') : paint}`}
     ${step === 3 ? betterNote(true) : ''}
     <h3>公式規格</h3><ul class="spec" id="spec"></ul>
     <div class="next">${step === 2 ? '<button class="btn main" data-step="3">次へ：テクスチャを仕上げる</button>' : `<button class="btn ${nextMain ? 'main' : ''}" data-step="4">次へ：書き出す</button>`}</div>`; drawSolid();
@@ -180,7 +184,7 @@ function drawPanel() {
 async function goalPic(it, max) { const c = it.shape?.ref && await imageOf(it.shape.ref).catch(() => null); if (!c) return null; const v = document.createElement('canvas'), k = Math.min(1, max / Math.max(c.width, c.height)); v.width = Math.max(1, c.width * k); v.height = Math.max(1, c.height * k); v.getContext('2d').drawImage(c, 0, 0, v.width, v.height); return v; }
 function shapePanel(it, s, bar) {
   const p = $('#panel'), sh = it.shape, n = sh.count || (['right', 'top', 'bottom'].some((k) => sh.views[k]) ? 5 : 3), fresh = sh.made && sh.made === JSON.stringify(sh.views), ids = SETS[n], more = VIEWS.map((v) => v.id).filter((k) => !ids.includes(k) && sh.views[k]), all = [...ids, ...more], have = ids.filter((k) => sh.views[k]).length;
-  p.innerHTML = `${bar}<div class="acts" style="margin-bottom:12px">${toWays}<button class="btn small" id="otherShape">別の形を選ぶ</button></div><h2>${s.name}：<span id="itName"></span>を画像から作る</h2><p class="note">選んだ形が、図に合わせて直り、絵が表面になります。<b>図に近い形を選ぶほど、きれいにできます。</b>背景は無地か透明の図を使ってください。${s.id === 'back' ? `<b>「正面」には、背負ったときに後ろから見える面を入れます。</b>` : s.id === 'body' ? '<b>両腕を真横に伸ばした、服だけの図がいちばんきれいにできます。</b>白い服のときは、背景が白以外の図を使ってください。' : s.id === 'leg' ? '<b>左右の脚が離れた、服だけの図がいちばんきれいにできます。</b>白い服のときは、背景が白以外の図を使ってください。' : ''}</p>
+  p.innerHTML = `${bar}<div class="acts" style="margin-bottom:12px">${toWays}<button class="btn small" id="otherShape">別の形を選ぶ</button></div><h2>${s.name}：<span id="itName"></span>を画像から作る</h2>${sh.own && !sh.made ? '<p class="hint"><b>モデルを選びました。次は、画像を入れてください。</b><br>下のボタンを押すと、モデルの形が画像に合わせて直り、画像の絵が付きます。</p>' : ''}<p class="note">選んだ形が、図に合わせて直り、絵が表面になります。<b>図に近い形を選ぶほど、きれいにできます。</b>背景は無地か透明の図を使ってください。${s.id === 'back' ? `<b>「正面」には、背負ったときに後ろから見える面を入れます。</b>` : s.id === 'body' ? '<b>両腕を真横に伸ばした、服だけの図がいちばんきれいにできます。</b>白い服のときは、背景が白以外の図を使ってください。' : s.id === 'leg' ? '<b>左右の脚が離れた、服だけの図がいちばんきれいにできます。</b>白い服のときは、背景が白以外の図を使ってください。' : ''}</p>
     <h3>参照画像（完成イメージ）</h3>${sh.ref ? `<div class="gone goal"><div class="view"><label class="vpic has" id="goalBox"><input type="file" id="goalIn" accept="image/*" aria-label="参照画像を選び直す"></label><span class="vact"><button class="btn small" id="goalDel" aria-label="参照画像を消す">消す</button></span></div></div>` : `<label class="btn bigpick" id="goalBox">参照画像を入れる<input type="file" id="goalIn" accept="image/*"></label>`}<p class="note">完成した姿の絵を1枚入れます。なくても作れます。形は下の${n}面図から作り、参照画像は、できた形との見くらべと、色を合わせるときに使います。</p>
     <span class="seg wide" role="group" aria-label="図の種類">${[3, 5].map((k) => `<button data-count="${k}" aria-pressed="${n === k}">${k}面図</button>`).join('')}</span>
     <p class="warn" id="shErr" role="alert" hidden></p>
@@ -358,7 +362,7 @@ async function fitted(from, slot, fit, keep = true) {
 // ---- 画像に合わせて直した服の、手での微調整。it.tune = { from: 直したままの形, hand: 手での直し, color: 図に無い手や脚の色, kept: 最後に決めた形 } ----
 const TUNES = { body: [['胴の横幅', 'w', 0.75, 1.35], ['胴の厚み', 'd', 0.75, 1.35], ['丈', 'l', 0.75, 1.35], ['そでの太さ', 'a', 0.75, 1.5]], leg: [['横幅', 'w', 0.75, 1.4], ['厚み', 'd', 0.75, 1.4], ['スカートの丈', 'l', 0.7, 1.3], ['脚の太さ', 'a', 0.75, 1.35]] };
 function tunePanel(it, s) {
-  const h = { ...TUNE, ...it.tune.hand }, rows = TUNES[s.id].filter(([, k]) => k !== 'l' || s.id === 'body' || /skirt$/.test(it.shape?.base));
+  const h = { ...TUNE, ...it.tune.hand }, rows = TUNES[s.id].filter(([, k]) => k !== 'l' || s.id === 'body' || it.shape?.own || /skirt$/.test(it.shape?.base));
   return `<h3>微調整する</h3>${rows.map(([n, k, a, b]) => `<label class="row"><span>${n}</span><input type="range" data-tune="${k}" min="${a}" max="${b}" step="0.01" value="${h[k]}"><output>${pct(h[k])}</output></label>`).join('')}
     ${it.tune.bare ? `<h3>${s.id === 'body' ? '手の色' : '脚とくつの色'}</h3><div class="swatches">${UNDER.map(([c, n]) => `<button class="sw" data-bare="${c}" style="background:${c}" aria-pressed="${it.tune.color === c}" aria-label="${n}"></button>`).join('')}</div><p class="note">図に${s.id === 'body' ? '手' : '脚とくつ'}が無かったので、無地にしてあります。</p>` : ''}
     <div class="acts"><button class="btn small" id="tuneReset">自動で直した形に戻す</button><button class="btn small" data-act="del">この服をやめて、元の白い服に戻す</button></div>`;
@@ -399,6 +403,7 @@ panel.addEventListener('click', async (e) => {
   if (e.target.id === 'useGoal') return takeRef(null, item().shape.ref);
   if (ask) { const x = VIEWS.find((v) => v.id === ask); return askDialog({ ...x, ask: speak(x.ask, item().shape.base) }); }
   if (e.target.id === 'toWays') { if (tool) endTool(); choosing = true; picking = false; posing = ''; refresh(); drawPanel(); panel.scrollTop = 0; return; }
+  if (e.target.id === 'otherShape' && item()?.shape?.own) return open.shared();
   if (e.target.id === 'otherShape') { choosing = picking = true; drawPanel(); panel.scrollTop = 0; return; }
   const count = e.target.closest('[data-count]')?.dataset.count; if (count) { item().shape = { ...item().shape, count: Number(count) }; refresh(); return samePlace(drawPanel); }
   if (fix) return fixView(fix.dataset.vfix);
@@ -431,7 +436,7 @@ panel.addEventListener('click', async (e) => {
   if (e.target.id === 'refOff') return change(() => { const { pal, ...rest } = item().look; item().look = rest; fins[state.slot] = 'ref'; });
   if (e.target.id === 'undodge') { change(() => undodge(item())); return toast('元の形に戻しました'); }
   if (e.target.id === 'recheck') return makeForm(true);
-  if (e.target.id === 'unmake') return change(() => { const it = item(); it.asset = it.shape.base; it.stickers = []; delete it.mold; delete it.dodge; delete it.fit; delete it.tune; it.shape = { ...it.shape, made: '', rate: undefined, tune: undefined, fixed: undefined, fix: undefined, marks: undefined }; });
+  if (e.target.id === 'unmake') return change(() => { const it = item(); it.asset = it.shape.own || it.shape.base; if (it.shape.own) { it.plain = true; it.tint = PLAIN; } it.stickers = []; delete it.mold; delete it.dodge; delete it.fit; delete it.tune; it.shape = { ...it.shape, made: '', rate: undefined, tune: undefined, fixed: undefined, fix: undefined, marks: undefined }; });
   if (tp) { const t = TEMPLATES.find((x) => x.id === tp.dataset.t); return put(t.id, t.name, state.slot, false, t.slots[state.slot]); }
   if (pk) { state.pick = Number(pk.dataset.pick); refresh(); drawPanel(); return; }
   if (e.target.closest('#relay')) return startLay(item().stickers[state.pick].img, state.pick); if (e.target.closest('#laySnap')) { snapLay(); return drawPanel(); } if (e.target.closest('#layGo')) return putLay(); if (e.target.closest('#layEnd')) return endTool();
@@ -484,7 +489,8 @@ function fixView(kind) {
 // 画像から作った服：「形はこれでいいですか？」→ はい → 元素騎士UGC用に処理して着せる
 // 選んだ形と画像が離れすぎているとき：無理に直さず、別の形か、外部サービスをすすめる
 const FAR = (why) => `<div class="warn" id="farBox"><b>選んだ形と、画像の形が、大きくちがいます。</b>${why?.length ? `（${why.join('・')}）` : ''}<br>直せる範囲をこえているので、きれいに仕上がらないことがあります。画像に近い形を選び直すか、外部サービスで作ってください。<div class="acts"><button class="btn small" id="farShape">別の形を選ぶ</button><button class="btn small" id="farService">外部サービスで作る</button></div></div>`;
-function bindFar() { if (!$('#farShape')) return; $('#farShape').onclick = () => { dlg.close(); choosing = picking = true; state.items[state.slot].step = 1; refresh(); drawPanel(); panel.scrollTop = 0; }; $('#farService').onclick = () => { dlg.close(); open.service(); }; }
+function bindFar() { if (!$('#farShape')) return; $('#farShape').onclick = () => { if (item()?.shape?.own) return open.shared(); dlg.close(); choosing = picking = true; state.items[state.slot].step = 1; refresh(); drawPanel(); panel.scrollTop = 0; }; $('#farService').onclick = () => { dlg.close(); open.service(); }; }
+const colored = (it) => { if (it.shape.own) { it.plain = false; it.tint = '#ffffff'; } }; // 無地の形に、画像の絵が付いた
 // 作った形を、参照画像と並べて見せる。崩れた所は、囲んで直せる（check.js）
 const isHandShape = (base) => !GEAR.has(base); // 武器は、+X が正面
 const viewName = (swap) => (k) => VIEWS.find((v) => v.id === ((swap && { left: 'right', right: 'left' }[k]) || k)).name;
@@ -494,15 +500,15 @@ async function askForm(r, it, slot, key, worker, marks) { // 身体と足：「�
     show('元素騎士UGC用に処理します', `<ul class="steps"><li class="now">体に合わせて、一緒に動くようにする</li></ul><p class="note">自動で進みます。そのままお待ちください。</p>`, '');
     const mesh = await skin(d.mesh); await new Promise((ok) => setTimeout(ok, 700)); if (state.items[slot] !== it) return dlg.close();
     const id = await addMade({ mesh, image: d.image }); if (state.items[slot] !== it) return dlg.close(); posing = '';
-    change(() => { it.asset = id; it.stickers = []; delete it.fit; delete it.trace; it.tune = { from: id, hand: {}, kept: id, bare: mesh.bare.some((v) => v) }; it.shape = { ...it.shape, made: key, rate: d.rate, fix: d.marks.length ? null : r.fix, marks: d.marks }; it.step = 2; }); dlg.close(); drawPanel(); panel.scrollTop = 0; viewer?.focus(slot); toast('元素騎士UGC用の処理が終わりました');
+    change(() => { it.asset = id; colored(it); it.stickers = []; delete it.fit; delete it.trace; it.tune = { from: id, hand: {}, kept: id, bare: mesh.bare.some((v) => v) }; it.shape = { ...it.shape, made: key, rate: d.rate, fix: d.marks.length ? null : r.fix, marks: d.marks }; it.step = 2; }); dlg.close(); drawPanel(); panel.scrollTop = 0; viewer?.focus(slot); toast('元素騎士UGC用の処理が終わりました');
   } }).then(bindFar);
 }
 // 武器・盾・帽子・肩・背中：「これでOK」で装着する
 async function askGear(r, it, slot, key, worker, marks) {
-  return openCheck({ $, dlg, show, worker, marks, goal: await goalPic(it, 1024), names: viewName(r.swap), from: slot === 'back' ? [0.35, 0.25, -1] : isHandShape(it.shape.base) ? [1, 0.12, 0.35] : undefined, head: `${r.apart ? FAR() : ''}${r.notes?.length ? `<p class="note">${r.notes.join('<br>')}</p>` : ''}`, rate: (rate, n) => rateBox(rate, n ? null : r.fix), no: () => toast('画像を直すか、別の形を選んで、もう一度作れます'), yes: async (d) => {
-    dlg.close(); const id = await (GEAR.has(it.shape.base) ? addFile : addMade)(d); // 盾と帽子は、読み込んだ3Dファイルと同じように部位へ置く
+  return openCheck({ $, dlg, show, worker, marks, goal: await goalPic(it, 1024), names: viewName(r.swap), from: slot === 'back' ? [0.35, 0.25, -1] : isHandShape(it.shape.base) ? [1, 0.12, 0.35] : it.shape.own && it.weapon === 'Shield' ? [0.47, 0.88, -0.2] : undefined, head: `${r.apart ? FAR() : ''}${r.notes?.length ? `<p class="note">${r.notes.join('<br>')}</p>` : ''}`, rate: (rate, n) => rateBox(rate, n ? null : r.fix), no: () => toast('画像を直すか、別の形を選んで、もう一度作れます'), yes: async (d) => {
+    dlg.close(); const id = await (GEAR.has(it.shape.base) && !it.shape.own ? addFile : addMade)(d); // 盾と帽子は、読み込んだ3Dファイルと同じように部位へ置く
     if (state.items[slot] !== it) return; // 途中で外したり、別の形にしたとき
-    change(() => { it.asset = id; it.stickers = []; delete it.dodge; if (r.cut === 'face') it.noHair ??= true; it.shape = { ...it.shape, made: key, kept: r.kept, rate: d.rate, tune: r.tune, fixed: r.fixed, fix: d.marks.length ? null : r.fix, marks: d.marks }; if (it.mold) it.mold = { ...it.mold, cut: undefined, areas: undefined }; }); if (isMold(it.mold)) repaint(true); toast(`画像の形になりました（一致度：形 ${Math.round(d.rate.shape * 100)}%・色 ${Math.round(d.rate.color * 100)}%）`); viewer?.focus(slot);
+    change(() => { it.asset = id; colored(it); it.stickers = []; delete it.dodge; if (r.cut === 'face') it.noHair ??= true; it.shape = { ...it.shape, made: key, kept: r.kept, rate: d.rate, tune: r.tune, fixed: r.fixed, fix: d.marks.length ? null : r.fix, marks: d.marks }; if (it.mold) it.mold = { ...it.mold, cut: undefined, areas: undefined }; }); if (isMold(it.mold)) repaint(true); toast(`画像の形になりました（一致度：形 ${Math.round(d.rate.shape * 100)}%・色 ${Math.round(d.rate.color * 100)}%）`); viewer?.focus(slot);
   } }).then(bindFar);
 }
 // 画像から作った小物
@@ -522,7 +528,8 @@ async function makeForm(again = false) { // again：前に囲んで直した所�
   let worker, fixing = null;
   try {
     const views = {}; for (const { id: k } of VIEWS) if (it.shape.views[k]) { const p = await viewPixels(it.shape.views[k]); views[k] = { width: p.width, height: p.height, data: p.data }; }
-    const r = await new Promise((ok, ng) => { worker = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' }); worker.onerror = (e) => { e.preventDefault(); ng(new Error('この端末では処理できませんでした。ブラウザを新しくしてください。')); }; worker.onmessage = ({ data: d }) => { if (d.error) ng(new Error(d.error)); else if (d.done) ok(d.done); else if (go()) { if (d.step === 'fix') fixing = d.fix; go().textContent = fixing ? `画像とちがう所を直しています…（${fixing.n}回目／今は 形${Math.round(fixing.shape * 100)}%・色${Math.round(fixing.color * 100)}%）` : names[d.step]; } }; worker.postMessage({ template: templateMesh(it.shape.base), views, base: it.shape.base }); });
+    let own = null; if (it.shape.own) { const { mesh: m } = await loadAsset(it.shape.own), wear = isWear(slot) && await toRest(m, m); own = { positions: wear ? wear.positions : m.positions, index: m.index, slot, weapon: it.weapon === 'Gun' && !baseOf(m, it).tilt ? 'Staff' : it.weapon, ...(wear ? { bi: m.bi, bw: m.bw, cls: limbsOf(m, slot) } : {}) }; }
+    const r = await new Promise((ok, ng) => { worker = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' }); worker.onerror = (e) => { e.preventDefault(); ng(new Error('この端末では処理できませんでした。ブラウザを新しくしてください。')); }; worker.onmessage = ({ data: d }) => { if (d.error) ng(new Error(d.error)); else if (d.done) ok(d.done); else if (go()) { if (d.step === 'fix') fixing = d.fix; go().textContent = fixing ? `画像とちがう所を直しています…（${fixing.n}回目／今は 形${Math.round(fixing.shape * 100)}%・色${Math.round(fixing.color * 100)}%）` : names[d.step]; } }; worker.postMessage(own ? { own, views, base: it.shape.base } : { template: templateMesh(it.shape.base), views, base: it.shape.base }); });
     if (state.items[slot] !== it) return; drawPanel(); const w = worker; worker = null; await (isGarment(it.shape.base) ? askForm : askGear)(r, it, slot, key, w, again && it.shape.made === key ? it.shape.marks : []);
   } catch (e) { drawPanel(); shapeError(e.message); } finally { worker?.terminate(); making = false; }
 }
@@ -577,14 +584,14 @@ function moldPanel() {
   const it = item(), names = zoneNames(kindOf(it)), p = $('#panel'), top = p.scrollTop, area = areaOf(it), areas = it.mold?.areas || [], now = area ? area.v : it.mold?.[tool.mode]?.[spotKey()] || {}, chip = (v, n, on, off, attr) => `<button class="chip" data-${attr}="${v}" aria-pressed="${on}" ${off ? 'disabled' : ''}>${n}</button>`;
   const cut = it.mold?.cut || (baseMesh?.asset === baseKey(it) ? molder(baseMesh.mesh, kindOf(it), {}).cut : null), row = ([n, k, lo, hi, st, f, u]) => { const v = now[k] ?? START[k]; return `<label class="row"><span>${n}</span><input type="range" data-m="${k}" min="${lo}" max="${hi}" step="${st}" value="${v}" data-f="${f}" data-u="${u}"></label>`; };
   const who = area ? `囲んだ所 ${areas.indexOf(area) + 1}${area.face ? '（見えた面だけ）' : ''}` : tool.zone === 'all' && tool.dir === 'all' ? '全体' : `${tool.zone === 'all' ? '全体' : names[ZONES.indexOf(tool.zone)]}${tool.dir === 'all' ? '' : `の${DIR_NAME[tool.dir]}`}`;
-  p.innerHTML = `<div class="moldtop"><h2>${who}</h2><span class="seg"><button data-mode="shape" aria-pressed="${tool.mode === 'shape'}">形を直す</button>${it.shape && !area ? `<button data-mode="pic" aria-pressed="${tool.mode === 'pic'}">絵を直す</button>` : ''}</span></div>
+  p.innerHTML = `<div class="moldtop"><h2>${who}</h2><span class="seg"><button data-mode="shape" aria-pressed="${tool.mode === 'shape'}">形を直す</button>${it.shape && !it.shape.own && !area ? `<button data-mode="pic" aria-pressed="${tool.mode === 'pic'}">絵を直す</button>` : ''}</span></div>
     ${partButtons(it, area ? '' : tool.zone)}
     <div class="chips">${chip('all', '全体', !area && tool.zone === 'all', false, 'zone')}${areas.map((a, i) => chip(a.id, `囲んだ所 ${i + 1}`, a === area, false, 'area')).join('')}</div>
     ${area ? '' : `<details class="more ask faces"${tool.faces ? ' open' : ''}><summary>面を選んで直す（正面・左・右など）</summary><div class="chips">${['all', ...DIRS].map((d) => chip(d, DIR_NAME[d], tool.dir === d, d !== 'all' && !canPick(tool.zone, d), 'dir')).join('')}</div></details>`}
     ${knobs().map(row).join('')}
     ${area ? `<div class="chips"><b class="long">回し方</b>${[['', '枠ごと回す'], ['root', '付け根から傾ける'], ['fold', 'まん中で曲げる']].map(([v, n]) => chip(v, n, (area.how || '') === v, false, 'how')).join('')}</div>` : ''}
     ${tool.mode === 'pic' ? `<label class="tick"><input type="checkbox" id="fitPic" ${now.fit ? 'checked' : ''}>絵も、形に合わせてのばす</label>` : ''}
-    <div class="acts"><button class="btn small" data-undo1>この場所だけ元に戻す</button>${area ? '<button class="btn small" data-droparea>この囲みを消す</button>' : ''}<button class="btn small" data-undoall>${it.shape ? '形と絵を' : '形を'}全部元に戻す</button></div>
+    <div class="acts"><button class="btn small" data-undo1>この場所だけ元に戻す</button>${area ? '<button class="btn small" data-droparea>この囲みを消す</button>' : ''}<button class="btn small" data-undoall>${it.shape && !it.shape.own ? '形と絵を' : '形を'}全部元に戻す</button></div>
     ${cut && !area ? `<details class="more ask cuts"${tool.cuts ? ' open' : ''}><summary>場所の境目を直す</summary>${[[0, names[0], names[1]], [1, names[1], names[2]]].map(([i, a, b]) => `<label class="row"><span>${a}と${b}</span><input type="range" data-m="cut${i}" min="-6" max="12" step="0.05" value="${cut[i]}"><output></output></label>`).join('')}</details>` : ''}
     <h3>公式規格</h3><ul class="spec" id="spec"></ul>`;
   $('.faces', p)?.addEventListener('toggle', (e) => { if (!tool || e.target.open === !!tool.faces) return; tool.faces = e.target.open; if (!tool.faces && tool.dir !== 'all') { tool.dir = 'all'; flash(); refresh(); drawPanel(); } });
@@ -613,7 +620,7 @@ const WAY = { front: 'front', left: 'left', right: 'right', back: 'back', top: '
 // 形を変えたあと、元の絵から塗り直す（裏側で動かす）。最後の1回は、素材として残す
 let painter = null, paintWant = null, painting = false, paintTurn = 0;
 function dropPaint() { paintTurn += 1; paintWant = null; for (const it of Object.values(state.items)) setLive(it.asset, null); }
-function repaint(final = false) { const it = item(); if (final) viewer?.refit(); if (!it?.shape?.made || areaOf(it)) { if (final && it) refresh(); return; } paintWant = { slot: state.slot, it, final: final || !!paintWant?.final }; if (!painting) paintLoop(); }
+function repaint(final = false) { const it = item(); if (final) viewer?.refit(); if (!it?.shape?.made || it.shape.own || areaOf(it)) { if (final && it) refresh(); return; } paintWant = { slot: state.slot, it, final: final || !!paintWant?.final }; if (!painting) paintLoop(); }
 async function openPainter(it) {
   const { mesh } = await loadAsset(it.asset), key = `${it.shape.base}|${it.shape.made}`; if (painter?.key === key && painter.pos === mesh.positions) return painter; painter?.worker.terminate(); painter = null;
   const views = {}, from = JSON.parse(it.shape.made); for (const { id: k } of VIEWS) if (from[k]) { const p = await viewPixels(from[k]); views[k] = { width: p.width, height: p.height, data: p.data }; }
@@ -779,10 +786,10 @@ async function onTap(slot, at) {
   change(() => { it.stickers[state.pick] = next; });
 }
 
-function put(asset, name, slot, plain, weapon, kind, type) {
+function put(asset, name, slot, plain, weapon, kind, type, whole) {
   acc.close(); if (tool) endTool();
   choosing = picking = false;
-  change(() => { state.items[slot] = makeItem(asset, name, slot, plain); if (weapon) state.items[slot].weapon = weapon; if (GEAR_TYPE[asset]) state.items[slot].type = GEAR_TYPE[asset]; if (kind !== undefined) Object.assign(state.items[slot], { kind, type, tint: PLAIN }); state.slot = slot; state.pick = 0; });
+  change(() => { state.items[slot] = makeItem(asset, name, slot, plain); if (weapon) state.items[slot].weapon = weapon; if (GEAR_TYPE[asset]) state.items[slot].type = GEAR_TYPE[asset]; if (kind !== undefined) Object.assign(state.items[slot], { kind, type, tint: PLAIN }); if (whole) state.items[slot] = whole; state.slot = slot; state.pick = 0; });
   dlg.close(); $('#panel').scrollTop = 0; viewer?.focus(slot); toast(`${slotOf(slot).name}に装着しました`);
 }
 
@@ -1020,9 +1027,9 @@ async function shareSet(list, ids) {
   await putShared(x); return x;
 }
 function fillShared(card, x) { if (!card) return; $('b', card).textContent = x.name; $('.who', card).textContent = /^u\d/.test(x.id) ? 'この端末だけ' : x.author || '作者名なし'; if (x.thumb) { const i = new Image(); i.alt = ''; i.src = x.thumb; $('.pic', card).replaceChildren(i); } }
-async function useShared(x) { const id = await addShared(x.mesh ? x : { mesh: await meshOf(x.id) }); put(id, x.name, x.slot, true, x.weapon, x.kind || '', typeOf(x)); if (x.mesh) countShared(x.id, 'uses').catch(() => {}); }
+async function useShared(x) { const id = await addShared(x.mesh ? x : { mesh: await meshOf(x.id) }); put(id, x.name, x.slot, true, x.weapon, x.kind || '', typeOf(x), fromShared(id, x)); if (x.mesh) countShared(x.id, 'uses').catch(() => {}); }
 // セットの中の、選んだ部位をまとめて付ける。1回の「元に戻す」で、読み込む前に戻る
-const asItem = async (p) => Object.assign(makeItem(await addShared(p.mesh ? p : { mesh: await meshOf(p.id) }), cleanText(p.name), p.slot, true), { weapon: p.weapon || undefined, kind: p.kind || '', type: typeOf(p), tint: PLAIN });
+const asItem = async (p) => fromShared(await addShared(p.mesh ? p : { mesh: await meshOf(p.id) }), { ...p, name: cleanText(p.name) });
 async function wearSet(x, parts) {
   const items = await Promise.all(parts.map(async (p) => [p.slot, await asItem(p)])); for (const [s, it] of items) { if (s === 'head') Object.assign(it, { noHead: x.look === 'head', noHair: x.look === 'hair' }); state.items[s] = it; }
   state.slot = parts[0].slot; state.pick = 0; for (const p of parts) if (p.mesh) countShared(p.id, 'uses').catch(() => {}); if (isOnline(x)) usedSet(x.id); else countShared(x.id, 'uses').catch(() => {});
@@ -1124,7 +1131,7 @@ $('#undo').onclick = () => { if (!undo.length) return; acc.close(); if (tool?.ty
 // トップや共有ライブラリのページから、素材を選んで来たとき
 const q = new URLSearchParams(location.search), want = q.get('shared') || ''; let from = null;
 if (/^u\d/.test(want)) from = await getShared(want).catch(() => null); else if (/^[0-9a-f-]{36}$/.test(want)) try { const x = (await onlineList()).find((v) => v.id === want && !isSet(v)); if (!x) throw new Error('この素材は、もうありません。'); from = { ...x, mesh: await meshOf(want) }; } catch (e) { toast(e.message); }
-if (from) { remember(); state.items[from.slot] = makeItem(await addShared(from), cleanText(from.name), from.slot, true); Object.assign(state.items[from.slot], { weapon: from.weapon || undefined, kind: from.kind, type: typeOf(from), tint: PLAIN }); if (!isOnline(from)) countShared(from.id, 'uses').catch(() => {}); state.slot = from.slot; }
+if (from) { remember(); state.items[from.slot] = fromShared(await addShared(from), { ...from, name: cleanText(from.name) }); if (!isOnline(from)) countShared(from.id, 'uses').catch(() => {}); state.slot = from.slot; }
 const wantSet = q.get('set') || ''; let whole = null; // 共有ライブラリのページで、セットを選んで来たとき。parts：選んだ部位（無ければ全部）
 if (wantSet) try { const own = await allShared().catch(() => []), net = /^u\d/.test(wantSet) ? [] : await onlineList(), x = [...own, ...net].find((v) => v.id === wantSet && isSet(v)); if (!x) throw new Error('このセットは、もうありません。'); const pick = (q.get('parts') || '').split(',').filter(Boolean), parts = partsOf(x, own, net).filter((p) => !pick.length || pick.includes(p.slot)); if (!parts.length) throw new Error('このセットの装備は、もうありません。'); remember(); await wearSet(x, parts); whole = x; } catch (e) { toast(e.message); }
 if (q.get('template') === 'sword') { state.items.rhand = { ...makeItem('sword', '剣', 'rhand'), weapon: 'Sword' }; state.slot = 'rhand'; }

@@ -19,6 +19,7 @@ import { makeCloth } from './cloth.js';
 import { makeBack, carvePack } from './back.js';
 import { refitWear, lookBody, lookLeg, likeness } from './refit.js';
 import { buildBasic, keepOf, HAND } from './basics.js';
+import { remold, lookOwn } from './remold.js';
 import { isGarment, garmentSlot, isCloth, isBack, isHat, GEAR, toRaw, settle } from './gear.js';
 import { ShapeError } from './cutout.js';
 // 武器は2とおりで作り、絵と見くらべて、近いほうを使う
@@ -93,6 +94,11 @@ const makeParted = (base, views, say, look, near = 0.01) => { const sum = (m, v)
 // 身体。点を付けるときだけ、腕を絵と同じ角度に下ろす（できあがる形や、動きに使うデータは変えない）
 const makeTop = (base, views, say) => makeParted(base, views, say, (m) => lookBody(m.mesh, m.tilt));
 const makeBottom = (base, views, say) => makeParted(base, views, say, (m) => lookLeg(m.mesh, m.tilt || {}), 0.03); // すその角をまっすぐにした分だけ、丸いすその絵とは点が少し離れる
+// 共有ライブラリの形を、絵に合わせて直す（remold.js）。own：土台にする形
+async function makeOwn(own, views, say) {
+  const m = remold(own, views, say), use = m.swap ? Object.fromEntries(Object.entries({ ...views, left: views.right, right: views.left }).filter(([, v]) => v)) : views, look = lookOwn(m.set, m.sl), other = (id) => (m.swap ? { left: 'right', right: 'left' }[id] || id : id), rate = (q, prior) => score(look(q.mesh), q.image, use, 512, prior);
+  m.rate = rate(m); const best = await polish(m, use, say, rate, [], (q) => look(q.mesh)); for (const x of [...best.rate.list, ...(best.fix?.left || [])]) x.id = other(x.id); return { ...best, used: use, look, apart: own.weapon ? m.near.lap < 0.7 : m.near.first < 0.63 || m.near.lap < 0.8 }; // first：直す前の重なり、lap：直したあとの重なり。細長い武器は、少しのずれで first が減るので見ない
+}
 // 平たい飾り。基準に届かなければ、すき間や細い線をもっと残した形も試す
 async function makeFlat(views, say, set) {
   if (set.both) return makeSolid(views, say, set);
@@ -124,22 +130,23 @@ async function lift(mark) {
   return { it, rate, ok: true, kind: 'raise', say: `${r.count ? `囲んだ中の${r.count}か所を盛り上げました。` : '囲んだ所を盛り上げました。'}「回して見る」で確かめてください。もう一度囲むと、さらに高くなります。` };
 }
 const showNow = (more = {}) => { const { mesh, image, rate, views } = now, pics = shots(now, rate); postMessage({ checked: { mesh, image, shots: pics, back: steps.length, rate: { shape: rate.shape, color: rate.color, list: rate.list.map(({ id, shape, color }) => ({ id, shape, color })) }, ids: Object.keys(views), ...more } }); };
-function begin(mesh, image, views, base, tilt) { const v = Object.fromEntries(['front', 'left', 'right', 'back'].filter((k) => views[k]).map((k) => [k, views[k]])); now = { mesh, image, views: v, look: lookOf(base, tilt) }; now.rate = rateOf(now); steps = []; }
+function begin(mesh, image, views, base, tilt, look = lookOf(base, tilt)) { const v = Object.fromEntries(['front', 'left', 'right', 'back'].filter((k) => views[k]).map((k) => [k, views[k]])); now = { mesh, image, views: v, look }; now.rate = rateOf(now); steps = []; }
 // 選んだ形と、正面の絵の形が、離れすぎていないか（身体・足は refit.js が理由つきで調べる）。細い物ほど、少しのずれで重なりが減る
 const LEAST = { bbow: 0.1, bwing: 0.3, bsword: 0.3, bdagger: 0.3, bstaff: 0.3, bhammer: 0.3, btrident: 0.25, bdrape: 0.3, blance: 0.3 };
 async function apart(base, front) { const flat = isCloth(base) || isBack(base), mesh = isCloth(base) ? makeCloth(base).mesh : isBack(base) ? (await makeBack(base)).mesh : buildBasic(base); const like = (flip) => likeness(mesh, front, flat ? 0 : 2, flip); return Math.max(like(!isCloth(base)), base === 'bbow' ? like(false) : 0) < (LEAST[base] ?? 0.5); }
-onmessage = async ({ data: { template, views, redo, mold, base, n, from, tune, fixed, brooch, marks = [], check, mark, back } }) => {
+onmessage = async ({ data: { template, views, redo, mold, base, n, from, tune, fixed, brooch, marks = [], check, mark, back, own } }) => {
   try {
     if (check) { if (check.mesh) begin(check.mesh, check.image, (tune?.hand !== undefined && lineUp(template, views, tune.hand)) || views, base, check.tilt); showNow(); return; } // check.mesh：わざと崩した形で試すとき（確認用）
     if (mark) { const r = mark.kind === 'raise' ? await lift(mark) : touch(now, now.rate, mark); if (r.ok) { steps.push(now); now = { ...r.it, rate: r.rate, log: r.kind === 'raise' ? now.log : [...(now.log || []), { ...mark, kind: r.kind }] }; } showNow({ say: r.say, ok: r.ok, kind: r.kind }); return; }
     if (back) { if (steps.length) now = steps.pop(); showNow({ say: '1つ前に戻しました。', undone: true }); return; }
     if (mold) { const image = kept.paint(kept.mesh, base, mold); if (kept.over) kept.over(image); postMessage({ painted: image, n }, [image.buffer]); return; }
+    if (own) { const say = (step, fix) => postMessage({ step, fix }), m = await makeOwn(own, views, say); postMessage({ done: { mesh: m.mesh, image: m.image, notes: m.swap ? ['側面の「左」と「右」が入れかわっていたので、入れかえて作りました。'] : [], why: [], tilt: null, kept: true, tune: null, fixed: m.fixed || 0, swap: m.swap, fix: m.fix || null, rate: { shape: m.rate.shape, color: m.rate.color, list: m.rate.list.map(({ id, shape, color }) => ({ id, shape, color })) }, apart: m.apart } }); begin(m.mesh, m.image, m.used, base, null, m.look); return; }
     if (redo) { const keep = keepOf(from); redo.normals ||= cornerNormals(redo.positions, redo.index, keep ? undefined : 0.6); // 色を直すときに、面の向きを使う
       if (tune?.hand !== undefined) views = lineUp(template, views, tune.hand) || views; kept = { ...(await makeShape(keep?.template || template, tune?.face ? faceOnly(views) : views, undefined, redo, false, keep, tune)), mesh: redo }; if (fixed || marks.length) kept.over = again(kept.paint(redo), redo, views, fixed || 0, marks); postMessage({ ready: true }); return; }
     const say = (step, fix) => postMessage({ step, fix }), keep = keepOf(base); const made = brooch ? await makeFlat(views, say, brooch) : isGarment(base) ? (garmentSlot(base) === 'body' ? await makeTop(base, views, say) : await makeBottom(base, views, say)) : isCloth(base) ? await makeShoulder(base, views, say) : isBack(base) ? await makeCarried(base, views, say) : isHat(base) ? await makeHead(views, say) : keep ? await makeWeapon(base, template, views, say, keep) : await makeShape(keep?.template || template, views, say, null, GEAR.has(base), keep); let { mesh } = made; const { image, notes } = made;
     if (isHat(base)) mesh = made.seat ? { ...mesh, seat: made.seat } : settle(mesh, base); else if (GEAR.has(base) && !isCloth(base) && !isBack(base) && !isGarment(base)) { if (!made.kept && !views.left && !views.right) for (let i = 0; i < mesh.positions.length; i += 3) if (mesh.positions[i] < 0) mesh.positions[i] *= 0.35; mesh = toRaw(mesh, base); } // 盾の裏は、平らに近づける
     const r = { mesh, image, notes, why: made.rate?.shape > 0.85 ? [] : made.why || [], tilt: made.tilt || null, kept: made.kept ?? true, tune: made.tune || null, cut: made.info?.cut ?? made.info?.three, fixed: made.fixed || 0, swap: !!made.swap, fix: made.fix || null, rate: made.rate && { shape: made.rate.shape, color: made.rate.color, list: made.rate.list.map(({ id, shape, color }) => ({ id, shape, color })) }, apart: !brooch && !isGarment(base) && !(made.rate?.shape > 0.85) && await apart(base, views.front) };
-    const own = brooch ? { front: made.front, ...(made.back ? { back: made.back } : {}), ...(views.left ? { left: views.left } : {}), ...(views.right ? { right: views.right } : {}) } : made.used || views; postMessage({ done: r });
-    begin(mesh, image, (made.tune?.hand !== undefined && lineUp(template, own, made.tune.hand)) || own, base, made.tilt); if (brooch) now.src = { views, brooch };
+    const shown = brooch ? { front: made.front, ...(made.back ? { back: made.back } : {}), ...(views.left ? { left: views.left } : {}), ...(views.right ? { right: views.right } : {}) } : made.used || views; postMessage({ done: r });
+    begin(mesh, image, (made.tune?.hand !== undefined && lineUp(template, shown, made.tune.hand)) || shown, base, made.tilt); if (brooch) now.src = { views, brooch };
   } catch (e) { if (!(e instanceof ShapeError)) console.error(e); postMessage({ error: e instanceof ShapeError ? e.message : '形を作る途中で止まりました。別の画像で試してください。' }); }
 };
