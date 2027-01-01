@@ -111,6 +111,7 @@ $('#slots').onclick = (e) => {
 const acc = accessories({
   get state() { return state; }, get viewer() { return viewer; }, get panel() { return $('#panel'); }, change, refresh, toast, later: () => later(), openFile: () => open.file(), pics: (p) => drawPics(p), spec: (id, it) => specOf(id, it), add: (r) => addFile(r), confirm: (r, w, yes) => askLook(r, w, yes),
   redraw: () => { drawSlots(); drawPanel(); }, endTool: (stay) => { if (tool) endTool(stay); }, bar: () => { if (tool?.type === 'acc') drawTool(); },
+  ask: (title, say, yes, no, go) => { show(title, `<p>${say}</p>`, `<button class="btn" data-close>${no}</button><button class="btn main" id="askYes">${yes}</button>`); $('#askYes').onclick = () => { dlg.close(); go(); }; },
   tool: (renew) => { if (renew || tool?.type !== 'acc') startTool('acc'); else drawTool(); },
 });
 

@@ -305,3 +305,6 @@ dialog:has(.hello) .dlg-head h2 { word-break: keep-all; }
 .top .btn { white-space: nowrap; } .top .fold { display: none; }
 @media (max-width: 480px) { .editor .top, .editor .top:lang(id) { flex-wrap: wrap; gap: 5px; padding: 6px 8px; } .editor .top .fold { display: block; flex-basis: 100%; height: 0; } .editor .top .btn.small, .editor .top:lang(id) .btn.small { padding: 5px 8px; font-size: 12px; } .editor .top .fold ~ .btn { flex: 1 1 auto; justify-content: center; text-align: center; } }
 @media (max-width: 1240px) { .editor .top { flex-wrap: wrap; row-gap: 6px; } .editor .top .fold { display: block; flex-basis: 100%; height: 0; margin-top: -6px; } .editor .top .fold ~ .btn { flex: 1 1 auto; justify-content: center; text-align: center; } }
+
+.next #accQuit { min-height: 40px; margin-top: 8px; font-size: 14px; }
+@media (max-width: 860px) { .next:has(#accQuit) { display: grid; grid-template-columns: 124px minmax(0, 1fr); column-gap: 8px; } .next:has(#accQuit) > :not(.btn) { grid-column: 1 / -1; } .next #accQuit { grid-column: 1; grid-row: 9; min-height: 50px; margin: 0; padding: 4px 6px; font-size: 12px; line-height: 1.35; } .next:has(#accQuit) > .btn:not(#accQuit) { grid-column: 2; grid-row: 9; } }

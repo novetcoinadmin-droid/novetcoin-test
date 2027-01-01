@@ -28,7 +28,16 @@ export function accessories(app) {
   // 足せないときの理由
   const full = () => { const l = others(); if (l.length >= MAX_ACC) return `1つの装備に付けられる小物は、${MAX_ACC}個までです。`; if (!isAcc(a.src.asset) && l.filter((x) => !isAcc(x.asset)).length >= MAX_FILE) return `読み込んだ3Dは、1つの装備に${MAX_FILE}個までです。`; if (isAcc(a.src.asset) ? accTris({ asset: a.src.asset }) > roomFor(l) : roomFor(l) < 200) return 'ポリゴン数の上限（2,000）を超えるため、これ以上は付けられません。付けた小物を外すか、読み込んだ3Dのポリゴン数を減らしてください。'; return ''; };
   const bar = () => `<ol class="stepper five">${STEPS.map((n, i) => `<li><button data-astep="${i + 1}" ${i + 1 <= a.step ? '' : 'disabled'} ${i + 1 === a.step ? 'aria-current="step"' : ''} class="${i + 1 < a.step ? 'past' : ''}"><i>${i + 1}</i><span>${n}</span></button></li>`).join('')}</ol>`;
-  const foot = (say, label, off = false) => `<div class="next">${say ? tell(say) : ''}<button class="btn ${off ? '' : 'main'}" id="accNext" ${off ? 'disabled' : ''}>${label}</button></div>`;
+  // どの手順でも、下の決定ボタンのすぐ下に「取り消す」を出す。保存した小物と装備には触らない
+  let from = ''; // アクセサリーを開く前に選んでいた装備
+  const quit = () => `<button class="btn small" id="accQuit" ${a.naming?.busy ? 'disabled' : ''}>アクセサリーの編集を取り消す</button>`;
+  const unsaved = () => (a.naming || (a.make && (a.make.front || a.make.side || a.make.back)) ? '作りかけの小物は消えます。付けてある小物と装備は、そのまま残ります。' : a.edit >= 0 ? (JSON.stringify(a.draft) === JSON.stringify(listOf(a.slot)[a.edit]) ? '' : '今回の直しは消えて、直す前の姿に戻ります。') : a.draft?.at ? 'この小物は、まだ保存していません。取り消すと、付ける前の姿に戻ります。' : '');
+  function leave(say) { const s = from || app.state.slot; a = null; app.state.slot = s; app.state.pick = 0; app.endTool(true); app.refresh(); app.redraw(); app.panel.scrollTop = 0; app.viewer?.focus(s); app.toast(say); }
+  function cancel() {
+    if (a.naming?.busy) return; const say = unsaved(), me = a; if (!say) return leave('装備の編集に戻りました');
+    app.ask('アクセサリーの編集を取り消しますか？', say, 'はい、取り消す', 'いいえ、編集を続ける', () => { if (a === me) leave('アクセサリーの編集を取り消しました'); });
+  }
+  const foot = (say, label, off = false) => `<div class="next">${say ? tell(say) : ''}<button class="btn ${off ? '' : 'main'}" id="accNext" ${off ? 'disabled' : ''}>${label}</button>${quit()}</div>`;
   const nameOf = () => esc(a.src.name), hostName = () => slotOf(a.slot).name;
 
   // ---- 画像から小物を作る。a.make = { kind: 'flat' 平たい | 'solid' 立体, front, side, back: 絵, hollow: 中の白い所を抜く, thick・bulge: 厚み, busy } ----
@@ -44,7 +53,7 @@ export function accessories(app) {
       <p class="note">小物だけが写った、背景が無地か透明の画像を使ってください。市松模様の所は、消えた背景です。</p>` : ''}
       ${m.kind === 'solid' && m.side ? `<h3>真横の絵で、正面はどちら側？</h3><span class="seg wide" role="group" aria-label="真横の絵の、正面がある側">${[['left', '← 左が正面'], ['right', '右が正面 →']].map(([k, n]) => `<button data-bface="${k}" aria-pressed="${m.face === k}">${n}</button>`).join('')}</span>` : ''}
       ${m.kind && m.front ? `<label class="tick"><input type="checkbox" id="accHollow" ${m.hollow ? 'checked' : ''}>中の真っ白な所を、すき間として抜く</label><p class="note">${solid ? '輪のように穴があいた小物で、穴がふさがるときに使います。白い小物では使わないでください。' : '白い模様まで抜けるときは、チェックを外すか、背景が白以外の画像を使ってください。'}</p>${m.side ? '' : `<label class="row"><span>厚み</span><input type="range" id="accThick" ${solid ? 'min="0.1" max="1.5"' : 'min="0.04" max="0.5"'} step="0.01" value="${m[key]}"><output>${pct(m[key])}</output></label><p class="note">${solid ? '100%で、丸い断面になります。リボンや花など、うすい物は小さくしてください。' : '厚みは、飾りの長い辺を100%としたときの、いちばん高い所です。'}</p>`}<label class="row"><span>背景の消し具合</span><input type="range" id="accTol" min="5" max="120" step="1" value="${m.front.tol}"><output>${m.front.tol}</output></label>` : ''}
-      <div class="next">${m.kind ? (m.front ? tell(TIP.make) : tell(TIP.photo)) : ''}<button class="btn ${m.kind && m.front ? 'main' : ''}" id="accMake" ${m.kind && m.front && !m.busy ? '' : 'disabled'}>${m.busy ? '形を作っています…' : !m.kind ? 'どちらかを選んでください' : m.front ? 'この画像の形にする' : '画像を入れてください（正面は必要）'}</button></div>`;
+      <div class="next">${m.kind ? (m.front ? tell(TIP.make) : tell(TIP.photo)) : ''}<button class="btn ${m.kind && m.front ? 'main' : ''}" id="accMake" ${m.kind && m.front && !m.busy ? '' : 'disabled'}>${m.busy ? '形を作っています…' : !m.kind ? 'どちらかを選んでください' : m.front ? 'この画像の形にする' : '画像を入れてください（正面は必要）'}</button>${quit()}</div>`;
   }
   async function pickPic(kind, file) {
     if (!file) return; const m = a.make, v = { tol: 40, turn: 0, flip: false }; m.bad = ''; app.panel.querySelector(`[data-bview="${kind}"]`)?.closest('.vpic').classList.add('busy');
@@ -137,7 +146,6 @@ export function accessories(app) {
     5() {
       return `<h2>${hostName()}＋${nameOf()}：保存</h2><p class="note">「保存する」を押すと、${hostName()}の装備に小物が入ります。あとから直したり、外したりできます。</p>
         <h3>公式規格（小物まで合わせた数）</h3><ul class="spec" id="accSpec"></ul><p class="note" id="accThin" hidden></p>
-        <div class="acts"><button class="btn small" id="accQuit">保存せずにやめる</button></div>
         ${foot(TIP.save, '保存する')}`;
     },
   };
@@ -166,7 +174,7 @@ export function accessories(app) {
 
   const api = {
     get on() { return !!a; }, get picking() { return !!a?.picking; }, get solo() { return !!a && a.step > 1 && !!a.slot; }, get placed() { return !!a?.draft?.at; }, get aiming() { return a?.step === 3 && !a.draft?.at; },
-    open() { start(); app.redraw(); fetchStock(); }, close() { a = null; }, draw, stageBar,
+    open() { if (!a) from = app.state.slot; start(); app.redraw(); fetchStock(); }, close() { a = null; }, draw, stageBar,
     // 保存前の小物も付けた姿を、画面にだけ見せる
     preview(all) { return a && a.step > 2 && a.draft?.at && all[a.slot] ? { ...all, [a.slot]: { ...all[a.slot], acc: merged() } } : all; },
     useFile(asset, name) { a.picking = false; nameIt(asset, 'file', name); },
@@ -207,7 +215,7 @@ export function accessories(app) {
       if (id === 'accList') { if (a.naming?.busy) return; a.make = a.naming = null; a.keep = false; return app.redraw(); }
       if (id === 'accMake') return makeIt();
       if (id === 'accFile') { a.picking = true; return app.openFile(); }
-      if (id === 'accQuit') { const s = a.slot; a = null; app.endTool(true); app.refresh(); app.redraw(); app.viewer?.focus(s); return app.toast('小物は追加していません'); }
+      if (id === 'accQuit') return cancel();
       if (id !== 'accNext') return;
       if (a.naming) return addIt();
       if (a.step < 5) { if (a.step === 2 && !app.viewer) return app.toast('3D表示が使えないため、小物を付けられません'); return go(a.step + 1); }
