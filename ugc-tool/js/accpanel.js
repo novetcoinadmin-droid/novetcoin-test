@@ -1,6 +1,8 @@
 // アクセサリーの画面。小物を選ぶ → 装備と向き → 場所 → 見た目 → 保存。保存するまで、装備には入れない
 //   矢印つきのガイドは、いつも「次に押す所」のすぐ上に1つだけ出す
-import { SLOTS, slotOf } from './data.js';
+import { SLOTS, slotOf, TYPES } from './data.js';
+import { stock, loadStock, addStock, useStock, dropStock, mine } from './accstock.js';
+import { penName, report } from './net.js';
 import { ACCS, isAcc } from './acc.js';
 import { MAX_ACC, MAX_FILE, anchor, accTris, roomFor, dressed, restOn } from './join.js';
 import { unbakeDir } from './assets.js';
@@ -53,22 +55,62 @@ export function accessories(app) {
     try {
       const px = async (v) => { const p = await viewPixels(v); return { width: p.width, height: p.height, data: p.data }; }, solid = m.kind === 'solid', views = { front: await px(m.front), ...(m.side ? { [m.face === 'left' ? 'right' : 'left']: await px(m.side) } : {}), ...(solid && m.back ? { back: await px(m.back) } : {}) };
       const r = await new Promise((ok, ng) => { worker = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' }); worker.onerror = (e) => { e.preventDefault(); ng(new Error('この端末では処理できませんでした。ブラウザを新しくしてください。')); }; worker.onmessage = ({ data: d }) => { if (d.error) ng(new Error(d.error)); else if (d.done) ok(d.done); else if (d.step === 'fix' && b()) b().textContent = `画像とちがう所を直しています…（${d.fix.n}回目）`; }; worker.postMessage({ views, brooch: { hollow: m.hollow, tris: 1400, ...(solid ? { both: true, bulge: m.bulge } : { high: m.thick }) } }); });
-      m.busy = false; if (a?.make !== m) return; app.redraw(); const w = worker; worker = null; await app.confirm(r, w, async (r) => { const asset = await app.add(r); if (a?.make !== m) return; a.src = { asset, name: solid ? '画像の小物' : '画像の飾り', color: '', flat: true, solid }; a.make = null; if (a.draft) a.draft = { ...fresh(a.src), at: a.draft.at }; go(2); });
+      m.busy = false; if (a?.make !== m) return; app.redraw(); const w = worker; worker = null; await app.confirm(r, w, async (r) => { const asset = await app.add(r); if (a?.make !== m) return; nameIt(asset, m.kind, ''); });
     } catch (e) { m.busy = false; m.bad = e.message; if (a?.make === m) app.redraw(); } finally { worker?.terminate(); }
+  }
+
+  // ---- 作った小物を、一覧に追加する。a.naming = { asset, kind, name, type, author, hide, busy, bad } ----
+  const nameIt = (asset, kind, name) => { a.make = null; a.naming = { asset, kind, name, type: '', author: penName(), hide: false, busy: false, bad: '' }; a.step = 1; a.keep = false; app.redraw(); };
+  const named = () => !!a.naming.name.trim() && !!a.naming.type;
+  function namePage() {
+    const m = a.naming;
+    return `<button class="btn small" id="accList">← 小物の一覧に戻る</button><h2>小物を一覧に追加する</h2>
+      <div class="made"><span class="pic" data-pic="${m.asset}"></span><p class="note">書き出しを待たずに、みんなのアクセサリー一覧に出ます。ほかの人も、この小物を使えるようになります。共有ライブラリには出ません。</p></div>
+      <p class="warn" id="accErr" role="alert" ${m.bad ? '' : 'hidden'}>${esc(m.bad)}</p>
+      <div class="field"><label for="accName">名前</label><input type="text" id="accName" maxlength="30" autocomplete="off" placeholder="例：赤いリボン" value="${esc(m.name)}"></div>
+      <h3>種類</h3><div class="chips" role="group" aria-label="小物の種類">${TYPES.acc.map((t) => `<button class="chip" data-ntype="${t}" aria-pressed="${m.type === t}">${t}</button>`).join('')}</div>
+      <div class="field"><label for="accBy">制作者（入れなくてもかまいません）</label><input type="text" id="accBy" maxlength="20" autocomplete="off" value="${esc(m.author)}" ${m.hide ? 'disabled' : ''}></div>
+      <label class="tick"><input type="checkbox" id="accHide" ${m.hide ? 'checked' : ''}>公開しない</label><p class="note">チェックすると、この端末の一覧にだけ出ます。</p>
+      ${foot(named() ? TIP.ok : TIP.name, m.busy ? '追加しています…' : '一覧に追加して進む', !named() || m.busy)}`;
+  }
+  async function addIt() {
+    const m = a.naming; if (m.busy || !named()) return; m.busy = true; m.bad = ''; app.redraw();
+    try {
+      if (!m.hide) penName(m.author.trim()); const { item, say } = await addStock({ ...m, name: m.name.trim(), author: m.author.trim() }); app.toast(say); if (a?.naming !== m) return;
+      a.naming = null; take({ asset: m.asset, item: { ...item, kind: m.kind, name: m.name.trim() } }); go(hosts().length ? 2 : 1);
+    } catch (e) { m.busy = false; m.bad = e.message; if (a?.naming === m) { a.keep = false; app.redraw(); } }
+  }
+  const take = ({ asset, item }) => { a.src = { asset, name: item.name, color: '', made: item.id, ...(item.kind === 'file' ? {} : { flat: true, solid: item.kind === 'solid' }) }; if (a.draft) a.draft = { ...fresh(a.src), at: a.draft.at }; };
+  async function pickMade(id) {
+    const x = stock().list.find((v) => v.id === id); if (!x || a.src?.made === id) return; const me = a; a.wait = id; a.sure = ''; app.redraw();
+    try { const asset = await useStock(x); if (a !== me || a.wait !== id) return; take({ asset, item: x }); } catch (e) { app.toast(e.message); } if (a === me && a.wait === id) { a.wait = ''; if (a.step === 1) app.redraw(); }
+  }
+  const fetchStock = () => loadStock().then(() => { if (a?.step === 1 && !a.make && !a.naming) app.redraw(); });
+  const who = (x) => (x.id.length < 36 ? '公開していません' : x.author || '制作者名なし');
+  function shelf() {
+    const { list, bad, loading } = stock(), all = [...ACCS, ...list], show = all.filter((x) => !a.type || x.type === a.type), n = (t) => all.filter((x) => x.type === t).length;
+    return `<div class="chips"><b>種類</b><button class="chip" data-atype="" aria-pressed="${!a.type}">すべて ${all.length}</button>${TYPES.acc.filter((t) => n(t) || t === a.type).map((t) => `<button class="chip" data-atype="${t}" aria-pressed="${t === a.type}">${t} ${n(t)}</button>`).join('')}</div>
+        <div class="cards tpl acc">${show.map((x) => (isAcc(x.id) ? `<button class="card" data-asrc="${x.id}" aria-pressed="${a.src?.asset === x.id}"><span class="pic" data-pic="${x.id}"></span><span class="txt"><b>${x.name}</b><small>見本</small></span></button>` : `<button class="card ${a.wait === x.id ? 'busy' : ''}" data-amade="${esc(x.id)}" aria-pressed="${a.src?.made === x.id}"><span class="pic"><img alt="" loading="lazy" src="${esc(x.thumb)}"></span><span class="txt"><b translate="no">${esc(x.name)}</b><small ${x.author && x.id.length === 36 ? 'translate="no"' : ''}>${esc(who(x))}</small></span></button>`)).join('')}</div>
+        ${loading ? '<p class="note">みんなの小物を読み込んでいます…</p>' : ''}${bad ? `<p class="warn">${esc(bad)}</p>` : ''}`;
+  }
+
+  function about() { // 選んだ小物の種類と制作者。一覧が長くても見えるように、決定ボタンのすぐ上に出す
+    const x = a.src?.made && stock().list.find((v) => v.id === a.src.made); if (!x) return '';
+    return `<div class="about"><p class="note">種類：<span>${x.type}</span><br>制作者：<span ${x.author ? 'translate="no"' : ''}>${esc(x.author || '制作者名なし')}</span></p>${mine(x) ? `<button class="btn small" id="accDrop">${a.sure === 'drop' ? '本当に消す' : '一覧から消す'}</button>` : `<button class="btn small" id="accReport">${a.sure === 'report' ? '本当に知らせる' : '問題を知らせる'}</button>`}</div>`;
   }
 
   const pages = {
     1() {
-      if (a.make) return makePage();
-      const none = !hosts().length, got = hosts().flatMap((s) => listOf(s.id).map((x, i) => `<li><span class="pic" data-pic="${x.asset}"></span><span><b>${s.name}</b>：${esc(x.name)}</span><button class="btn small" data-aedit="${s.id}|${i}">直す</button><button class="btn small" data-adel="${s.id}|${i}">外す</button></li>`)).join('');
+      if (a.naming) return namePage(); if (a.make) return makePage();
+      const none = !hosts().length, got = hosts().flatMap((s) => listOf(s.id).map((x, i) => `<li><span class="pic" data-pic="${x.asset}"></span><span class="host"><b>${s.name}</b><span ${isAcc(x.asset) ? '' : 'translate="no"'}>${esc(x.name)}</span></span><button class="btn small" data-aedit="${s.id}|${i}">直す</button><button class="btn small" data-adel="${s.id}|${i}">外す</button></li>`)).join('');
       return `<h2>アクセサリー：小物を選ぶ</h2><p class="note">頭や足などの装備につなげる小物です。つなげると、装備と1つになります。</p>
         ${none ? '<p class="warn">つなげる装備がまだありません。先に、頭や身体などの装備を作ってください。</p>' : ''}
         ${got ? `<h3>付けた小物</h3><ul class="accs">${got}</ul><h3>新しく付ける</h3>` : ''}
         ${a.src || none ? '' : tell(TIP.pick)}
-        <div class="cards tpl acc">${ACCS.map((x) => `<button class="card" data-asrc="${x.id}" aria-pressed="${a.src?.asset === x.id}"><span class="pic" data-pic="${x.id}"></span><span class="txt"><b>${x.name}</b></span></button>`).join('')}</div>
+        ${shelf()}
         <button class="btn lasso" id="accPhoto">画像から小物を作る</button><p class="note">リボンや鈴、しっぽ、ブローチなど、手持ちの画像を小物にします。</p>
-        <button class="btn lasso" id="accFile">自分の3Dファイルを使う</button><p class="note">髪型の3Dに帽子の3Dを重ねるときなどに使います。</p>${a.src && !isAcc(a.src.asset) ? `<p class="hint">${a.src.flat ? '画像から作った小物' : '選んだファイル'}：${nameOf()}</p>` : ''}
-        ${foot(a.src && !none ? TIP.ok : '', a.src ? `「${nameOf()}」に決める` : 'この小物に決める', !a.src || none)}`;
+        <button class="btn lasso" id="accFile">自分の3Dファイルを使う</button><p class="note">髪型の3Dに帽子の3Dを重ねるときなどに使います。</p>${a.src && !a.src.made && !isAcc(a.src.asset) ? `<p class="hint">${a.src.flat ? '画像から作った小物' : '選んだファイル'}：${nameOf()}</p>` : ''}
+        ${foot(a.src && !none ? TIP.ok : '', a.src ? `「${nameOf()}」に決める` : 'この小物に決める', !a.src || none).replace('<div class="next">', () => `<div class="next">${about()}`)}`;
     },
     2() {
       const why = a.slot ? full() : '';
@@ -124,10 +166,10 @@ export function accessories(app) {
 
   const api = {
     get on() { return !!a; }, get picking() { return !!a?.picking; }, get solo() { return !!a && a.step > 1 && !!a.slot; }, get placed() { return !!a?.draft?.at; }, get aiming() { return a?.step === 3 && !a.draft?.at; },
-    open() { start(); app.redraw(); }, close() { a = null; }, draw, stageBar,
+    open() { start(); app.redraw(); fetchStock(); }, close() { a = null; }, draw, stageBar,
     // 保存前の小物も付けた姿を、画面にだけ見せる
     preview(all) { return a && a.step > 2 && a.draft?.at && all[a.slot] ? { ...all, [a.slot]: { ...all[a.slot], acc: merged() } } : all; },
-    useFile(asset, name) { a.picking = false; a.src = { asset, name, color: '' }; a.step = 1; app.redraw(); },
+    useFile(asset, name) { a.picking = false; nameIt(asset, 'file', name); },
     stopPicking() { if (a) a.picking = false; },
     turned() { if (a?.step === 2 && a.slot && a.way !== 'free') { a.way = 'free'; app.redraw(); app.bar(); } },
     way(dir) { if (a?.step === 2 && a.slot && dir) { a.way = dir; app.redraw(); app.bar(); } },
@@ -136,11 +178,12 @@ export function accessories(app) {
       a.draft = { ...(a.draft || fresh(a.src)), at: anchor(mesh, at.f, at.b, unbakeDir(it, at.up), unbakeDir(it, at.out)) }; await rest(); if (a?.step !== 3) return; app.refresh(); app.redraw(); app.bar();
     },
     input(el) {
+      if (a?.naming) { const m = a.naming, was = named(); if (el.id === 'accName') m.name = el.value; if (el.id === 'accBy') m.author = el.value; const b = app.panel.querySelector('#accNext'); if (b && was !== named()) { const f = b.closest('.next'); f.outerHTML = foot(named() ? TIP.ok : TIP.name, '一覧に追加して進む', !named()); } return; }
       if (a?.make) { const m = a.make, v = Number(el.value); if (el.id === 'accThick') { m[m.kind === 'solid' ? 'bulge' : 'thick'] = v; el.nextElementSibling.textContent = pct(v); } if (el.id === 'accTol') el.nextElementSibling.textContent = `${v}`; return; }
       const d = a?.draft; if (!d) return; if (el.id === 'accColor') { d.color = el.value; return app.later(); } const k = el.dataset.acc; if (!k) return; const v = Number(el.value);
       el.nextElementSibling.textContent = k === 's' ? pct(v) : k === 'd' ? cm(v) : k === 'r' ? deg(v) : `${v}`; if (k === 'tri') return; if (el.dataset.ai === '') d[k] = v; else d[k][el.dataset.ai] = v; if (k === 'd' && el.dataset.ai === '2') delete d.lift; app.later();
     },
-    changed(el) { if (a?.make) { const m = a.make; if (el.dataset.bview) return pickPic(el.dataset.bview, el.files[0]); if (el.id === 'accHollow') m.hollow = el.checked; if (el.id === 'accTol') { m.front = { ...m.front, tol: Number(el.value) }; for (const k of ['side', 'back']) if (m[k]) m[k] = { ...m[k], tol: Number(el.value) }; app.redraw(); } return; } if (el.dataset.acc === 'tri' && a?.draft) { a.draft.tri = Number(el.value); app.refresh(); } if (a?.draft?.lift && ['s', 'd', 'r'].includes(el.dataset.acc)) rest().then(() => { app.refresh(); app.redraw(); }); if (el.id === 'accColor') app.redraw(); },
+    changed(el) { if (a?.naming) { if (el.id === 'accHide') { a.naming.hide = el.checked; app.redraw(); } return; } if (a?.make) { const m = a.make; if (el.dataset.bview) return pickPic(el.dataset.bview, el.files[0]); if (el.id === 'accHollow') m.hollow = el.checked; if (el.id === 'accTol') { m.front = { ...m.front, tol: Number(el.value) }; for (const k of ['side', 'back']) if (m[k]) m[k] = { ...m[k], tol: Number(el.value) }; app.redraw(); } return; } if (el.dataset.acc === 'tri' && a?.draft) { a.draft.tri = Number(el.value); app.refresh(); } if (a?.draft?.lift && ['s', 'd', 'r'].includes(el.dataset.acc)) rest().then(() => { app.refresh(); app.redraw(); }); if (el.id === 'accColor') app.redraw(); },
     async click(e) {
       const q = (k) => e.target.closest(`[data-${k}]`)?.dataset[k], src = q('asrc'), host = q('ahost'), way = q('away'), col = q('acol'), mode = q('amode'), step = q('astep'), ed = q('aedit'), del = q('adel');
       if (src) { const x = ACCS.find((v) => v.id === src); if (a.src?.asset !== src) { a.src = { asset: x.id, name: x.name, color: x.color }; if (a.draft) a.draft = { ...fresh(a.src), at: a.draft.at }; } return app.redraw(); }
@@ -151,16 +194,22 @@ export function accessories(app) {
       if (mode) { a.draft.mode = mode; app.refresh(); return app.redraw(); }
       if (ed) { const [id, i] = ed.split('|'), x = clone(listOf(id)[i]); a = { step: 4, src: { asset: x.asset, name: x.name, color: x.color, flat: !!x.sit }, slot: id, way: 'front', draft: x, edit: Number(i), picking: false }; app.state.slot = id; app.state.pick = 0; return go(4); }
       if (del) { const [id, i] = del.split('|'), name = listOf(id)[i].name; start(); app.change(() => { items()[id].acc = listOf(id).filter((x, k) => k !== Number(i)); }); return app.toast(`${slotOf(id).name}から「${name}」を外しました。「元に戻す」で戻せます`); }
-      const id = e.target.closest('button')?.id;
+      const id = e.target.closest('button')?.id, made = q('amade'), list = e.target.closest('[data-atype]'), nt = q('ntype');
+      if (made) return pickMade(made); if (list) { a.type = list.dataset.atype; return app.redraw(); } if (nt) { if (!a.naming.busy) { a.naming.type = nt; app.redraw(); } return; }
+      if (id === 'accDrop' || id === 'accReport') {
+        const act = id === 'accDrop' ? 'drop' : 'report', x = stock().list.find((v) => v.id === a.src?.made); if (!x) return; if (a.sure !== act) { a.sure = act; return app.redraw(); } a.sure = ''; const me = a;
+        try { if (act === 'drop') { await dropStock(x); if (a === me) a.src = null; app.toast('一覧から消しました。付けた装備には、そのまま残ります'); } else { await report(x.id); app.toast('知らせました。ありがとうございます。'); } } catch (er) { app.toast(er.message); } if (a === me) app.redraw(); return;
+      }
       const kind = q('bkind'); if (kind) { const m = a.make; if (m.busy || m.kind === kind) return; m.kind = kind; m.hollow = kind === 'flat'; m.bad = ''; return app.redraw(); }
       const face = q('bface'); if (face) { a.make.face = face; return app.redraw(); }
       const bdel = q('bdel'); if (bdel) { a.make[bdel] = null; return app.redraw(); }
       if (id === 'accPhoto') { a.make = { kind: '', front: null, side: null, back: null, face: 'right', hollow: false, thick: 0.15, bulge: 0.7, bad: '', busy: false }; a.keep = false; return app.redraw(); }
-      if (id === 'accList') { a.make = null; a.keep = false; return app.redraw(); }
+      if (id === 'accList') { if (a.naming?.busy) return; a.make = a.naming = null; a.keep = false; return app.redraw(); }
       if (id === 'accMake') return makeIt();
       if (id === 'accFile') { a.picking = true; return app.openFile(); }
       if (id === 'accQuit') { const s = a.slot; a = null; app.endTool(true); app.refresh(); app.redraw(); app.viewer?.focus(s); return app.toast('小物は追加していません'); }
       if (id !== 'accNext') return;
+      if (a.naming) return addIt();
       if (a.step < 5) { if (a.step === 2 && !app.viewer) return app.toast('3D表示が使えないため、小物を付けられません'); return go(a.step + 1); }
       const slot = a.slot, l = merged(), name = a.src.name; start(); app.change(() => { items()[slot].acc = l; }); app.endTool(true); app.refresh(); app.redraw(); app.viewer?.focus(slot); app.toast(`${slotOf(slot).name}に「${name}」を付けて保存しました`);
     },

@@ -91,7 +91,8 @@ const KINDS = {
     make: () => tube(TAIL, (t) => (0.34 + 0.13 * Math.sin(Math.min(1, t * 1.15) * Math.PI)) * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.9) / 0.1) ** 2)) || 0.05, [0, 0.07, 0.14, 0.21, 0.28, 0.35, 0.42, 0.49, 0.56, 0.63, 0.7, 0.77, 0.84, 0.9, 0.95, 0.985]),
     draw: (x, c) => { const g = x.createLinearGradient(0, 0, 0, 1); g.addColorStop(0, dark(c, 0.22)); g.addColorStop(0.55, c); g.addColorStop(1, lite(c, 0.18)); x.fillStyle = g; x.fillRect(0, 0, 1, 1); } },
 };
-export const ACCS = Object.entries(KINDS).map(([id, k]) => ({ id, name: k.name, color: k.color, fit: k.fit }));
+const SORT = { 'c-ribbon': 'リボン・布', 'c-gem': '宝石・ブローチ', 'c-round': '宝石・ブローチ', 'c-pearl': '宝石・ブローチ', 'c-star': 'マーク・紋章', 'c-heart': 'マーク・紋章', 'c-flower': '花・植物', 'c-headdress': '髪飾り・冠', 'c-tail': '羽・しっぽ' };
+export const ACCS = Object.entries(KINDS).map(([id, k]) => ({ id, name: k.name, color: k.color, fit: k.fit, type: SORT[id] || 'その他' }));
 export const isAcc = (id) => id in KINDS;
 const made = new Map();
 export function accMesh(id) {

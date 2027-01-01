@@ -7,7 +7,8 @@ export const getFile = (id) => run('files', 'readonly', (s) => s.get(id));
 export const putDraft = (d) => run('drafts', 'readwrite', (s) => s.put(d, d.id));
 export const dropDraft = (id) => run('drafts', 'readwrite', (s) => s.delete(id));
 export const allDrafts = async () => (await run('drafts', 'readonly', (s) => s.getAll())).sort((a, b) => b.at - a.at);
-export const allShared = async () => (await run('shared', 'readonly', (s) => s.getAll())).sort((a, b) => b.date - a.date);
+const everything = async () => (await run('shared', 'readonly', (s) => s.getAll())).sort((a, b) => b.date - a.date);
+export const allShared = async () => (await everything()).filter((x) => x.slot !== 'acc'), allAcc = async () => (await everything()).filter((x) => x.slot === 'acc'); // acc：公開していない、自分の小物
 export const getShared = (id) => run('shared', 'readonly', (s) => s.get(id));
 export const putShared = (x) => run('shared', 'readwrite', (s) => s.put(x, x.id));
 export const dropShared = (id) => run('shared', 'readwrite', (s) => s.delete(id));

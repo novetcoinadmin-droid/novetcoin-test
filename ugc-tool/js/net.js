@@ -1,7 +1,7 @@
 // サーバーとのやりとり。自分のボックス（IDとパスワード）と、共有ライブラリ（公開された形）
 //   novetcoin.com ではドリペディアの Supabase（関数 ugc）、それ以外の場所では手元の確認用サーバーにつなぐ
 import { unpack, pack } from './pack.js';
-import { slotOf, SET } from './data.js';
+import { slotOf, SET, ACC } from './data.js';
 
 const URL_ = /(^|\.)novetcoin\.com$/.test(location.hostname) ? 'https://ztosoihyqxnwvpvytxhn.supabase.co/functions/v1/ugc' : `http://${location.hostname}:8797/ugc`;
 const mem = {}, load = (k) => { try { return JSON.parse(localStorage.getItem(k)) ?? mem[k]; } catch { return mem[k]; } }, store = (k, v) => { mem[k] = v; try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* この画面の間だけ覚える */ } };
@@ -53,6 +53,13 @@ export async function publishSet(x, ids) {
   const r = await call('POST', '/shared/set', { body: form({ parts: ids, look: x.look || '', name: x.name, author: penName(), key: x.pub && keyOf(x.pub) }, { thumb: await toBlob(x.thumb) }) });
   if (r.item?.key) setKey(r.item.id, r.item.key); return r;
 }
+// 作った小物（アクセサリー）。共有ライブラリとは別の一覧で、形と絵（色つき）を持つ
+const isNetAcc = (x) => x.slot === ACC && /^[0-9a-f-]{36}$/.test(x.id);
+export const accList = async () => (await call('GET', '/acc')).items.filter(isNetAcc);
+export async function publishAcc(x) {
+  const r = await call('POST', '/acc', { body: form({ name: x.name, type: x.type, kind: x.kind, author: x.author }, { mesh: await pack(x.mesh), skin: x.skin, thumb: await toBlob(x.thumb) }) });
+  if (r.item?.key) setKey(r.item.id, r.item.key); return r;
+}
 export const usedSet = (id) => call('POST', `/shared/${id}/use`, { body: {} }).catch(() => {});
 export async function meshOf(id) {
   const m = await unpack(await call('GET', `/shared/${id}/mesh`, { binary: true }), 8e6), n = m.positions?.length / 3, t = m.index?.length;
@@ -64,4 +71,4 @@ export async function like(id, on) { const r = await call('POST', `/shared/${id}
 export const report = (id) => call('POST', `/shared/${id}/report`, { body: {} });
 export const edit = async (id, v) => (await call('POST', `/shared/${id}/edit`, { body: { ...v, key: keyOf(id) } })).item;
 export async function remove(id) { await call('POST', `/shared/${id}/delete`, { body: { key: keyOf(id) } }); setKey(id); }
-export const admin = { list: async (t) => (await call('GET', '/admin', { admin: t })).items.filter(known), act: (t, id, act) => call('POST', `/admin/${id}/${act}`, { admin: t, body: {} }) };
+export const admin = { list: async (t) => (await call('GET', '/admin', { admin: t })).items.filter((x) => known(x) || isNetAcc(x)), act: (t, id, act) => call('POST', `/admin/${id}/${act}`, { admin: t, body: {} }) };

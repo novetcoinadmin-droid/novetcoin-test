@@ -10,7 +10,8 @@ export const SLOTS = [
   { id: 'back', name: '背中', equip: 'Back', attach: 'Back_Shoulder_attach', focus: [0, 7, 0, 22], behind: true },
 ];
 export const slotOf = (id) => SLOTS.find((s) => s.id === id);
-export const SET = 'set', slotName = (id) => (id === SET ? 'セット' : slotOf(id)?.name || ''); // セット：まとめて書き出した装備
+export const ACC = 'acc'; // みんなのアクセサリー（作った小物）。共有ライブラリには並べない
+export const SET = 'set', slotName = (id) => (id === SET ? 'セット' : id === ACC ? 'アクセサリー' : slotOf(id)?.name || ''); // セット：まとめて書き出した装備
 
 // 基本のテンプレート。slots：使える部位と、そのときの武器の種類
 export const TEMPLATES = [
@@ -63,6 +64,7 @@ export const TEMPLATES = [
 
 // 共有ライブラリのタグ：部位ごとの、装備の種類
 export const TYPES = {
+  acc: ['リボン・布', '宝石・ブローチ', '花・植物', '髪飾り・冠', '羽・しっぽ', 'マーク・紋章', 'その他'],
   rhand: ['片手剣', '短剣', '杖', '槍', 'ハンマー', '弓', '銃', 'グローブ', 'その他'],
   lhand: ['盾', '片手剣', 'グローブ', 'その他'],
   head: ['帽子', 'かぶと', '髪かざり', 'その他'],

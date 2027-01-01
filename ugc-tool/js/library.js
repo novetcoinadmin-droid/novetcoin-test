@@ -1,6 +1,6 @@
 // 共有ライブラリのページ。公開された形（サーバー）と、公開していない自分の形（u…。この端末の中だけ）を一緒に並べる
 //   最後に #admin を付けて開くと、管理者の画面（通報されたものを戻す・消す）
-import { SLOTS, slotOf, SET, slotName, SORTS, TYPES, typeOf, tally } from './data.js';
+import { SLOTS, SET, ACC, slotName, SORTS, TYPES, typeOf, tally } from './data.js';
 import { isSet, partsOf, slotNames, pickParts, startPick, openSet, versions, latest } from './sets.js';
 import { allShared, putShared, dropShared, countShared } from './store.js';
 import { onlineList, isOnline, canEdit, viewed, liked, like, report, edit, remove, publish, admin } from './net.js';
@@ -16,7 +16,7 @@ function draw() {
   $('#sort').innerHTML = SORTS.map(([k, n]) => `<button data-sort="${k}" aria-pressed="${k === sort}">${n}順</button>`).join('');
   const shown = pass ? all : latest(all), inSlot = shown.filter((x) => !slot || x.slot === slot), chip = (k, v, n, c, on) => `<button class="chip" data-${k}="${v}" aria-pressed="${on}">${n} ${c}</button>`;
   const names = slot ? TYPES[slot] || ['セット'] : [...new Set(Object.values(TYPES).flat().filter((t) => t !== 'その他')), 'セット', 'その他'];
-  $('#slots').innerHTML = `<b>部位</b>${chip('slot', '', 'すべて', shown.length, !slot)}${tally(shown, (x) => x.slot, [SET, ...SLOTS.filter((s) => !s.soon).map((s) => s.id)], slot).map(([v, n]) => chip('slot', v, slotName(v), n, v === slot)).join('')}`;
+  $('#slots').innerHTML = `<b>部位</b>${chip('slot', '', 'すべて', shown.length, !slot)}${tally(shown, (x) => x.slot, [SET, ...SLOTS.filter((s) => !s.soon).map((s) => s.id), ACC], slot).map(([v, n]) => chip('slot', v, slotName(v), n, v === slot)).join('')}`;
   $('#types').innerHTML = `<b>種類</b>${chip('type', '', 'すべて', inSlot.length, !type)}${tally(inSlot, typeOf, names, type).map(([v, n]) => chip('type', v, v, n, v === type)).join('')}`;
   const list = inSlot.filter((x) => !type || typeOf(x) === type).sort((a, b) => b[sort] - a[sort]);
   $('#none').hidden = !!list.length; $('#none').textContent = all.length ? 'この条件の素材は、まだありません。' : bad ? '' : 'まだ素材がありません。編集画面で装備を書き出すと、ここに並びます。'; $('#bad').hidden = !bad; $('#bad').textContent = bad;
@@ -43,14 +43,14 @@ async function openItem(x) {
   const local = isMine(x), set = isSet(x), vers = pass ? [x] : versions(x, all), no = vers.findIndex((v) => v.id === x.id), parts = set ? partsOf(x, own, net) : [], can = local || canEdit(x), when = new Date(x.date).toLocaleDateString('ja-JP'), tris = x.tris || x.mesh.index.length / 3;
   if (local) { await countShared(x.id, 'views').catch(() => {}); x = change(x.id, { views: x.views + 1 }); } else if (!pass) { viewed(x.id); x = change(x.id, { views: x.views + 1 }); }
   show(set ? '共有ライブラリのセット' : '共有ライブラリの素材', `<button class="shotbig" id="zoom" aria-label="画像を大きく開く"><img alt="仕上がりの画像" src="${x.thumb}"></button>
-    ${can ? `<div class="field"><label for="nm">名前</label><input type="text" id="nm" maxlength="30"></div>${local ? '' : '<div class="field"><label for="by">作者名（入れなくてもかまいません）</label><input type="text" id="by" maxlength="20"></div>'}${set ? '' : `<div class="field"><label for="ty">装備の種類（部位：${slotOf(x.slot).name}）</label><select id="ty">${TYPES[x.slot].map((t) => `<option value="${t}" ${t === typeOf(x) ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`}` : '<h3 id="nm0"></h3><p id="by0"></p>'}
-    <p>${set ? `セット・${slotNames(parts)}` : `${slotOf(x.slot).name}・${typeOf(x)}`}・${tris.toLocaleString()}ポリゴン・${when}</p><div id="n">${nums(x)}</div>
+    ${can ? `<div class="field"><label for="nm">名前</label><input type="text" id="nm" maxlength="30"></div>${local ? '' : '<div class="field"><label for="by">作者名（入れなくてもかまいません）</label><input type="text" id="by" maxlength="20"></div>'}${set ? '' : `<div class="field"><label for="ty">装備の種類（部位：${slotName(x.slot)}）</label><select id="ty">${TYPES[x.slot].map((t) => `<option value="${t}" ${t === typeOf(x) ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`}` : '<h3 id="nm0"></h3><p id="by0"></p>'}
+    <p>${set ? `セット・${slotNames(parts)}` : `${slotName(x.slot)}・${typeOf(x)}`}・${tris.toLocaleString()}ポリゴン・${when}</p><div id="n">${nums(x)}</div>
     ${vers.length > 1 ? `<div class="vers">${no ? '<p>これは前の版です。新しい版があります。</p>' : ''}<div class="links">${no ? '<button class="btn small" id="vNew">最新版を見る</button>' : ''}${vers[no + 1] ? `<button class="btn small" id="vOld">前の版を見る（${vers.length - no - 1}つ）</button>` : ''}</div></div>` : ''}
     ${set ? pickParts(x, parts) : ''}
-    <p class="note">画像は、作者が仕上げた見た目の例です。読み込まれるのは無地の形だけで、色と模様は入っていません。</p>
+    ${x.slot === ACC ? '' : '<p class="note">画像は、作者が仕上げた見た目の例です。読み込まれるのは無地の形だけで、色と模様は入っていません。</p>'}
     ${local ? '<div class="pub"><p>この形は、この端末の中だけにあります。公開すると、ほかの人もこの形を使えるようになります。</p><button class="btn" id="pub">みんなに公開する</button></div>' : ''}
     ${pass ? `<div class="links"><button class="btn" id="aBack">${x.hidden ? '表示に戻す（問題なし）' : '非表示にする'}</button><button class="btn" id="aDrop">管理者として消す</button></div>` : !local && !can ? '<button class="btn small" id="rep">問題のある素材を知らせる</button>' : ''}`,
-  `${can && !pass ? '<button class="btn" id="drop">消す</button>' : ''}${local || pass ? '' : `<button class="btn" id="like" aria-pressed="${liked(x.id)}">${liked(x.id) ? 'いいね済み' : 'いいね'}</button>`}${set ? `<a class="btn" id="some"></a><a class="btn main" href="editor.html?set=${x.id}">まとめて読み込む</a>` : `<a class="btn main" href="editor.html?shared=${x.id}">編集画面に読み込む</a>`}`);
+  `${can && !pass ? '<button class="btn" id="drop">消す</button>' : ''}${local || pass ? '' : `<button class="btn" id="like" aria-pressed="${liked(x.id)}">${liked(x.id) ? 'いいね済み' : 'いいね'}</button>`}${set ? `<a class="btn" id="some"></a><a class="btn main" href="editor.html?set=${x.id}">まとめて読み込む</a>` : x.slot === ACC ? '' : `<a class="btn main" href="editor.html?shared=${x.id}">編集画面に読み込む</a>`}`);
   if ($('#vNew')) $('#vNew').onclick = () => openItem(vers[0]); if ($('#vOld')) $('#vOld').onclick = () => openItem(vers[no + 1]);
   if (set) startPick(dlg, parts, (l) => { const a = $('#some'); a.textContent = l.length ? `選んだ${l.length}つを読み込む` : '選んだ部位を読み込む'; a.setAttribute('aria-disabled', !l.length); if (l.length) a.href = `editor.html?set=${x.id}&parts=${l.map((p) => p.slot).join()}`; else a.removeAttribute('href'); });
   if (can) {
