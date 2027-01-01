@@ -288,3 +288,5 @@ dialog:has(.hello) .dlg-head h2 { word-break: keep-all; }
 /* セット */
 .cards.set { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; } .set .card .pic { aspect-ratio: 1; } .set .card .txt { padding: 5px 8px 8px; } .set .card b { font-size: 14px; } .set .card .note { font-size: 12px; }
 .card[aria-pressed=true] { background: rgba(62, 232, 255, .16); } div.shotbig { cursor: default; } .setname { margin-bottom: 0; } .btn[aria-disabled=true] { opacity: .5; pointer-events: none; } .shared .tags { margin: 0; } .shared #setTitle { overflow-wrap: anywhere; }
+/* テクスチャへ進んだときの案内 */
+.hello-say.finish { gap: 12px; padding: 14px 16px; border: 2px solid var(--cyan); border-radius: var(--r); background: rgba(62, 232, 255, .1); } .finish b { color: var(--cyan); } dialog:has(.finish) .dlg-head h2 { word-break: keep-all; }

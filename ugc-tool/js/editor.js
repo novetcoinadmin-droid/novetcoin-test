@@ -54,8 +54,9 @@ function goStep(n) {
   const it = item();
   if (n === 4) return finishDialog();
   choosing = n === 1 && !!it && !it.shape; picking = false; posing = ''; if (n === 1 && it?.shape) it.step = 1; // 画像から作る形は、手順1が画像を入れる画面
+  const up = guideOn() && it && n === 3 && (it.step || 2) < 3;
   if (it && n > 1) { it.step = n; it.max = Math.max(it.max || 2, n); }
-  refresh(); drawPanel(); $('#panel').scrollTop = 0;
+  refresh(); drawPanel(); $('#panel').scrollTop = 0; if (up) tellFinish();
 }
 const dlg = $('#dlg');
 
@@ -1083,6 +1084,10 @@ const drawGuide = () => { const b = $('#guide'), v = guideOn(); b.setAttribute('
 function first(key) { if (!guideOn()) return false; try { const k = key ? `ugc-hello-${key}` : 'ugc-hello', seen = sessionStorage.getItem(k); sessionStorage.setItem(k, '1'); return !seen; } catch { return true; /* 覚えられない端末では、開くたびに出す */ } }
 function helloAcc() {
   const h = TIPS.acc.hello; show(h.title, `<div class="hello-say">${h.say.map((t) => `<p>${t}</p>`).join('')}</div><ul class="hello-notes">${h.notes.map((t) => `<li>${t}</li>`).join('')}</ul><p class="note">${TIPS.hello.off}</p>`, `<button class="btn main" data-close>${h.go}</button>`);
+  $('.dlg-foot .btn', dlg).focus();
+}
+function tellFinish() {
+  const h = TIPS.finish; show(h.title, `<div class="hello-say finish">${h.say.map((t) => `<p>${t}</p>`).join('')}</div><p class="note">${TIPS.hello.off}</p>`, `<button class="btn main" data-close>${h.go}</button>`);
   $('.dlg-foot .btn', dlg).focus();
 }
 function hello() {
