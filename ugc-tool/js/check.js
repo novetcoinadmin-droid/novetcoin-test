@@ -58,7 +58,7 @@ export async function openCheck({ $, dlg, show, worker, names, head = '', rate: 
   dlg.querySelector('.dlg-body').onclick = $('#ckKinds').onclick = (e) => {
     if (busy) return; const b = e.target.closest('button'); if (!b) return; const { ckview, ckpart, ckkind } = b.dataset;
     if (ckview) { if (ckview !== view) { view = ckview; loop = []; part = 0; } return draw(); } if (ckpart) { part = Number(ckpart); return draw(); }
-    if (ckkind) { const mark = { id: view, poly: poly(), kind: ckkind }; return run(async () => { const c = await ask({ mark }); if (over) return; take(c); say = c.say; loop = []; if (c.ok) { marks.push({ ...mark, kind: c.kind }); mode = 'see'; } }); }
+    if (ckkind) { const mark = { id: view, poly: poly(), kind: ckkind }; return run(async () => { const c = await ask({ mark }); if (over) return; take(c); say = c.say; loop = []; if (c.ok) { marks.push({ ...mark, kind: c.kind, ...(c.both ? { both: true } : {}), ...(c.more?.length ? { more: c.more } : {}) }); mode = 'see'; } }); }
   };
   $('#ckFix').onclick = () => { if (view === 'solid') view = now.ids[0]; mode = 'fix'; say = ''; loop = []; draw(); };
   $('#ckNo').onclick = () => { if (mode === 'fix') { mode = 'see'; say = ''; loop = []; return draw(); } if (now.back) return run(async () => { const c = await ask({ back: 1 }); if (over) return; take(c); marks.pop(); say = c.say; }); dlg.close(); };

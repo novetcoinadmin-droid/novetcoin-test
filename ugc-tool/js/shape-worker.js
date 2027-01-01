@@ -5,7 +5,7 @@
 //   { mold, base, n }          … 用意した形の絵だけを塗り直す → { painted: 画像, n }
 import { makeShape, ornate, lineUp } from './shape.js';
 import { score } from './score.js';
-import { touch, dye, rateOf, shots } from './touch.js';
+import { touch, sides, rateOf, shots } from './touch.js';
 import { cornerNormals } from './normals.js';
 import { repair, spots } from './refine.js';
 import { makeHat } from './hull.js';
@@ -113,7 +113,7 @@ async function makeSolid(views, say, set) {
 // 絵とちがう場所を直した分と、囲んで直した分（marks）を、塗り直した画像にも足す（ブロックで動かして色が変わった所は、動かしたほうを使う）
 function again(plain, mesh, views, times, marks) {
   let image = plain, rate = null; for (let n = 0; n < times; n += 1) { rate = score(mesh, image, views, 512, rate); image = repair(mesh, image, views, rate); }
-  for (const m of marks) if (m.kind !== 'bump') { const it = { mesh, image, views, look: (q) => q }; rate = score(mesh, image, views, 512, rate); image = dye(it, rate, m, m.kind === 'shape' ? 1 : 0.6).image; }
+  for (const m of marks) if (m.kind !== 'bump') { const it = { mesh, image, views, look: (q) => q }; rate = score(mesh, image, views, 512, rate); image = sides(it, rate, m).image; }
   const same = (a, b, i) => a[i] === b[i] && a[i + 1] === b[i + 1] && a[i + 2] === b[i + 2], spot = []; for (let i = 0; i < plain.length; i += 4) if (!same(plain, image, i)) spot.push(i);
   return (to) => { for (const i of spot) if (same(plain, to, i)) for (let e = 0; e < 3; e += 1) to[i + e] = image[i + e]; };
 }
@@ -137,7 +137,7 @@ async function apart(base, front) { const flat = isCloth(base) || isBack(base), 
 onmessage = async ({ data: { template, views, redo, mold, base, n, from, tune, fixed, brooch, marks = [], check, mark, back, own } }) => {
   try {
     if (check) { if (check.mesh) begin(check.mesh, check.image, (tune?.hand !== undefined && lineUp(template, views, tune.hand)) || views, base, check.tilt); showNow(); return; } // check.mesh：わざと崩した形で試すとき（確認用）
-    if (mark) { const r = mark.kind === 'raise' ? await lift(mark) : touch(now, now.rate, mark); if (r.ok) { steps.push(now); now = { ...r.it, rate: r.rate, log: r.kind === 'raise' ? now.log : [...(now.log || []), { ...mark, kind: r.kind }] }; } showNow({ say: r.say, ok: r.ok, kind: r.kind }); return; }
+    if (mark) { const r = mark.kind === 'raise' ? await lift(mark) : touch(now, now.rate, mark); if (r.ok) { steps.push(now); now = { ...r.it, rate: r.rate, log: r.kind === 'raise' ? now.log : [...(now.log || []), { ...mark, kind: r.kind, both: r.both, more: r.more }] }; } showNow({ say: r.say, ok: r.ok, kind: r.kind, both: r.both, more: r.more }); return; }
     if (back) { if (steps.length) now = steps.pop(); showNow({ say: '1つ前に戻しました。', undone: true }); return; }
     if (mold) { const image = kept.paint(kept.mesh, base, mold); if (kept.over) kept.over(image); postMessage({ painted: image, n }, [image.buffer]); return; }
     if (own) { const say = (step, fix) => postMessage({ step, fix }), m = await makeOwn(own, views, say); postMessage({ done: { mesh: m.mesh, image: m.image, notes: m.swap ? ['側面の「左」と「右」が入れかわっていたので、入れかえて作りました。'] : [], why: [], tilt: null, kept: true, tune: null, fixed: m.fixed || 0, swap: m.swap, fix: m.fix || null, rate: { shape: m.rate.shape, color: m.rate.color, list: m.rate.list.map(({ id, shape, color }) => ({ id, shape, color })) }, apart: m.apart } }); begin(m.mesh, m.image, m.used, base, null, m.look); return; }
