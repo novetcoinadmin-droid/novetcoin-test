@@ -21,7 +21,10 @@ export async function openProject(bytes) {
   if (d.base !== BASE && slots.some(isWear)) throw new Error('別の素体で作った身体・足が入っているため、ここでは開けません。');
   const ids = new Map(); for (const id of Object.keys(d.files)) if (ID.test(id)) ids.set(id, `${id[0]}${Date.now()}${String(Math.floor(Math.random() * 1e6)).padStart(6, '0')}`);
   const walk = (v) => (typeof v === 'string' ? ids.get(v) || cleanText(v) : Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [cleanText(k), walk(x)])) : v);
-  const items = walk(d.items); for (const id of partsUsed(items)) if (ID.test(id || '') && ![...ids.values()].includes(id)) throw new Error('足りない画像か形があるため、開けませんでした。');
+  const items = walk(d.items);
+  // 「この図で作った形」の印は、画像の番号を文にしたものなので、新しい番号で書き直す（そのままだと、図を入れ替えたと見なされて、見くらべて直せなくなる）
+  for (const [k, it] of Object.entries(d.items)) { const sh = it.shape, now = items[k]?.shape; if (now && sh?.made && sh.made === JSON.stringify(sh.views)) now.made = JSON.stringify(now.views); }
+  for (const id of partsUsed(items)) if (ID.test(id || '') && ![...ids.values()].includes(id)) throw new Error('足りない画像か形があるため、開けませんでした。');
   for (const [from, to] of ids) await putFile(to, d.files[from]);
   return { items, sex: d.sex === 'male' ? 'male' : 'female', slot: slots.includes(d.slot) ? d.slot : slots[0], name: cleanText(d.name).slice(0, 30), shot: isPic(d.shot) ? d.shot : '' };
 }

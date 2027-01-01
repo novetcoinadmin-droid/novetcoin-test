@@ -23,12 +23,12 @@ async function call(method, path, { body, admin, binary } = {}) {
 const form = (meta, files) => { const f = new FormData(); f.set('meta', JSON.stringify(meta)); for (const [k, v] of Object.entries(files)) f.set(k, v instanceof Blob ? v : new Blob([v])); return f; };
 
 // ---------- 自分のボックス ----------
-export const BOX = 20; // 1つのIDで保存できる数
+export const BOX = 20, BOX_BYTES = 6 * 1024 * 1024; // 1つのIDで保存できる数と、1個の大きさの上限
 export async function enter(id, pw, fresh) { const r = await call('POST', fresh ? '/register' : '/login', { body: { id, pw } }); store('ugc-login', { id: r.id, token: r.token }); return r; }
 export async function leave() { await call('POST', '/logout', { body: {} }).catch(() => {}); store('ugc-login', null); }
 export const folder = {
   list: async () => (await call('GET', '/mine')).items,
-  save: (meta, data) => { if (data.length > 6 * 1024 * 1024) throw new Error('この装備はデータが大きいため、ボックスには入りません。「端末に保存」を使ってください。'); return call('POST', '/mine', { body: form(meta, { data }) }); },
+  save: (meta, data) => { if (data.length > BOX_BYTES) throw new Error('この装備はデータが大きいため、ボックスには入りません。「端末に保存」を使ってください。'); return call('POST', '/mine', { body: form(meta, { data }) }); },
   open: (id) => call('GET', `/mine/${id}`, { binary: true }),
   drop: async (id) => (await call('DELETE', `/mine/${id}`)).items,
 };

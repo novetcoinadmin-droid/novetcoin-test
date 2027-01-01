@@ -15,9 +15,9 @@ import { dodge, DODGE_VERSION } from './dodge.js';
 import { finish, unique, addImage, canopyDir, imageOf, baseAngle, follow, followAll, followArea, openEraser, freezeMold, MAX_STICKERS } from './stickers.js';
 import { tidy, putDraft, allDrafts, allShared, getShared, putShared, countShared } from './store.js';
 import { device, savePlace } from './device.js';
-import { cleanText } from './project.js';
+import { cleanText, makeProject } from './project.js';
 import { keeper } from './keep.js';
-import { onlineList, meshOf, publish, publishSet, usedSet, edit, penName, isOnline, login, folder } from './net.js';
+import { onlineList, meshOf, publish, publishSet, usedSet, edit, penName, isOnline, login, folder, BOX_BYTES } from './net.js';
 import { isSet, partsOf, slotNames, pickParts, startPick, latest } from './sets.js';
 import { BASICS } from './basics.js';
 import { GEAR, GEAR_TYPE, isGarment } from './gear.js';
@@ -28,7 +28,7 @@ import { dressed } from './join.js';
 import { accessories } from './accpanel.js';
 import { guideOn, setGuide, TIPS } from './tips.js';
 import { writeFBX } from './fbx-writer.js';
-import { writeGLB } from './glb-writer.js';
+import { writeGLB, withWork, readOwn } from './glb-writer.js';
 import { ZONES, DIRS, START, zoneNames, canPick, canMold, kindOf, pinAt, isMold, molder, blockAt } from './mold.js';
 import { pickArea, weights } from './area.js';
 import { portrait, createViewer, thumbnail, compare } from './viewer.js';
@@ -978,6 +978,11 @@ const keep = keeper({
   get state() { return state; }, dlg, show, toast, close: () => dlg.close(), shot: () => viewer?.shot() || '', save: (b, n) => save(b, n),
   remember: (v) => { delete state.draft; delete state.folder; Object.assign(state, v); refresh(); },
   glb: (id) => makeGLB(id), mark: (id, box) => { state.items[id].box = box; refresh(); },
+  solid: async (b, slot, name) => makeItem(await addMade(await readOwn(b)), name, slot),
+  async wear(slot, it, sex) {
+    renameViews({ [slot]: it }); await assetOf(it, slot).catch(() => { throw new Error('この装備は開けませんでした。データが足りません。'); });
+    choosing = picking = false; acc.close(); if (tool) endTool(); change(() => { if (sex && !Object.keys(state.items).length) state.sex = sex; state.items[slot] = { ...it, visible: true }; state.slot = slot; state.pick = 0; }); drawSex(); viewer?.focus(slot);
+  },
   async load(d, mark) { // 開く前に、装備がちゃんと読めるかを確かめる
     const items = renameViews(d.items); for (const [id, it] of Object.entries(items)) await assetOf(it, id).catch(() => { throw new Error('この装備は開けませんでした。データが足りません。'); });
     choosing = picking = false; acc.close(); if (tool) endTool(); change(() => { const { draft, folder, ...rest } = state; state = { ...rest, items, sex: d.sex, slot: d.slot, pick: 0, ...mark }; }); drawSex();
@@ -1013,7 +1018,9 @@ export async function makeFiles(id) {
 // 自分のボックスに残すGLB。形と画像はFBXと同じ
 async function makeGLB(id) {
   const it = state.items[id], a = await dressed(it, id), [, [png]] = await makeFiles(id), pic = portrait(bakeMesh(a.mesh, it), a.canvas, id, it.weapon, 240, isWear(id) && await faceDir(id));
-  return { data: writeGLB(await outMesh(id, a), { name: fileBase(id), png: new Uint8Array(await png.arrayBuffer()) }), shot: pic && pic.length <= 80000 ? pic : '' };
+  const glb = writeGLB(await outMesh(id, a), { name: fileBase(id), png: new Uint8Array(await png.arrayBuffer()) }); let data = glb;
+  try { const all = withWork(glb, await makeProject({ items: { [id]: it }, sex: state.sex, slot: id, name: it.name, shot: '' })); if (all.length <= BOX_BYTES) data = all; } catch (e) { console.warn(e); } // 大きすぎるときは、完成した形だけを残す
+  return { data, shot: pic && pic.length <= 80000 ? pic : '' };
 }
 // 書き出した装備の「形だけ」を、仕上がりの画像（装備だけ。素体は入らない）と一緒に共有ライブラリへ入れる。同じ形をもう一度書き出したときは、前のものを新しい画像に入れ替える
 async function shareAll(ids) {

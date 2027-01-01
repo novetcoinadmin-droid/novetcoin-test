@@ -4,12 +4,13 @@ import { makeProject, openProject, cleanText, isPic } from './project.js';
 import { slotOf } from './data.js';
 import { savePlace, device } from './device.js';
 import { login, enter, leave, folder, BOX } from './net.js';
+import { splitWork } from './glb-writer.js';
 
 const $ = (s, r = document) => r.querySelector(s), when = (t) => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const TABS = [['draft', '仮保存'], ['folder', '自分のボックス'], ['file', '端末']];
 const partsOf = (l) => l.map((k) => slotOf(k)?.name).filter(Boolean).join('・');
 
-// host: { state, show, close, dlg, toast, shot(), load(内容, 覚え), remember(覚え), save(blob, 名前), glb(部位) 書き出したGLB, mark(部位, 番号) }
+// host: { state, show, close, dlg, toast, shot(), load(内容, 覚え), remember(覚え), save(blob, 名前), glb(部位) 書き出したGLB, mark(部位, 番号), wear(部位, 装備, 体型) 1つだけ付ける, solid(GLB, 部位, 名前) 完成した形を装備にする }
 export function keeper(host) {
   let tab = 'draft', name = null, out = [], turn = 0; // out：書き出したばかりで、まだボックスに入れていない部位
   const has = () => Object.keys(host.state.items).length > 0, copy = () => JSON.parse(JSON.stringify(host.state.items));
@@ -22,7 +23,7 @@ export function keeper(host) {
     try { await fn(); } catch (e) { console.warn(e); if (my === turn && host.dlg.open) { if (e.status === 401 && tab === 'folder' && !login() && !$('#kId')) await draw(); all.forEach((x) => { x.disabled = false; }); b.textContent = old; say(e.message); } else host.toast(e.message); }
   }
   const nameBox = (v, buttons) => (has() ? `<div class="field"><label for="dName">名前</label><input type="text" id="dName" maxlength="30"></div><div class="links">${buttons}</div>` : '');
-  const row = (d, open, drop, note) => `<div class="draft"><img alt="" src="${isPic(d.shot) ? d.shot : 'data:,'}"><span><b data-name="${d.id}"></b><small>${note}</small></span><div><button class="btn small" data-open="${d.id}">${open}</button><button class="btn small" data-drop="${d.id}">${drop}</button></div></div>`;
+  const row = (d, open, drop, note, more = '') => `<div class="draft"><img alt="" src="${isPic(d.shot) ? d.shot : 'data:,'}"><span><b data-name="${d.id}"></b><small>${note}</small></span><div><button class="btn small" data-open="${d.id}">${open}</button>${more}<button class="btn small" data-drop="${d.id}">${drop}</button></div></div>`;
 
   function frame(html) {
     host.show(tab === 'folder' ? '自分のボックス' : '保存・開く', `<span class="seg tabs" role="group" aria-label="保存する場所">${TABS.map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${n}</button>`).join('')}</span><p class="warn" id="kBad" role="alert" hidden></p>${html}`);
@@ -81,7 +82,7 @@ export function keeper(host) {
         ${ready.length ? `<h3>書き出した装備を保存する（GLB）</h3><div class="drafts">${ready.map((k) => { const old = list.find((d) => d.kind === 'glb' && d.id === host.state.items[k].box); return `<div class="draft glb"><span><b data-glb="${k}"></b><small>${slotOf(k).name}</small></span><div>${old ? `<button class="btn small main" data-put="${k}" data-over="${old.id}">上書き保存する</button>` : ''}<button class="btn small ${old ? '' : 'main'}" data-put="${k}" ${dis}>${old ? '別に保存する' : 'GLBを保存する'}</button></div></div>`; }).join('')}</div>` : ''}
         ${has() ? '<h3>編集中の装備を保存する</h3>' : ''}${nameBox(0, `${now ? '<button class="btn main" data-keep="over">上書き保存する</button>' : ''}<button class="btn ${now ? '' : 'main'}" data-keep="new" ${dis}>${now ? '別に保存する' : '編集中のまま保存する'}</button>`)}${has() && full ? `<p class="warn">${BOX}個になっています。どれかを消すと、新しく保存できます。</p>` : ''}
         <p class="warn"><b>30日間更新がない物は、1つずつ自動で消えます。</b>上書き保存すると、また30日になります。開くだけでは延びません。大事なものは「端末」にも保存してください。</p>
-        <h3>ボックスの中</h3>${list.length ? `<div class="drafts">${list.map((d) => row(d, d.kind === 'glb' ? '端末に保存' : '続きを開く', '消す', `<i class="mark ${d.kind === 'glb' ? 'done' : ''}">${d.kind === 'glb' ? '書き出し済み' : '編集中'}</i>${when(d.at)}・${partsOf(d.slots)}<br><span class="${d.left <= 7 ? 'soon' : ''}">あと${d.left}日</span>`)).join('')}</div>` : '<p class="note">まだありません。</p>'}`,
+        <h3>ボックスの中</h3>${list.length ? `<div class="drafts">${list.map((d) => row(d, d.kind === 'glb' ? '編集する' : '続きを開く', '消す', `<i class="mark ${d.kind === 'glb' ? 'done' : ''}">${d.kind === 'glb' ? '書き出し済み' : '編集中'}</i>${when(d.at)}・${partsOf(d.slots)}<br><span class="${d.left <= 7 ? 'soon' : ''}">あと${d.left}日</span>`, d.kind === 'glb' ? `<button class="btn small" data-take="${d.id}">端末に保存</button>` : '')).join('')}</div>` : '<p class="note">まだありません。</p>'}`,
       wire() {
         list.forEach((d) => { $(`[data-name="${d.id}"]`).textContent = d.name; });
         $('#kOut').onclick = (e) => busy(e.target, '閉じています…', async () => { await leave(); fresh = false; host.remember({ folder: undefined }); await draw(); });
@@ -93,8 +94,13 @@ export function keeper(host) {
           const k = b.dataset.put, g = await host.glb(k), r = await folder.save({ kind: 'glb', id: b.dataset.over, name: cleanText(host.state.items[k].name).slice(0, 30), slots: [k], shot: g.shot }, g.data); host.mark(k, r.id); out = out.filter((v) => v !== k); await draw(); host.toast('自分のボックスに「書き出し済み」で保存しました');
         }); });
         const box = $('.drafts', host.dlg); if (box) box.onclick = (e) => {
-          const b = e.target, o = b.dataset.open, x = b.dataset.drop;
-          const it = list.find((d) => d.id === (o || x)); if (o && it?.kind === 'glb') return busy(b, '用意しています…', async () => { host.save(new Blob([await folder.open(o)], { type: 'model/gltf-binary' }), `${it.name.replace(/[\\/:*?"<>|.\s]+/g, '_')}.glb`); await draw(); host.toast('GLBを端末に保存しました'); });
+          const b = e.target, o = b.dataset.open, x = b.dataset.drop, t = b.dataset.take, it = list.find((d) => d.id === (o || t));
+          // 書き出し済み：編集用のデータがあれば、参照画像や直した記録ごと戻す。前に書き出した物など、無いときは完成した形で開く。ほかの部位はそのまま残す
+          if (o && it?.kind === 'glb') return busy(b, '開いています…', async () => {
+            const { glb, work } = splitWork(await folder.open(o)), k = it.slots[0]; let p = null; if (work) try { p = await openProject(work); } catch (err) { console.warn(err); }
+            const own = p?.items[k]; await host.wear(k, { ...(own || await host.solid(glb, k, it.name)), box: o }, p?.sex); host.close(); host.toast(own ? '続きを開きました。「元に戻す」で、開く前に戻せます' : '完成した形で開きました。参照画像と、直した記録はありません');
+          });
+          if (t) return busy(b, '用意しています…', async () => { host.save(new Blob([splitWork(await folder.open(t)).glb], { type: 'model/gltf-binary' }), `${it.name.replace(/[\\/:*?"<>|.\s]+/g, '_')}.glb`); await draw(); host.toast('GLBを端末に保存しました'); });
           if (o) busy(b, '開いています…', async () => { const p = await openProject(await folder.open(o)); await host.load(p, { folder: o }); host.close(); host.toast('続きを開きました。「元に戻す」で、開く前に戻せます'); });
           if (x && sure(b)) busy(b, '消しています…', async () => { await folder.drop(x); if (host.state.folder === x) host.remember({ folder: undefined }); await draw(); });
         };

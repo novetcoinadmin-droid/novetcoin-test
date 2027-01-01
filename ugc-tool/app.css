@@ -187,7 +187,7 @@ ol.how { margin: 0; padding-left: 1.5em; display: grid; gap: 6px; }
   .top .wide, .top .mock { display: none; } .top .btn.small { padding: 6px 10px; font-size: 13px; }
   .mode { left: 8px; right: 8px; top: 8px; padding: 8px 10px; } .mode p { font-size: 13.5px; }
   .shared { grid-template-columns: 84px minmax(0, 1fr); gap: 10px; } .tagset { flex-wrap: wrap; gap: 4px 8px; }
-  .draft { grid-template-columns: 52px minmax(0, 1fr); } .draft img { width: 52px; height: 52px; } .draft > div { grid-column: 1 / -1; } .draft .btn { flex: 1; }
+  .draft { grid-template-columns: 52px minmax(0, 1fr); } .draft img { width: 52px; height: 52px; } .draft > div { grid-column: 1 / -1; } .draft .btn { flex: 1 1 auto; padding-inline: 8px; }
   .work:has(.tooling) { grid-template-rows: 60dvh minmax(0, 1fr); } .work:has(.tooling) .slots { display: none; } .work:has(.molding) { grid-template-rows: 46dvh minmax(0, 1fr); } .work:has(.asking) { grid-template-rows: 74dvh minmax(0, 1fr); } .asking .mode .btn, .asking .mode .seg button { padding-left: 9px; padding-right: 9px; font-size: 13px; } .asking .mode > div { gap: 6px; flex-wrap: nowrap; white-space: nowrap; } .chips { flex-wrap: nowrap; overflow-x: auto; margin: 6px 0; scrollbar-width: none; } .chip { flex: none; padding: 4px 9px; font-size: 13px; } .chips { gap: 4px; } .chips b { flex-basis: 2em; }
   .mode { gap: 6px 10px; } .mode > div { gap: 6px 8px; } .mode .btn, .mode .seg button { padding: 4px 11px; font-size: 13.5px; } .brush input { width: 76px; }
   .work { grid-template-columns: minmax(0, 1fr); grid-template-rows: 42dvh minmax(0, 1fr); }
