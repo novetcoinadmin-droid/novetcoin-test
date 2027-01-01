@@ -160,6 +160,11 @@ export async function createViewer(host, onTap, onTurn) {
       return { M: m.transpose().toArray(), eye: camera.position.clone().applyMatrix4(own.invert()).toArray(), asp: camera.aspect };
     },
     shot(size = 240) { renderer.render(scene, camera); const s = renderer.domElement, k = Math.min(s.width, s.height), c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); x.fillStyle = '#1d4676'; x.fillRect(0, 0, size, size); x.drawImage(s, (s.width - k) / 2, (s.height - k) / 2, k, k, 0, 0, size, size); return c.toDataURL('image/webp', 0.8); },
+    // 選んだ装備を全部付けた姿の画像。素体は入らない。画面でかくしている装備も写す
+    async outfit(state, ids, size = 640) {
+      const list = []; for (const id of ids) { const it = state.items[id], a = await dressed(it, id), s = slotOf(id); list.push({ mesh: bakeMesh(a.mesh, it), canvas: a.canvas, at: s.wear ? null : man[state.sex].attach[it.weapon === 'Glove' ? s.gloveAttach : s.attach] }); }
+      return group(list, size);
+    },
     home: () => look(HOME), focus: (id) => { const s = slotOf(id); if (s?.focus) look(s.focus, s.behind); },
     async update(state) {
       const mine = ++token;
@@ -222,6 +227,16 @@ export function portrait(mesh, canvas, slot, weapon, size = 640, front = null) {
   const x = (box.min.x + box.max.x) / 2, y = (box.min.y + box.max.y) / 2, h = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) * 0.56; Object.assign(cam, { left: x - h, right: x + h, top: y + h, bottom: y - h }); cam.updateProjectionMatrix();
   thumbR.render(scene, cam); const url = thumbR.domElement.toDataURL('image/webp', 0.85);
   geo.dispose(); mat.map.dispose(); mat.dispose(); return url;
+}
+function group(list, size) {
+  thumbR ||= new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); thumbR.setSize(size, size);
+  const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 400), box = new THREE.Box3(), v = new THREE.Vector3(), all = []; lights(scene);
+  for (const { mesh, canvas, at } of list) { const g = toGeometry(mesh); if (at) g.applyMatrix4(new THREE.Matrix4().set(...at.flat())); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: texture(canvas), side: THREE.DoubleSide, alphaTest: 0.5 })); scene.add(m); all.push(m); }
+  cam.position.set(-0.5, 0.2, 1).normalize().multiplyScalar(150); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+  for (const m of all) { const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i += 1) box.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(cam.matrixWorldInverse)); }
+  const x = (box.min.x + box.max.x) / 2, y = (box.min.y + box.max.y) / 2, h = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) * 0.54; Object.assign(cam, { left: x - h, right: x + h, top: y + h, bottom: y - h }); cam.updateProjectionMatrix();
+  thumbR.render(scene, cam); const url = thumbR.domElement.toDataURL('image/webp', 0.85);
+  for (const m of all) { m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } return url;
 }
 async function draw(id, size) {
   const a = await loadAsset(id);

@@ -1,7 +1,7 @@
 // サーバーとのやりとり。自分のボックス（IDとパスワード）と、共有ライブラリ（公開された形）
 //   novetcoin.com ではドリペディアの Supabase（関数 ugc）、それ以外の場所では手元の確認用サーバーにつなぐ
 import { unpack, pack } from './pack.js';
-import { slotOf } from './data.js';
+import { slotOf, SET } from './data.js';
 
 const URL_ = /(^|\.)novetcoin\.com$/.test(location.hostname) ? 'https://ztosoihyqxnwvpvytxhn.supabase.co/functions/v1/ugc' : `http://${location.hostname}:8797/ugc`;
 const mem = {}, load = (k) => { try { return JSON.parse(localStorage.getItem(k)) ?? mem[k]; } catch { return mem[k]; } }, store = (k, v) => { mem[k] = v; try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* この画面の間だけ覚える */ } };
@@ -34,7 +34,7 @@ export const folder = {
 };
 
 // ---------- 共有ライブラリ ----------
-const known = (x) => slotOf(x.slot) && /^[0-9a-f-]{36}$/.test(x.id);
+const known = (x) => (slotOf(x.slot) || (x.slot === SET && Array.isArray(x.parts) && x.parts.length)) && /^[0-9a-f-]{36}$/.test(x.id);
 export const isOnline = (x) => /^[0-9a-f-]{36}$/.test(x.id);
 export const canEdit = (x) => !!(x.mine || keyOf(x.id));
 export const onlineList = async () => (await call('GET', '/shared')).items.filter(known);
@@ -48,6 +48,12 @@ export async function publish(x) {
   const r = await call('POST', '/shared', { body: form({ slot: x.slot, weapon: x.weapon || '', kind: x.kind || '', type: x.type || '', name: x.name, author: penName(), key: x.pub && keyOf(x.pub) }, { mesh, thumb: await toBlob(x.thumb) }) });
   if (r.item?.key) setKey(r.item.id, r.item.key); return r;
 }
+// セット（まとめて書き出した装備）を公開する。ids：先に公開した、中の素材の番号
+export async function publishSet(x, ids) {
+  const r = await call('POST', '/shared/set', { body: form({ parts: ids, look: x.look || '', name: x.name, author: penName(), key: x.pub && keyOf(x.pub) }, { thumb: await toBlob(x.thumb) }) });
+  if (r.item?.key) setKey(r.item.id, r.item.key); return r;
+}
+export const usedSet = (id) => call('POST', `/shared/${id}/use`, { body: {} }).catch(() => {});
 export async function meshOf(id) {
   const m = await unpack(await call('GET', `/shared/${id}/mesh`, { binary: true }), 8e6), n = m.positions?.length / 3, t = m.index?.length;
   if (!(m.positions instanceof Float32Array) || !(m.index instanceof Uint32Array) || !t || t % 3 || t > 6000 || !m.index.every((v) => v < n) || m.normals?.length !== t * 3 || m.uvs?.length !== t * 2) throw new Error('この素材は開けませんでした。'); return m;

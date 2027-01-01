@@ -10,6 +10,7 @@ export const SLOTS = [
   { id: 'back', name: '背中', equip: 'Back', attach: 'Back_Shoulder_attach', focus: [0, 7, 0, 22], behind: true },
 ];
 export const slotOf = (id) => SLOTS.find((s) => s.id === id);
+export const SET = 'set', slotName = (id) => (id === SET ? 'セット' : slotOf(id)?.name || ''); // セット：まとめて書き出した装備
 
 // 基本のテンプレート。slots：使える部位と、そのときの武器の種類
 export const TEMPLATES = [
@@ -73,6 +74,7 @@ export const TYPES = {
 const BY_SHAPE = { hat: '帽子', pauldron: '肩当て', wings: '羽', wagasa: '傘', shield: '武器・盾', wshirt: '長そでの服', wjacket: 'ジャケット', wboots: 'ズボン', wcoat: 'すその長い服', wpants: 'ズボン', wskirt: 'スカート', wmaid: 'メイド服', wmaidskirt: 'メイド服', wgoth: 'ドレス', wgothskirt: 'ドレス', wgaku: '制服', wgakupants: '制服', wsailor: '制服', wsailorskirt: '制服', wsuit: 'スーツ', wsuitskirt: 'スーツ', wmsuit: 'スーツ', wmsuitpants: 'スーツ', wswim: '水着', wswimpants: '水着' };
 // 種類を自動で決める。自分で直したもの（type）があれば、それを使う
 export function typeOf({ slot, type, weapon, kind, asset }) {
+  if (slot === SET) return 'セット';
   const list = TYPES[slot] || ['その他']; if (list.includes(type)) return type;
   const weapons = slotOf(slot).weapons;
   const name = weapon && weapons ? (['btrident', 'bdrape', 'blance'].includes(kind) && slot === 'rhand' ? '槍' : kind === 'bhammer' && weapon === 'Sword' ? 'ハンマー' : kind === 'bbow' && weapon === 'Gun' ? '弓' : weapons.find(([v]) => v === weapon)?.[1]) : BY_SHAPE[asset];

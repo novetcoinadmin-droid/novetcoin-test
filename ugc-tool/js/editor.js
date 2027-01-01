@@ -2,7 +2,7 @@
 import { startRain } from './rain.js';
 import { SIDES, LAYOUTS, CUTS, inkOf, guessLayout, findCuts, cutSheet } from './split.js';
 import { canGuide, modelSheet, joinSheet, openPicture, promptFor, PARTS } from './guide.js';
-import { SLOTS, slotOf, TEMPLATES, SORTS, TYPES, typeOf, tally, SERVICES, MAKER_URL } from './data.js';
+import { SLOTS, slotOf, SET, slotName, TEMPLATES, SORTS, TYPES, typeOf, tally, SERVICES, MAKER_URL } from './data.js';
 import { icon, eye, wayIcon } from './icons.js';
 import { startNudge } from './nudge.js';
 import { assetOf, addFile, addMade, bakeMesh, unbakeDir, bodyAxes, stretched, canFlip, loadAsset, setLive, addSkin, addShared } from './assets.js';
@@ -17,7 +17,8 @@ import { tidy, putDraft, allShared, getShared, putShared, countShared } from './
 import { device, savePlace } from './device.js';
 import { cleanText } from './project.js';
 import { keeper } from './keep.js';
-import { onlineList, meshOf, publish, edit, penName, isOnline } from './net.js';
+import { onlineList, meshOf, publish, publishSet, usedSet, edit, penName, isOnline } from './net.js';
+import { isSet, partsOf, slotNames, pickParts, startPick } from './sets.js';
 import { BASICS } from './basics.js';
 import { GEAR, GEAR_TYPE, isGarment } from './gear.js';
 import { VIEWS, SETS, speak, nounOf, newView, viewPixels, viewCanvas, templateMesh, viewPic, renameViews } from './views.js';
@@ -818,19 +819,28 @@ const open = {
     drop.ondragleave = () => drop.classList.remove('over');
     drop.ondrop = (e) => { e.preventDefault(); go(e.dataTransfer.files[0]); };
   },
-  async shared(sort = 'date', type = '') {
-    const s = slotOf(state.slot); if (!sharedNow) { show(`${s.name}：共有ライブラリ`, '<p>読み込んでいます…</p>'); const t = $('.dlg-body', dlg), own = await allShared().catch(() => []); let net = [], bad = ''; try { net = await onlineList(); } catch (e) { bad = e.message; } if (!t.isConnected || !dlg.open) return; sharedNow = { list: [...own.filter((x) => !net.some((n) => n.id === x.pub)), ...net], bad }; setTimeout(() => { sharedNow = null; }, 60000); }
-    const { list: mine, bad } = sharedNow, all = mine.filter((x) => x.slot === s.id), list = all.filter((x) => !type || typeOf(x) === type).sort((a, b) => b[sort] - a[sort]);
-    show(`${s.name}：共有ライブラリ`, `<div class="filters"><span class="seg" role="group" aria-label="並び順">${SORTS.map(([k, n]) => `<button data-sort="${k}" aria-pressed="${k === sort}">${n}</button>`).join('')}</span></div>
-      <div class="chips"><b>種類</b><button class="chip" data-type="" aria-pressed="${!type}">すべて ${all.length}</button>${tally(all, typeOf, TYPES[s.id], type).map(([t, n]) => `<button class="chip" data-type="${t}" aria-pressed="${t === type}">${t} ${n}</button>`).join('')}</div>
-      ${bad ? `<p class="warn">${bad}この端末にあるものだけを出しています。</p>` : ''}${list.length ? `<div class="cards">${list.map(sharedCard).join('')}</div>` : '<p>この部位の形は、まだありません。</p>'}
+  // セットを開いて、読み込む部位を選ぶ
+  set(x, parts, sort) {
+    show('セットを読み込む', `<div class="shotbig"><img alt="全部を付けた画像" src="${x.thumb}"></div><h3 class="setname"></h3><p class="note who"></p>${pickParts(x, parts)}<p class="note" id="swap"></p><p class="note">読み込まれるのは無地の形だけです。色と模様は入っていません。</p>`, `<button class="btn" id="setBack">一覧に戻る</button><button class="btn" id="setSome">選んだ部位を読み込む</button><button class="btn main" id="setAll">まとめて読み込む</button>`);
+    $('.setname', dlg).textContent = x.name; $('.who', dlg).textContent = `${/^u\d/.test(x.id) ? 'この端末だけ' : x.author || '作者名なし'}・${slotNames(parts)}`;
+    const now = parts.filter((p) => state.items[p.slot]); $('#swap').textContent = now.length ? `今ある${slotNames(now)}の装備は、読み込んだ部位だけ入れ替わります。「元に戻す」で戻せます。` : '';
+    const some = $('#setSome'), list = startPick(dlg, parts, (l) => { some.disabled = !l.length; some.textContent = l.length ? `選んだ${l.length}つを読み込む` : '選んだ部位を読み込む'; }), go = async (l) => { const b = $$('.dlg-foot button', dlg); b.forEach((e) => { e.disabled = true; }); try { await useSet(x, l); } catch (e) { toast(e.message); b.forEach((v) => { v.disabled = false; }); } };
+    some.onclick = () => go(list()); $('#setAll').onclick = () => go(parts); $('#setBack').onclick = () => open.shared(sort, '', true);
+  },
+  async shared(sort = 'date', type = '', sets = false) {
+    const s = slotOf(state.slot); if (!sharedNow) { show(`${s.name}：共有ライブラリ`, '<p>読み込んでいます…</p>'); const t = $('.dlg-body', dlg), own = await allShared().catch(() => []); let net = [], bad = ''; try { net = await onlineList(); } catch (e) { bad = e.message; } if (!t.isConnected || !dlg.open) return; sharedNow = { list: [...own.filter((x) => !net.some((n) => n.id === x.pub)), ...net], own, net, bad }; setTimeout(() => { sharedNow = null; }, 60000); }
+    const { list: mine, own, net, bad } = sharedNow, all = mine.filter((x) => (sets ? isSet(x) && partsOf(x, own, net).length : x.slot === s.id)), list = all.filter((x) => !type || typeOf(x) === type).sort((a, b) => b[sort] - a[sort]);
+    show(`${s.name}：共有ライブラリ`, `<div class="filters"><span class="seg" role="group" aria-label="出すもの"><button data-sets="" aria-pressed="${!sets}">${s.name}の装備</button><button data-sets="1" aria-pressed="${sets}">セット</button></span><span class="seg" role="group" aria-label="並び順">${SORTS.map(([k, n]) => `<button data-sort="${k}" aria-pressed="${k === sort}">${n}</button>`).join('')}</span></div>
+      ${sets ? '<p class="note">まとめて書き出された装備です。部位を選んでも、まとめても読み込めます。</p>' : `<div class="chips"><b>種類</b><button class="chip" data-type="" aria-pressed="${!type}">すべて ${all.length}</button>${tally(all, typeOf, TYPES[s.id], type).map(([t, n]) => `<button class="chip" data-type="${t}" aria-pressed="${t === type}">${t} ${n}</button>`).join('')}</div>`}
+      ${bad ? `<p class="warn">${bad}この端末にあるものだけを出しています。</p>` : ''}${list.length ? `<div class="cards">${list.map(sharedCard).join('')}</div>` : `<p>${sets ? 'セットは、まだありません。装備を2つ以上まとめて書き出すと、ここに並びます。' : 'この部位の形は、まだありません。'}</p>`}
       <p class="note">共有されるのは形だけです。色と模様は、自分で付けて仕上げます。</p>`);
     mine.forEach((x) => fillShared($(`[data-s="${x.id}"]`, dlg), x));
     dlg.querySelector('.dlg-body').onclick = (e) => {
       const so = e.target.closest('[data-sort]'), c = e.target.closest('[data-s]');
       const ty = e.target.closest('[data-type]'); if (ty) return open.shared(sort, ty.dataset.type);
-      if (so) open.shared(so.dataset.sort, type);
-      if (c) { const x = mine.find((v) => v.id === c.dataset.s); if (x && !c.classList.contains('busy')) { c.classList.add('busy'); useShared(x).catch((er) => { c.classList.remove('busy'); toast(er.message); }); } }
+      const sw = e.target.closest('[data-sets]'); if (sw) return open.shared(sort, '', !!sw.dataset.sets);
+      if (so) return open.shared(so.dataset.sort, type, sets);
+      if (c) { const x = mine.find((v) => v.id === c.dataset.s); if (x && isSet(x)) return open.set(x, partsOf(x, own, net), sort); if (x && !c.classList.contains('busy')) { c.classList.add('busy'); useShared(x).catch((er) => { c.classList.remove('busy'); toast(er.message); }); } }
     };
   },
   service() {
@@ -942,7 +952,7 @@ function readFile(file, slot, weapon) {
   worker.postMessage({ file, slot });
 }
 function sharedCard(x) {
-  return `<button class="card" data-s="${x.id}"><span class="pic"></span><span class="txt"><b></b><span class="note who"></span><span class="tags"><i>${slotOf(x.slot).name}</i><i>${typeOf(x)}</i></span><span class="nums"><span>いいね <b>${x.likes}</b></span><span>使用 <b>${x.uses}</b></span></span></span></button>`;
+  return `<button class="card" data-s="${x.id}"><span class="pic"></span><span class="txt"><b></b><span class="note who"></span><span class="tags"><i>${slotName(x.slot)}</i><i>${isSet(x) ? `${x.parts.length}つの装備` : typeOf(x)}</i></span><span class="nums"><span>いいね <b>${x.likes}</b></span><span>使用 <b>${x.uses}</b></span></span></span></button>`;
 }
 
 // ---------- 完成か、仮保存か ----------
@@ -964,6 +974,7 @@ $('#keep').onclick = () => keep.open('draft'); $('#box').onclick = () => keep.op
 
 // ---------- 書き出し ----------
 const fileBase = (id) => `ugc_${slotOf(id).equip.toLowerCase().replace('-', '')}`;
+let setName = ''; // 続けて直して書き出すときのために、セットの名前を覚えておく
 async function exportDialog() {
   const ids = SLOTS.map((s) => s.id).filter((id) => state.items[id]);
   if (!ids.length) return toast('まだ装備がありません。部位を選んで、素材を入れてください');
@@ -971,13 +982,14 @@ async function exportDialog() {
   show('書き出す装備を選ぶ', `<div class="checks"><label class="pick"><input type="checkbox" id="all"><b>すべて選ぶ</b></label>
     ${ids.map((id) => { const bad = specs[id], it = state.items[id]; return `<label class="pick"><input type="checkbox" data-x="${id}" ${bad.length ? 'disabled' : 'checked'}><span><b>${slotOf(id).name}</b>${it.visible ? '' : ' <span class="note">（かくしている装備）</span>'}</span><span class="${bad.length ? 'ng">規格を超えています' : 'ok">規格OK'}</span>${bad.length ? `<span class="bad ng">${bad.map((c) => `${c.label} ${c.value}`).join('／')}。大きさを小さくすると直ります。</span>` : ''}</label>`; }).join('')}</div>
     <p class="note">装備1つにつき、FBXと画像（PNG）の2つのファイルになります。素体は入りません。</p>
+    <div class="pub" id="setBox" hidden><p><b>まとめて「セット」としても残します</b></p><p class="note">全部を付けた画像で、共有ライブラリに並びます。あとから、部位を選んでも、まとめても読み込めます。</p><div class="field"><label for="setName">セットの名前</label><input type="text" id="setName" maxlength="30" autocomplete="off" placeholder="セット装備"></div></div>
     <div class="pub"><p><b>書き出すと、共有ライブラリに公開されます</b></p><p class="note">公開されるのは、装備の形（無地）・名前・仕上がりの画像です。ほかの人が、その形を使えるようになります。</p><div class="field"><label for="pen">作者名（入れなくてもかまいません）</label><input type="text" id="pen" maxlength="20" autocomplete="off"></div><label class="pick"><input type="checkbox" id="hide"><b>公開しない</b></label></div>`, '<button class="btn main" id="go">選んだ装備を書き出す</button>');
   const boxes = $$('[data-x]', dlg), free = boxes.filter((b) => !b.disabled), all = $('#all');
-  const sync = () => { const n = free.filter((b) => b.checked).length; all.checked = n > 0 && n === free.length; all.indeterminate = n > 0 && n < free.length; all.disabled = !free.length; $('#go').disabled = !n; };
+  const sync = () => { const n = free.filter((b) => b.checked).length; all.checked = n > 0 && n === free.length; all.indeterminate = n > 0 && n < free.length; all.disabled = !free.length; $('#go').disabled = !n; $('#setBox').hidden = n < 2; };
   all.onchange = () => { free.forEach((b) => { b.checked = all.checked; }); sync(); };
   boxes.forEach((b) => { b.onchange = sync; }); sync();
-  $('#pen').value = penName(); $('#hide').onchange = (e) => { $('#pen').disabled = e.target.checked; };
-  $('#go').onclick = () => { penName($('#pen').value.trim()); finishAll(free.filter((b) => b.checked).map((b) => b.dataset.x), $('#hide').checked); };
+  $('#setName').value = setName; $('#pen').value = penName(); $('#hide').onchange = (e) => { $('#pen').disabled = e.target.checked; };
+  $('#go').onclick = () => { setName = cleanText($('#setName').value).trim().slice(0, 30); penName($('#pen').value.trim()); finishAll(free.filter((b) => b.checked).map((b) => b.dataset.x), $('#hide').checked); };
 }
 const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
 export async function makeFiles(id) {
@@ -1000,8 +1012,24 @@ async function shareAll(ids) {
   }
   return out;
 }
+// まとめて書き出した装備を、1つのセットとしても残す。list：いま共有ライブラリに入れた形
+async function shareSet(list, ids) {
+  const parts = list.map((x) => x.id), h = ids.includes('head') && state.items.head, look = h ? (h.noHead ? 'head' : h.noHair ? 'hair' : '') : '', sig = `set|${parts.join()}|${look}`, same = (await allShared()).find((x) => x.sig === sig);
+  const x = { likes: 0, views: 0, uses: 0, ...same, id: same?.id || `u${Date.now()}set`, sig, slot: SET, type: 'セット', name: setName || 'セット装備', parts, look, tris: list.reduce((t, v) => t + v.mesh.index.length / 3, 0), date: Date.now(), thumb: await viewer.outfit(state, ids) };
+  await putShared(x); return x;
+}
 function fillShared(card, x) { if (!card) return; $('b', card).textContent = x.name; $('.who', card).textContent = /^u\d/.test(x.id) ? 'この端末だけ' : x.author || '作者名なし'; if (x.thumb) { const i = new Image(); i.alt = ''; i.src = x.thumb; $('.pic', card).replaceChildren(i); } }
 async function useShared(x) { const id = await addShared(x.mesh ? x : { mesh: await meshOf(x.id) }); put(id, x.name, x.slot, true, x.weapon, x.kind || '', typeOf(x)); if (x.mesh) countShared(x.id, 'uses').catch(() => {}); }
+// セットの中の、選んだ部位をまとめて付ける。1回の「元に戻す」で、読み込む前に戻る
+const asItem = async (p) => Object.assign(makeItem(await addShared(p.mesh ? p : { mesh: await meshOf(p.id) }), cleanText(p.name), p.slot, true), { weapon: p.weapon || undefined, kind: p.kind || '', type: typeOf(p), tint: PLAIN });
+async function wearSet(x, parts) {
+  const items = await Promise.all(parts.map(async (p) => [p.slot, await asItem(p)])); for (const [s, it] of items) { if (s === 'head') Object.assign(it, { noHead: x.look === 'head', noHair: x.look === 'hair' }); state.items[s] = it; }
+  state.slot = parts[0].slot; state.pick = 0; for (const p of parts) if (p.mesh) countShared(p.id, 'uses').catch(() => {}); if (isOnline(x)) usedSet(x.id); else countShared(x.id, 'uses').catch(() => {});
+}
+async function useSet(x, parts) {
+  const was = JSON.stringify(state); acc.close(); if (tool) endTool(); choosing = picking = false; await wearSet(x, parts); undo.push(was); refresh(); drawSlots(); drawPanel();
+  dlg.close(); $('#panel').scrollTop = 0; viewer?.home(); toast(`${slotNames(parts)}に装着しました`);
+}
 // 書き出した装備は、色や模様も付いたまま「前回書き出したもの」として1つだけ残す（次に書き出すと入れ替わる）
 const keepLast = (ids) => putDraft({ id: 'last', name: `前回書き出したもの：${ids.map((id) => state.items[id].name).join('・')}`, at: Date.now(), items: JSON.parse(JSON.stringify(state.items)), sex: state.sex, slot: ids[0], shot: viewer?.shot() || '' }).then(() => true, () => false);
 // 画像AIへのお願い文を小窓で見せて、コピーしてもらう
@@ -1016,27 +1044,30 @@ function copyButton(box, b) {
   };
 }
 // 形を公開する。うまくいかなくても、形はこの端末に残っていて、共有ライブラリの画面からあとで公開できる
-async function publishAll(list) {
-  const title = $('#pubTitle'), note = $('#pubNote'), link = $('#toLib'); let same = 0, bad = ''; sharedNow = null;
-  for (const x of list) try { const r = await publish(x); if (r.item) { x.pub = r.item.id; await putShared(x); if (x.type !== r.item.type) edit(x.pub, { type: x.type }).catch(() => {}); } else same += 1; } catch (e) { bad = e.message; }
-  title.textContent = bad ? '公開できませんでした' : same === list.length ? '同じ形が、もう公開されています' : '共有ライブラリに公開しました'; note.textContent = bad ? `${bad}形はこの端末に残っています。共有ライブラリの画面から、あとで公開できます。` : same === list.length ? '新しくは増やしていません。' : '形だけを、無地の色で公開しました。直す・消すは、共有ライブラリの画面からできます。'; link.hidden = false;
+async function publishAll(list, set) {
+  const title = $('#pubTitle'), note = $('#pubNote'), link = $('#toLib'); let same = 0, bad = '', fresh = false; const ids = []; sharedNow = null;
+  for (const x of list) try { const r = await publish(x); ids.push(r.item?.id || r.id); if (r.item) { x.pub = r.item.id; await putShared(x); if (x.type !== r.item.type) edit(x.pub, { type: x.type }).catch(() => {}); } else same += 1; } catch (e) { bad = e.message; }
+  if (set && !bad) try { if (ids.some((id) => !id)) throw new Error('非表示になっている形が入っているため、セットは公開できません。'); const r = await publishSet(set, ids); if (r.item) { set.pub = r.item.id; await putShared(set); fresh = true; } } catch (e) { bad = e.message; }
+  title.textContent = bad ? (ids.length === list.length && set ? 'セットを公開できませんでした' : '公開できませんでした') : fresh ? '装備とセットを公開しました' : same === list.length ? '同じ形が、もう公開されています' : '共有ライブラリに公開しました'; note.textContent = bad ? `${bad}形はこの端末に残っています。共有ライブラリの画面から、あとで公開できます。` : same === list.length && !fresh ? '新しくは増やしていません。' : '形だけを、無地の色で公開しました。直す・消すは、共有ライブラリの画面からできます。'; link.hidden = false;
 }
 async function finishAll(ids, hide) {
   const own = {}; for (const id of ids) own[id] = (await finish(state.items[id], id)).own;
   const weapon = (id) => slotOf(id).weapons?.find(([v]) => v === state.items[id].weapon);
   const mine = ids.filter((id) => own[id]); let kept = [], failed = ''; if (mine.length) try { kept = await shareAll(mine); } catch (e) { console.error(e); failed = '共有ライブラリに保存できませんでした。端末の空きを確かめてください。ファイルの書き出しはできます。'; }
+  let set = null; if (kept.length > 1) try { set = await shareSet(kept, mine); } catch (e) { console.error(e); failed = 'セットの画像を作れませんでした。装備は、1つずつ共有ライブラリに入っています。'; }
   const safe = kept.length > 0 && await keepLast(mine);
   // スマホは続けて2つ保存できないことがあるので、ボタンを分ける
   const saveButtons = (id) => (device() === 'pc' ? `<button class="btn small" data-save="${id}">保存する</button>` : `<span class="two"><button class="btn small" data-save="${id}" data-one="0">FBXを保存</button><button class="btn small" data-save="${id}" data-one="1">画像を保存</button></span>`);
   show('書き出しました', `<ul class="files">${ids.map((id) => `<li><span><b>${slotOf(id).name}</b>　${fileBase(id)}.fbx ／ ${fileBase(id)}_512.png</span>${own[id] ? saveButtons(id) : '<span class="note">見本の形なので、保存はできません</span>'}</li>`).join('')}</ul>
     ${ids.some((id) => own[id]) ? savePlace() : ''}
-    ${kept.length ? `<div class="shared"><div>${kept.map((x) => `<img alt="保存した装備" src="${x.thumb}">`).join('')}</div><span><b id="pubTitle">${hide ? '公開していません' : '共有ライブラリに公開しています…'}</b><small id="pubNote">${hide ? '形は、この端末の中にだけ残しました。' : ''}</small>${kept.map((x) => `<label class="tagset"><i>${slotOf(x.slot).name}</i>種類 <select data-tag="${x.id}">${TYPES[x.slot].map((t) => `<option ${t === typeOf(x) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join('')}<a class="btn small" id="toLib" href="library.html" ${hide ? '' : 'hidden'}>共有ライブラリを見る</a></span></div>` : failed ? `<p class="warn">${failed}</p>` : ''}
+    ${kept.length ? `<div class="shared"><div>${set ? `<img class="whole" alt="全部を付けた画像" src="${set.thumb}">` : ''}${kept.map((x) => `<img alt="保存した装備" src="${x.thumb}">`).join('')}</div><span><b id="pubTitle">${hide ? '公開していません' : '共有ライブラリに公開しています…'}</b><small id="pubNote">${hide ? '形は、この端末の中にだけ残しました。' : ''}</small>${set ? '<span class="tags"><i>セット</i></span><b id="setTitle"></b>' : ''}${kept.map((x) => `<label class="tagset"><i>${slotOf(x.slot).name}</i>種類 <select data-tag="${x.id}">${TYPES[x.slot].map((t) => `<option ${t === typeOf(x) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join('')}<a class="btn small" id="toLib" href="library.html" ${hide ? '' : 'hidden'}>共有ライブラリを見る</a></span></div>` : ''}${failed ? `<p class="warn">${failed}</p>` : ''}
     ${safe ? '<div class="links"><button class="btn" id="toFolder">自分のボックスに保存する</button></div>' : ''}${ids.some((id) => own[id]) ? betterNote(false) : ''}
     <h3>元素メーカーで確認する</h3>
     <ol class="how"><li>下のボタンで、公式のモデルプレビューを開く</li><li>「FBXファイル選択」で、FBXを選ぶ</li><li>「テクスチャ選択」で、同じ名前の画像を選ぶ</li>
       <li>装備の場所を選ぶ<br>${ids.map((id) => `<span class="note">${slotOf(id).name} → Equip Slot：<b>${slotOf(id).equip}</b>${weapon(id) ? `、Weapon Type：<b>${weapon(id)[0]}</b>` : ''}${id === 'head' ? `、「Display Option」→「髪を描画しない（Head）」を<b>${state.items.head.noHair || state.items.head.noHead ? 'オン' : 'オフ'}</b>` : ''}</span>`).join('<br>')}</li>
       <li>問題がなければ、公式の画面でzipファイルを作って申請する</li></ol>`, `${safe ? '<button class="btn" id="again">この装備を続けて直す</button><button class="btn" data-close>次の装備を作る</button>' : '<button class="btn" data-close>編集に戻る</button>'}<a class="btn main" href="${MAKER_URL}" target="_blank" rel="noopener">元素メーカーを開く</a>`);
-  if (kept.length && !hide) publishAll(kept);
+  if (set) $('#setTitle').textContent = set.name;
+  if (kept.length && !hide) publishAll(kept, set);
   if (safe) { $('#toFolder').onclick = () => keep.open('folder', mine); done = mine; $('#again').onclick = () => { done = null; dlg.close(); }; $('#toLib').onclick = () => { clearDone(); dlg.close(); }; }
   $$('[data-tag]', dlg).forEach((el) => { el.onchange = async () => { const x = kept.find((v) => v.id === el.dataset.tag); x.type = el.value; await putShared(x); if (x.pub) edit(x.pub, { type: x.type }).catch(() => {}); toast(`種類を「${x.type}」にしました`); }; });
   $('.files', dlg).onclick = async (e) => { const b = e.target.closest('[data-save]'); if (!b) return; const files = await makeFiles(b.dataset.save); for (const [blob, name] of b.dataset.one ? [files[b.dataset.one]] : files) save(blob, name); b.textContent = '保存しました'; };
@@ -1070,13 +1101,15 @@ $('#undo').onclick = () => { if (!undo.length) return; acc.close(); if (tool?.ty
 
 // トップや共有ライブラリのページから、素材を選んで来たとき
 const q = new URLSearchParams(location.search), want = q.get('shared') || ''; let from = null;
-if (/^u\d/.test(want)) from = await getShared(want).catch(() => null); else if (/^[0-9a-f-]{36}$/.test(want)) try { const x = (await onlineList()).find((v) => v.id === want); if (!x) throw new Error('この素材は、もうありません。'); from = { ...x, mesh: await meshOf(want) }; } catch (e) { toast(e.message); }
+if (/^u\d/.test(want)) from = await getShared(want).catch(() => null); else if (/^[0-9a-f-]{36}$/.test(want)) try { const x = (await onlineList()).find((v) => v.id === want && !isSet(v)); if (!x) throw new Error('この素材は、もうありません。'); from = { ...x, mesh: await meshOf(want) }; } catch (e) { toast(e.message); }
 if (from) { remember(); state.items[from.slot] = makeItem(await addShared(from), cleanText(from.name), from.slot, true); Object.assign(state.items[from.slot], { weapon: from.weapon || undefined, kind: from.kind, type: typeOf(from), tint: PLAIN }); if (!isOnline(from)) countShared(from.id, 'uses').catch(() => {}); state.slot = from.slot; }
+const wantSet = q.get('set') || ''; let whole = null; // 共有ライブラリのページで、セットを選んで来たとき。parts：選んだ部位（無ければ全部）
+if (wantSet) try { const own = await allShared().catch(() => []), net = /^u\d/.test(wantSet) ? [] : await onlineList(), x = [...own, ...net].find((v) => v.id === wantSet && isSet(v)); if (!x) throw new Error('このセットは、もうありません。'); const pick = (q.get('parts') || '').split(',').filter(Boolean), parts = partsOf(x, own, net).filter((p) => !pick.length || pick.includes(p.slot)); if (!parts.length) throw new Error('このセットの装備は、もうありません。'); remember(); await wearSet(x, parts); whole = x; } catch (e) { toast(e.message); }
 if (q.get('template') === 'sword') { state.items.rhand = { ...makeItem('sword', '剣', 'rhand'), weapon: 'Sword' }; state.slot = 'rhand'; }
 const toFolder = q.has('folder'); if (location.search) history.replaceState(null, '', location.pathname);
 
 drawSex(); drawSlots(); drawPanel(); refresh();
-if (!from && !toFolder && first('')) hello();
+if (!from && !wantSet && !toFolder && first('')) hello();
 startRain($('#stage'));
 try { viewer = await createViewer($('#stage'), onTap, () => acc.turned()); $('#stageMsg').hidden = true; await viewer.update(state); if (from) viewer.focus(from.slot); } catch (e) {
   $('#stageMsg').textContent = 'このブラウザでは3D表示が使えません。ChromeやFirefoxで開いてください。'; console.error(e);
