@@ -967,3 +967,20 @@ select:disabled { opacity: 0.5; }
 .clarify-timer { margin: 4px 0 0; font-size: 14px; color: var(--yellow); font-weight: 700; }
 .clarify-timer b { font-size: 18px; }
 .clarify-timer[hidden] { display: none; }
+
+/* ---------- メニューを2段に（上：攻略情報・AIサポート・掲示板／下：ホットトピック・UGC支援） ---------- */
+.tabs { display: grid; grid-template-columns: repeat(6, auto); gap: 8px 10px; }
+.tabs > * { grid-column: span 2; }
+.tabs > :nth-child(4), .tabs > :nth-child(5) { grid-column: span 3; }
+.tabs .tab { justify-content: center; white-space: nowrap; }
+.tab-menu > .tab { width: 100%; }
+@media (min-width: 761px) { .tabs .tab { min-height: 46px; padding: 8px 20px; } }
+/* 「チャット入力へ」が出る幅では、3つずつにそろえる */
+@media (min-width: 761px) and (max-width: 1180px) { .tabs > :nth-child(4), .tabs > :nth-child(5) { grid-column: span 2; } }
+@media (max-width: 760px) {
+  .tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
+  .tabs .tab { font-size: clamp(12.5px, 3.7vw, 14.5px); }
+  .tabs > :nth-child(n + 4) { border-top: 1px solid rgba(110, 160, 255, 0.35); }
+  .tabs > :nth-child(4) { border-left: 0; }
+  .tab-drop { z-index: 60; }
+}
