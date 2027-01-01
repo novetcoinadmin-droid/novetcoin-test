@@ -265,9 +265,9 @@ function renderLinks(a) {
         h('span', { class: 'link-desc' }, l.description),
         h('span', { class: 'link-url' }, l.url),
       ),
-      l.kind === 'official_listed' ? h('span', { class: 'link-kind' }, '公式サイト掲載の外部サイト') : h('span', { class: 'link-kind is-official' }, '公式'),
+      l.kind === 'doripedia' ? h('span', { class: 'link-kind' }, 'ドリペディアのツール') : l.kind === 'official_listed' ? h('span', { class: 'link-kind' }, '公式サイト掲載の外部サイト') : h('span', { class: 'link-kind is-official' }, '公式'),
     ))),
-    h('p', { class: 'rules-note' }, 'リンク先は元素騎士オンライン公式（または公式サイトで紹介されているサイト）です。'),
+    h('p', { class: 'rules-note' }, `リンク先は元素騎士オンライン公式（または公式サイトで紹介されているサイト）です。${a.links.some((l) => l.kind === 'doripedia') ? '「ドリペディアのツール」は公式ではありません。' : ''}`),
   );
   decodeText(title, a.title);
 }
