@@ -24,7 +24,7 @@ export function accessories(app) {
   const items = () => app.state.items, listOf = (id) => items()[id]?.acc || [], hosts = () => SLOTS.filter((s) => items()[s.id]);
   const others = () => listOf(a.slot).filter((x, i) => i !== a.edit);
   const start = () => { a = { step: 1, src: null, slot: '', way: '', draft: null, edit: -1, picking: false }; };
-  const fresh = (src) => ({ asset: src.asset, name: src.name, color: src.color, mode: isAcc(src.asset) ? 'flat' : 'stand', at: null, s: isAcc(src.asset) ? 0.6 : 1, d: [0, 0, 0], r: [0, 0, 0], ...ACCS.find((x) => x.id === src.asset)?.fit, ...(isAcc(src.asset) ? {} : { tri: 800 }), ...(src.flat ? { mode: 'flat', s: 0.35, sit: true, ...(src.solid ? { lift: true } : {}) } : {}) });
+  const fresh = (src) => ({ asset: src.asset, name: src.name, color: src.color, mode: isAcc(src.asset) ? 'flat' : 'stand', at: null, s: isAcc(src.asset) ? 0.6 : 1, d: [0, 0, 0], r: [0, 0, 0], ...ACCS.find((x) => x.id === src.asset)?.fit, ...(isAcc(src.asset) ? {} : { tri: 800 }), ...(src.made ? { made: src.made } : {}), ...(src.flat ? { mode: 'flat', s: 0.35, sit: true, ...(src.solid ? { lift: true } : {}) } : {}) });
   // 足せないときの理由
   const full = () => { const l = others(); if (l.length >= MAX_ACC) return `1つの装備に付けられる小物は、${MAX_ACC}個までです。`; if (!isAcc(a.src.asset) && l.filter((x) => !isAcc(x.asset)).length >= MAX_FILE) return `読み込んだ3Dは、1つの装備に${MAX_FILE}個までです。`; if (isAcc(a.src.asset) ? accTris({ asset: a.src.asset }) > roomFor(l) : roomFor(l) < 200) return 'ポリゴン数の上限（2,000）を超えるため、これ以上は付けられません。付けた小物を外すか、読み込んだ3Dのポリゴン数を減らしてください。'; return ''; };
   const bar = () => `<ol class="stepper five">${STEPS.map((n, i) => `<li><button data-astep="${i + 1}" ${i + 1 <= a.step ? '' : 'disabled'} ${i + 1 === a.step ? 'aria-current="step"' : ''} class="${i + 1 < a.step ? 'past' : ''}"><i>${i + 1}</i><span>${n}</span></button></li>`).join('')}</ol>`;
@@ -68,27 +68,33 @@ export function accessories(app) {
     } catch (e) { m.busy = false; m.bad = e.message; if (a?.make === m) app.redraw(); } finally { worker?.terminate(); }
   }
 
-  // ---- 作った小物を、一覧に追加する。a.naming = { asset, kind, name, type, author, hide, busy, bad } ----
+  // ---- 作った小物を、一覧に追加する。a.naming = { asset, kind, name, type, author, hide, busy, bad, save: 装備への保存の途中 } ----
+  // 一覧に入っていない小物（一覧ができる前に作ったものなど）は、装備に保存するときに一覧へ追加する
+  const unlisted = () => !isAcc(a.draft.asset) && !a.draft.made;
+  const nameSave = () => { const d = a.draft; a.naming = { asset: d.asset, kind: d.sit ? 'solid' : 'file', name: d.name === '画像の小物' ? '' : d.name.slice(0, 30), type: '', author: penName(), hide: false, busy: false, bad: '', save: true }; a.keep = false; app.redraw(); };
   const nameIt = (asset, kind, name) => { a.make = null; a.naming = { asset, kind, name, type: '', author: penName(), hide: false, busy: false, bad: '' }; a.step = 1; a.keep = false; app.redraw(); };
   const named = () => !!a.naming.name.trim() && !!a.naming.type;
   function namePage() {
     const m = a.naming;
-    return `<button class="btn small" id="accList">← 小物の一覧に戻る</button><h2>小物を一覧に追加する</h2>
+    return `<button class="btn small" id="accList">${m.save ? '← 保存の画面に戻る' : '← 小物の一覧に戻る'}</button><h2>小物を一覧に追加する</h2>
+      ${m.save ? '<p class="hint">この小物は、まだアクセサリー一覧に入っていません。名前と種類を決めると、一覧に追加して、装備にも保存します。</p>' : ''}
       <div class="made"><span class="pic" data-pic="${m.asset}"></span><p class="note">書き出しを待たずに、みんなのアクセサリー一覧に出ます。ほかの人も、この小物を使えるようになります。共有ライブラリには出ません。</p></div>
       <p class="warn" id="accErr" role="alert" ${m.bad ? '' : 'hidden'}>${esc(m.bad)}</p>
       <div class="field"><label for="accName">名前</label><input type="text" id="accName" maxlength="30" autocomplete="off" placeholder="例：赤いリボン" value="${esc(m.name)}"></div>
       <h3>種類</h3><div class="chips" role="group" aria-label="小物の種類">${TYPES.acc.map((t) => `<button class="chip" data-ntype="${t}" aria-pressed="${m.type === t}">${t}</button>`).join('')}</div>
       <div class="field"><label for="accBy">制作者（入れなくてもかまいません）</label><input type="text" id="accBy" maxlength="20" autocomplete="off" value="${esc(m.author)}" ${m.hide ? 'disabled' : ''}></div>
       <label class="tick"><input type="checkbox" id="accHide" ${m.hide ? 'checked' : ''}>公開しない</label><p class="note">チェックすると、この端末の一覧にだけ出ます。</p>
-      ${foot(named() ? TIP.ok : TIP.name, m.busy ? '追加しています…' : '一覧に追加して進む', !named() || m.busy)}`;
+      ${foot(named() ? TIP.ok : TIP.name, m.busy ? '追加しています…' : m.save ? '一覧に追加して保存する' : '一覧に追加して進む', !named() || m.busy)}`;
   }
   async function addIt() {
     const m = a.naming; if (m.busy || !named()) return; m.busy = true; m.bad = ''; app.redraw();
     try {
       if (!m.hide) penName(m.author.trim()); const { item, say } = await addStock({ ...m, name: m.name.trim(), author: m.author.trim() }); app.toast(say); if (a?.naming !== m) return;
-      a.naming = null; take({ asset: m.asset, item: { ...item, kind: m.kind, name: m.name.trim() } }); go(hosts().length ? 2 : 1);
+      a.naming = null; if (m.save) { a.draft = { ...a.draft, name: m.name.trim(), made: item.id }; return keepIt(say); }
+      take({ asset: m.asset, item: { ...item, kind: m.kind, name: m.name.trim() } }); go(hosts().length ? 2 : 1);
     } catch (e) { m.busy = false; m.bad = e.message; if (a?.naming === m) { a.keep = false; app.redraw(); } }
   }
+  function keepIt(say) { const slot = a.slot, l = merged(), name = a.draft.name; start(); app.change(() => { items()[slot].acc = l; }); app.endTool(true); app.refresh(); app.redraw(); app.viewer?.focus(slot); app.toast(say || `${slotOf(slot).name}に「${name}」を付けて保存しました`); }
   const take = ({ asset, item }) => { a.src = { asset, name: item.name, color: '', made: item.id, ...(item.kind === 'file' ? {} : { flat: true, solid: item.kind === 'solid' }) }; if (a.draft) a.draft = { ...fresh(a.src), at: a.draft.at }; };
   async function pickMade(id) {
     const x = stock().list.find((v) => v.id === id); if (!x || a.src?.made === id) return; const me = a; a.wait = id; a.sure = ''; app.redraw();
@@ -144,6 +150,7 @@ export function accessories(app) {
         ${foot(TIP.ok, 'この見た目に決める')}`;
     },
     5() {
+      if (a.naming) return namePage();
       return `<h2>${hostName()}＋${nameOf()}：保存</h2><p class="note">「保存する」を押すと、${hostName()}の装備に小物が入ります。あとから直したり、外したりできます。</p>
         <h3>公式規格（小物まで合わせた数）</h3><ul class="spec" id="accSpec"></ul><p class="note" id="accThin" hidden></p>
         ${foot(TIP.save, '保存する')}`;
@@ -167,7 +174,7 @@ export function accessories(app) {
     const t = app.panel.querySelector('#accThin'), bad = list.some((c) => !c.ok); t.hidden = !bad && !(d?.host < d?.before); t.className = bad ? 'warn' : 'note'; t.textContent = bad ? '規格を超えています。このままだと書き出せません。小物を小さくするか、位置を直してください。' : `上限に収めるため、装備の側を ${d.before.toLocaleString()} → ${d.host.toLocaleString()} ポリゴンに減らしています。`;
   }
   const merged = () => { const l = [...listOf(a.slot)]; if (!a.draft?.at) return l; if (a.edit >= 0) l[a.edit] = a.draft; else l.push(a.draft); return l; };
-  function go(n) { a.step = n; a.keep = false; if (n === 1) { app.endTool(true); app.viewer?.focus(app.state.slot); } else { if (!items()[app.state.slot]) app.state.slot = a.slot || hosts()[0].id; app.tool(); } app.refresh(); app.redraw(); }
+  function go(n) { if (a.naming?.busy) return; a.naming = null; a.step = n; a.keep = false; if (n === 1) { app.endTool(true); app.viewer?.focus(app.state.slot); } else { if (!items()[app.state.slot]) app.state.slot = a.slot || hosts()[0].id; app.tool(); } app.refresh(); app.redraw(); }
   // 立体の小物は、装備の丸みに埋まらない高さに置く。「浮かせる」を自分で動かしたら、そのあとは変えない
   async function rest() { const d = a?.draft; if (!d?.lift || !d.at) return; const slot = a.slot, z = await finish(items()[slot], slot).then((r) => restOn(r.mesh, d)).catch(() => null); if (z !== null && a?.draft === d && d.lift) d.d = [d.d[0], d.d[1], z]; }
   function pickHost(id) { const same = a.slot === id; a.slot = id; if (!same) { a.way = ''; if (a.draft) a.draft = { ...a.draft, at: null }; } app.state.slot = id; app.state.pick = 0; app.tool(true); app.refresh(); app.redraw(); }
@@ -200,7 +207,7 @@ export function accessories(app) {
       if (step) { if (Number(step) < a.step) go(Number(step)); return; }
       if (col) { a.draft.color = col; app.refresh(); return app.redraw(); }
       if (mode) { a.draft.mode = mode; app.refresh(); return app.redraw(); }
-      if (ed) { const [id, i] = ed.split('|'), x = clone(listOf(id)[i]); a = { step: 4, src: { asset: x.asset, name: x.name, color: x.color, flat: !!x.sit }, slot: id, way: 'front', draft: x, edit: Number(i), picking: false }; app.state.slot = id; app.state.pick = 0; return go(4); }
+      if (ed) { const [id, i] = ed.split('|'), x = clone(listOf(id)[i]); a = { step: 4, src: { asset: x.asset, name: x.name, color: x.color, flat: !!x.sit, made: x.made }, slot: id, way: 'front', draft: x, edit: Number(i), picking: false }; app.state.slot = id; app.state.pick = 0; return go(4); }
       if (del) { const [id, i] = del.split('|'), name = listOf(id)[i].name; start(); app.change(() => { items()[id].acc = listOf(id).filter((x, k) => k !== Number(i)); }); return app.toast(`${slotOf(id).name}から「${name}」を外しました。「元に戻す」で戻せます`); }
       const id = e.target.closest('button')?.id, made = q('amade'), list = e.target.closest('[data-atype]'), nt = q('ntype');
       if (made) return pickMade(made); if (list) { a.type = list.dataset.atype; return app.redraw(); } if (nt) { if (!a.naming.busy) { a.naming.type = nt; app.redraw(); } return; }
@@ -219,7 +226,7 @@ export function accessories(app) {
       if (id !== 'accNext') return;
       if (a.naming) return addIt();
       if (a.step < 5) { if (a.step === 2 && !app.viewer) return app.toast('3D表示が使えないため、小物を付けられません'); return go(a.step + 1); }
-      const slot = a.slot, l = merged(), name = a.src.name; start(); app.change(() => { items()[slot].acc = l; }); app.endTool(true); app.refresh(); app.redraw(); app.viewer?.focus(slot); app.toast(`${slotOf(slot).name}に「${name}」を付けて保存しました`);
+      if (unlisted()) return nameSave(); keepIt();
     },
   };
   return api;
