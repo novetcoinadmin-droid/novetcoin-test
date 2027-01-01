@@ -165,7 +165,7 @@ export async function createViewer(host, onTap, onTurn) {
       const mine = ++token;
       sex = state.sex;
       const bald = !!(state.items.head?.noHair && state.items.head.visible);
-      for (const k in bodies) { bodies[k].visible = k === sex; bodies[k].children.forEach((c) => { if (c.name.startsWith('hair')) c.visible = !bald; }); }
+      for (const k in bodies) { bodies[k].visible = k === sex; bodies[k].children.forEach((c) => { if (c.name.startsWith('hair')) c.visible = !bald; else if (c.name.startsWith('face')) c.visible = true; }); }
       await Promise.all(['body', 'leg'].map(async (id) => { fronts[id] ||= await faceDir(id); }));
       const ready = await Promise.all(Object.entries(state.items).map(async ([id, it]) => [id, it, await dressed(it, id)]));
       if (mine !== token) return; // もっと新しい更新が来ていたら、古い結果は使わない
@@ -191,6 +191,8 @@ export async function createViewer(host, onTap, onTurn) {
           const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(q), new THREE.LineBasicMaterial({ color: '#3ee8ff', depthTest: false, transparent: true })); line.renderOrder = 5; holders[id].add(line);
         }
       }
+      // 頭を装備と入れ替える：装備が実際に見えているときだけ、素体の髪と顔を引っこめる
+      if (shown.head && state.items.head?.noHead) for (const k in bodies) bodies[k].children.forEach((c) => { if (/^(hair|face)/.test(c.name)) c.visible = false; });
       // 素体の服は、替わりの服が実際に着せられたときだけ引っこめる。外す・かくす・読み込めないときは、必ず元の服に戻る
       for (const k in bodies) bodies[k].children.forEach((c) => { const id = c.name.split('_')[0]; if (id === 'body' || id === 'leg') c.visible = !shown[id]; });
       // 身体・足を作っている間は、素体をまるごと（頭・髪・白い服を一緒に）はずして、装備だけを見せる。服だけをはずすことはしない。装備が見えていないときは、素体に戻る

@@ -61,12 +61,12 @@ const dlg = $('#dlg');
 const PLAIN = '#bfc6d2'; // 共有ライブラリの形の、無地の色（真っ白だと凹凸が見えにくい）
 const makeItem = (asset, name, slot, plain = false) => ({ asset, name, plain, tint: '#ffffff', stickers: [], t: [0, 0, 0], r: [0, 0, 0], s: 1, k: [1, 1, 1], mirror: false, visible: true, ...(BASICS.has(asset) ? { shape: { base: asset, views: {}, made: '', count: 3 } } : {}), step: BASICS.has(asset) ? 1 : 2, max: BASICS.has(asset) ? 1 : 2, weapon: asset === 'sword' && slotOf(slot).weapons ? 'Sword' : slotOf(slot).weapons?.[0][0] });
 // 髪の表示・非表示は、頭の装備を編集している間だけ出す
-function drawHair() { const b = $('#hair'), it = state.slot === 'head' && state.items.head; b.hidden = !it; if (it) b.textContent = it.noHair ? '髪を表示する' : '髪をかくす'; drawHairTip(b, it); const m = $('#base'); m.hidden = !(isWear(state.slot) && item()?.visible); m.textContent = state.withBase ? '素体をはずす' : '素体を表示する'; }
+function drawHair() { const b = $('#hair'), it = state.slot === 'head' && state.items.head; b.hidden = !it || !!it.noHead; const w = $('#swapHead'); w.hidden = !it; if (it) w.textContent = it.noHead ? '元の頭に戻す' : '頭を装備と入れ替える'; if (it) b.textContent = it.noHair ? '髪を表示する' : '髪をかくす'; drawHairTip(b, it); const m = $('#base'); m.hidden = !(isWear(state.slot) && item()?.visible); m.textContent = state.withBase ? '素体をはずす' : '素体を表示する'; }
 // ガイドがオンのとき：頭の装備を付けたら、髪のボタンを点滅させて、すぐ上に案内を出す。ボタンか×を押すまで
 let hairSeen = false; try { hairSeen = !!sessionStorage.getItem('ugc-hello-hair'); } catch { /* この画面の間だけ覚える */ }
 const hairDone = (v) => { hairSeen = v; try { if (v) sessionStorage.setItem('ugc-hello-hair', '1'); else sessionStorage.removeItem('ugc-hello-hair'); } catch { /* この画面の間だけ覚える */ } };
 function drawHairTip(b, it) {
-  const t = $('#hairTip'), on = !!(it && it.visible && !it.noHair && guideOn() && !hairSeen && !acc.on); b.classList.toggle('blink', on); t.hidden = !on; if (!on) return;
+  const t = $('#hairTip'), on = !!(it && it.visible && !it.noHair && !it.noHead && guideOn() && !hairSeen && !acc.on); b.classList.toggle('blink', on); t.hidden = !on; if (!on) return;
   $('span', t).textContent = TIPS.hair; t.style.left = '0px'; const x = b.offsetLeft + b.offsetWidth / 2, left = Math.max(0, Math.min(x - t.offsetWidth / 2, t.parentElement.clientWidth - t.offsetWidth)); t.style.left = `${left}px`; t.style.bottom = `${t.parentElement.clientHeight - b.offsetTop + 16}px`; $('i', t).style.left = `${x - left}px`;
 }
 let flashing = 0; // 光らせている途中で見た目が変わったら、すぐやめる
@@ -440,7 +440,7 @@ panel.addEventListener('click', async (e) => {
   if (c) return change(() => { state.items[state.slot].tint = c.dataset.c; });
   if (act === 'mirror') { change(() => { const it = state.items[state.slot]; it.mirror = !it.mirror; }); if (item().dodge) redodge(item().dodge.gap); }
   if (act === 'flip') { const d = item().dodge; if (d) undodge(item()); await replace((it) => { it.flip = !it.flip; }); if (d) redodge(d.gap); }
-  if (act === 'reset') { if (item().dodge) { remember(); undodge(item()); } if (item().flip) await replace((it) => { it.flip = false; }); change(() => { const it = state.items[state.slot]; Object.assign(it, { ...makeItem(it.asset, it.name, state.slot, it.plain), visible: it.visible, weapon: it.weapon, mold: it.mold, noHair: it.noHair, shape: it.shape, tint: it.tint, look: it.look, stickers: it.stickers, step: it.step, max: it.max, flip: false }); }); }
+  if (act === 'reset') { if (item().dodge) { remember(); undodge(item()); } if (item().flip) await replace((it) => { it.flip = false; }); change(() => { const it = state.items[state.slot]; Object.assign(it, { ...makeItem(it.asset, it.name, state.slot, it.plain), visible: it.visible, weapon: it.weapon, mold: it.mold, noHair: it.noHair, noHead: it.noHead, shape: it.shape, tint: it.tint, look: it.look, stickers: it.stickers, step: it.step, max: it.max, flip: false }); }); }
   if (act === 'del') { change(() => { delete state.items[state.slot]; }); toast('外しました。「元に戻す」で戻せます'); }
 });
 
@@ -1031,7 +1031,7 @@ async function finishAll(ids, hide) {
     ${safe ? '<div class="links"><button class="btn" id="toFolder">自分のボックスに保存する</button></div>' : ''}${ids.some((id) => own[id]) ? betterNote(false) : ''}
     <h3>元素メーカーで確認する</h3>
     <ol class="how"><li>下のボタンで、公式のモデルプレビューを開く</li><li>「FBXファイル選択」で、FBXを選ぶ</li><li>「テクスチャ選択」で、同じ名前の画像を選ぶ</li>
-      <li>装備の場所を選ぶ<br>${ids.map((id) => `<span class="note">${slotOf(id).name} → Equip Slot：<b>${slotOf(id).equip}</b>${weapon(id) ? `、Weapon Type：<b>${weapon(id)[0]}</b>` : ''}${id === 'head' ? `、「Display Option」→「髪を描画しない（Head）」を<b>${state.items.head.noHair ? 'オン' : 'オフ'}</b>` : ''}</span>`).join('<br>')}</li>
+      <li>装備の場所を選ぶ<br>${ids.map((id) => `<span class="note">${slotOf(id).name} → Equip Slot：<b>${slotOf(id).equip}</b>${weapon(id) ? `、Weapon Type：<b>${weapon(id)[0]}</b>` : ''}${id === 'head' ? `、「Display Option」→「髪を描画しない（Head）」を<b>${state.items.head.noHair || state.items.head.noHead ? 'オン' : 'オフ'}</b>` : ''}</span>`).join('<br>')}</li>
       <li>問題がなければ、公式の画面でzipファイルを作って申請する</li></ol>`, `${safe ? '<button class="btn" id="again">この装備を続けて直す</button><button class="btn" data-close>次の装備を作る</button>' : '<button class="btn" data-close>編集に戻る</button>'}<a class="btn main" href="${MAKER_URL}" target="_blank" rel="noopener">元素メーカーを開く</a>`);
   if (kept.length && !hide) publishAll(kept);
   if (safe) { $('#toFolder').onclick = () => keep.open('folder', mine); done = mine; $('#again').onclick = () => { done = null; dlg.close(); }; $('#toLib').onclick = () => { clearDone(); dlg.close(); }; }
@@ -1061,6 +1061,7 @@ drawGuide();
 $('#home').onclick = () => viewer?.home();
 $('#base').onclick = () => { state.withBase = !state.withBase; refresh(); }; // 身体・足だけ。見え方だけで、書き出しは変わらない
 $('#hairTip button').onclick = () => { hairDone(true); drawHair(); }; addEventListener('resize', drawHair);
+$('#swapHead').onclick = () => { hairDone(true); if (state.items.head) change(() => { state.items.head.noHead = !state.items.head.noHead; }); }; // 素体の髪と顔を出さず、装備だけにする
 $('#hair').onclick = () => { hairDone(true); if (state.items.head) change(() => { state.items.head.noHair = !state.items.head.noHair; }); };
 $('#undo').onclick = () => { if (!undo.length) return; acc.close(); if (tool?.type === 'acc') endTool(); const { sex, slot } = state; choosing = picking = false; dropPaint(); state = { ...JSON.parse(undo.pop()), sex }; if (tool && (tool.type === 'lay' || state.slot !== slot || (tool.type !== 'box' && tool.type !== 'mold' && !item()?.stickers?.[state.pick]) || !item() || (tool.type === 'mold' && !canMold(item())))) endTool(); refresh(); drawSlots(); drawPanel(); };
 
