@@ -859,7 +859,7 @@ const open = {
       <p class="warn" id="cBad" role="alert" ${problem ? '' : 'hidden'}></p>
       ${c ? `<div class="crow"><b>並び方</b><span class="seg" role="group" aria-label="並び方">${LAYOUTS.map(([k, n]) => `<button data-clay="${k}" aria-pressed="${c.layout === k}">${n}</button>`).join('')}</span></div>
       <p class="warn" id="cWarn" role="status" hidden></p>
-      <div class="cuts">${c.names.map((n, i) => `<figure><div data-cshow="${i}"></div><figcaption><select data-cname="${i}" aria-label="${i + 1}枚目の向き">${SIDES.map((x) => `<option ${x === n ? 'selected' : ''}>${x}</option>`).join('')}</select><button class="btn small" data-csave="${i}">保存する</button></figcaption></figure>`).join('')}</div>
+      <div class="cuts">${c.names.map((n, i) => `<figure><div data-cshow="${i}"></div><figcaption><select data-cname="${i}" aria-label="${i + 1}枚目の向き">${SIDES.map((x) => `<option value="${x}" ${x === n ? 'selected' : ''}>${x}</option>`).join('')}</select><button class="btn small" data-csave="${i}">保存する</button></figcaption></figure>`).join('')}</div>
       <p class="note">左側面は「前が右を向いた絵」、右側面は「前が左を向いた絵」です。違うときは、名前を選び直してください。</p>
       <details class="more" ${c.open ? 'open' : ''}><summary>切る位置を直す</summary>${CUTS[c.layout].map((n, i) => `<label class="row cutrow"><span>${n}</span><input type="range" data-cut="${i}" data-f="100" data-u="%" min="0.05" max="0.95" step="0.002" value="${c.cuts[i]}"></label>`).join('')}<button class="btn small" id="cAuto">自動の位置に戻す</button></details>` : '<p class="note">AIが描いた、4つの向きが1枚に入った絵を選びます。切れ目は自動で見つけます。画像は、この端末の中だけで使います。</p>'}`,
     `<button class="btn" id="cBack">3Dを作れるサイトへ</button>${c && pc ? '<button class="btn main" id="cAll">4枚とも保存する</button>' : ''}`);
@@ -874,7 +874,7 @@ const open = {
       $('canvas', $('#cPic'))?.remove(); $('#cPic').append(v); made.pics.forEach((p, i) => $(`[data-cshow="${i}"]`, dlg).replaceChildren(p));
       const same = new Set(c.names).size < 4, w = $('#cWarn'); w.textContent = made.empty ? '絵が入っていない所があります。並び方か、切る位置を直してください。' : made.touch ? '切れ目が絵にかかっています。下の「切る位置を直す」で動かしてください。絵どうしが重なっているときは、AIに描き直してもらってください。' : same ? '同じ向きが2つあります。名前を選び直してください。' : ''; w.hidden = !w.textContent; if ($('#cAll')) $('#cAll').disabled = same || made.empty;
     }; paint();
-    const store = (i) => new Promise((ok) => made.pics[i].toBlob((b) => { save(b, `四面図_${s.name}_${c.names[i]}.png`); ok(); }, 'image/png'));
+    const store = (i) => new Promise((ok) => made.pics[i].toBlob((b) => { save(b, window.UGCLang.t(`四面図_${s.name}_${c.names[i]}.png`)); ok(); }, 'image/png'));
     for (const el of $$('[data-cut]', dlg)) el.oninput = () => { c.cuts[el.dataset.cut] = +el.value; c.open = true; paint(); };
     for (const el of $$('[data-cname]', dlg)) el.onchange = () => { const i = +el.dataset.cname, j = c.names.indexOf(el.value); if (j >= 0) c.names[j] = c.names[i]; c.names[i] = el.value; redraw(); }; // 選んだ名前を持っていた絵とは、入れ替える
     for (const el of $$('[data-csave]', dlg)) el.onclick = () => store(+el.dataset.csave);
@@ -907,7 +907,7 @@ const open = {
     body.onclick = (e) => {
       const m = e.target.closest('[data-gmode]'), d = e.target.closest('[data-gdel]'), v = e.target.closest('[data-gsave]');
       if (m) { g.mode = m.dataset.gmode; redraw(); } if (d) { if (d.dataset.gdel === 'one') g.one = null; else delete g.pics[d.dataset.gdel]; redraw(); }
-      if (v) out[v.dataset.gsave].toBlob((b) => save(b, v.dataset.gsave === 'model' ? `体型の見本_${s.name}.png` : `参考の絵_${s.name}.png`), 'image/png');
+      if (v) out[v.dataset.gsave].toBlob((b) => save(b, window.UGCLang.t(v.dataset.gsave === 'model' ? `体型の見本_${s.name}.png` : `参考の絵_${s.name}.png`)), 'image/png');
     };
     $('#toSplit').onclick = () => { body.onchange = body.onclick = null; open.split(); };
     $('#gBack').onclick = () => { body.onchange = body.onclick = null; open.service(); }; copyButton($('.gask', dlg), $('#askCopy'));
@@ -989,7 +989,7 @@ async function exportDialog() {
   const sync = () => { const n = free.filter((b) => b.checked).length; all.checked = n > 0 && n === free.length; all.indeterminate = n > 0 && n < free.length; all.disabled = !free.length; $('#go').disabled = !n; $('#setBox').hidden = n < 2; };
   all.onchange = () => { free.forEach((b) => { b.checked = all.checked; }); sync(); };
   boxes.forEach((b) => { b.onchange = sync; }); sync();
-  $('#setName').value = setName; $('#pen').value = penName(); $('#hide').onchange = (e) => { $('#pen').disabled = e.target.checked; };
+  $('#setName').value = window.UGCLang.word(setName); $('#pen').value = penName(); $('#hide').onchange = (e) => { $('#pen').disabled = e.target.checked; };
   $('#go').onclick = () => { setName = cleanText($('#setName').value).trim().slice(0, 30); penName($('#pen').value.trim()); finishAll(free.filter((b) => b.checked).map((b) => b.dataset.x), $('#hide').checked); };
 }
 const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); };
@@ -1035,7 +1035,7 @@ async function useSet(x, parts) {
 const keepLast = (ids) => putDraft({ id: 'last', name: `前回書き出したもの：${ids.map((id) => state.items[id].name).join('・')}`, at: Date.now(), items: JSON.parse(JSON.stringify(state.items)), sex: state.sex, slot: ids[0], shot: viewer?.shot() || '' }).then(() => true, () => false);
 // 画像AIへのお願い文を小窓で見せて、コピーしてもらう
 function askDialog({ id, name, ask }) {
-  show(`「${name}」の絵を、AIに描いてもらう`, `<ol class="how"><li>下の「文をコピーする」を押す</li><li>GPTやGemini、MuseAIなどを開き、<b>${id === 'front' ? '元にする絵や写真' : '正面の絵'}を添付</b>する</li><li>コピーした文を貼り付けて送る</li><li>できた絵を保存して、「${name}」の枠に入れる</li></ol><textarea class="askbox" readonly aria-label="AIへのお願い文">${ask}</textarea>`, '<button class="btn" data-close>閉じる</button><button class="btn main" id="askCopy">文をコピーする</button>');
+  show(`「${name}」の絵を、AIに描いてもらう`, `<ol class="how"><li>下の「文をコピーする」を押す</li><li>GPTやGemini、MuseAIなどを開き、<b>${id === 'front' ? '元にする絵や写真' : '正面の絵'}を添付</b>する</li><li>コピーした文を貼り付けて送る</li><li>できた絵を保存して、「${name}」の枠に入れる</li></ol><textarea class="askbox" readonly aria-label="AIへのお願い文">${window.UGCLang.lines(ask)}</textarea>`, '<button class="btn" data-close>閉じる</button><button class="btn main" id="askCopy">文をコピーする</button>');
   copyButton($('.askbox', dlg), $('#askCopy'));
 }
 function copyButton(box, b) {
@@ -1061,7 +1061,7 @@ async function finishAll(ids, hide) {
   const saveButtons = (id) => (device() === 'pc' ? `<button class="btn small" data-save="${id}">保存する</button>` : `<span class="two"><button class="btn small" data-save="${id}" data-one="0">FBXを保存</button><button class="btn small" data-save="${id}" data-one="1">画像を保存</button></span>`);
   show('書き出しました', `<ul class="files">${ids.map((id) => `<li><span><b>${slotOf(id).name}</b>　${fileBase(id)}.fbx ／ ${fileBase(id)}_512.png</span>${own[id] ? saveButtons(id) : '<span class="note">見本の形なので、保存はできません</span>'}</li>`).join('')}</ul>
     ${ids.some((id) => own[id]) ? savePlace() : ''}
-    ${kept.length ? `<div class="shared"><div>${set ? `<img class="whole" alt="全部を付けた画像" src="${set.thumb}">` : ''}${kept.map((x) => `<img alt="保存した装備" src="${x.thumb}">`).join('')}</div><span><b id="pubTitle">${hide ? '公開していません' : '共有ライブラリに公開しています…'}</b><small id="pubNote">${hide ? '形は、この端末の中にだけ残しました。' : ''}</small>${set ? '<span class="tags"><i>セット</i></span><b id="setTitle"></b>' : ''}${kept.map((x) => `<label class="tagset"><i>${slotOf(x.slot).name}</i>種類 <select data-tag="${x.id}">${TYPES[x.slot].map((t) => `<option ${t === typeOf(x) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join('')}<a class="btn small" id="toLib" href="library.html" ${hide ? '' : 'hidden'}>共有ライブラリを見る</a></span></div>` : ''}${failed ? `<p class="warn">${failed}</p>` : ''}
+    ${kept.length ? `<div class="shared"><div>${set ? `<img class="whole" alt="全部を付けた画像" src="${set.thumb}">` : ''}${kept.map((x) => `<img alt="保存した装備" src="${x.thumb}">`).join('')}</div><span><b id="pubTitle">${hide ? '公開していません' : '共有ライブラリに公開しています…'}</b><small id="pubNote">${hide ? '形は、この端末の中にだけ残しました。' : ''}</small>${set ? '<span class="tags"><i>セット</i></span><b id="setTitle"></b>' : ''}${kept.map((x) => `<label class="tagset"><i>${slotOf(x.slot).name}</i>種類 <select data-tag="${x.id}">${TYPES[x.slot].map((t) => `<option value="${t}" ${t === typeOf(x) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`).join('')}<a class="btn small" id="toLib" href="library.html" ${hide ? '' : 'hidden'}>共有ライブラリを見る</a></span></div>` : ''}${failed ? `<p class="warn">${failed}</p>` : ''}
     ${safe ? '<div class="links"><button class="btn" id="toFolder">自分のボックスに保存する</button></div>' : ''}${ids.some((id) => own[id]) ? betterNote(false) : ''}
     <h3>元素メーカーで確認する</h3>
     <ol class="how"><li>下のボタンで、公式のモデルプレビューを開く</li><li>「FBXファイル選択」で、FBXを選ぶ</li><li>「テクスチャ選択」で、同じ名前の画像を選ぶ</li>

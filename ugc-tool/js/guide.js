@@ -28,7 +28,7 @@ const KIND = {
 export const canGuide = (slot) => slot in KIND;
 const LAYOUT = [['正面', ([x, y, z]) => [x, y, z]], ['背面', ([x, y, z]) => [-x, y, -z]], ['左側面', ([x, y, z]) => [z, y, -x]], ['右側面', ([x, y, z]) => [-z, y, x]]]; // [画面の横, 高さ, 手前]
 const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = 'high'; x.textAlign = 'center'; x.textBaseline = 'middle'; return [c, x]; };
-const label = (x, text, cx, cy) => { x.fillStyle = '#333'; x.font = 'bold 26px sans-serif'; x.fillText(text, cx, cy); };
+const label = (x, text, cx, cy) => { x.fillStyle = '#333'; x.font = 'bold 26px sans-serif'; x.fillText(window.UGCLang.t(text), cx, cy); };
 
 export function modelSheet(slot) {
   const { half, y: [y0, y1], on, down } = KIND[slot], W = 768, BAND = 46, k = W / (2 * half), H = Math.round((y1 - y0) * k), [c, x] = sheet(W * 2, (H + BAND) * 2);
@@ -62,7 +62,7 @@ export async function openPicture(file, white = false) { // white：透明な所
 export function promptFor(slot, { mode, pics, name }) {
   const K = KIND[slot], has = PARTS.filter(([id]) => pics[id]).map(([, n]) => n), none = PARTS.filter(([id]) => !pics[id]).map(([, n]) => n), item = name ? `「${name}」（${K.what}）` : K.what;
   const first = mode === 'one' ? 'デザインの三面図です。細部の拡大図・色見本・文字が入っている場合は、デザインを知るための参考にだけ使ってください' : `デザインの絵です（${has.join('・')}）。${none.length ? `${none.join('と')}の絵はないので、ある絵とつながるように補ってください` : '3つとも同じ装備です'}`;
-  return `画像を2枚添付します。
+  return window.UGCLang.lines(`画像を2枚添付します。
 1枚目：${first}。
 2枚目：着せる体の見本です。頭が大きく手足が短い、ゲームのキャラクターの体型です。オレンジ色の所が、装備の付く場所です。
 
@@ -88,5 +88,5 @@ export function promptFor(slot, { mode, pics, name }) {
 ・${K.only}。見本のマネキンやオレンジ色も描かない${K.must ? `\n・${K.must}` : ''}${K.pose ? `\n・${K.pose}` : ''}
 ・遠近感をつけず、真正面・真横・真後ろからまっすぐ見た図にする
 ・背景は白一色。影・文字・線・枠は入れない
-・どの絵も切れずに全体を入れ、となりの絵と重ねない`;
+・どの絵も切れずに全体を入れ、となりの絵と重ねない`);
 }

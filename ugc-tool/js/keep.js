@@ -32,7 +32,7 @@ export function keeper(host) {
     const my = ++turn; if (tab === 'folder' && login()) frame('<p role="status">読み込んでいます…</p>'); // 返事を待つ間も、画面はすぐ出す
     const wait = tab === 'folder' && login() && $('.tabs', host.dlg), body = await { draft, folder: files, file }[tab](); if (my !== turn || (wait && (!host.dlg.open || !wait.isConnected))) return;
     frame(body.html);
-    if ($('#dName')) $('#dName').value = name ?? body.name ?? Object.values(host.state.items)[0].name.slice(0, 30);
+    if ($('#dName')) $('#dName').value = name ?? body.name ?? window.UGCLang.word(Object.values(host.state.items)[0].name).slice(0, 30);
     body.wire();
   }
   const sure = (b) => { if (b.dataset.sure) return true; b.dataset.sure = '1'; b.textContent = '本当に消す'; return false; };
