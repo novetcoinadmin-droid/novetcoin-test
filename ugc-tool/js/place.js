@@ -38,6 +38,9 @@ export function placeMesh(raw, slot, weapon, flip) {
     if (flip) spin([neg(E[0]), neg(E[1]), E[2]], E);
     const s = fit(7.5 / Math.max(b.size[0], b.size[1]), b.size), face = [0.47, 0.883, 0], up = [0, 0, -1];
     move(s, b.mid.map((x) => -x * s)); spin(E, [cross(up, face), up, face]); move(1, [1.1, 0.95, 0]);
+  } else if (weapon === 'Bag') { // 手さげ：体の向き（+Y が上、+Z が前、+X が左手の外側）で置く。手の向きへは、仕上げ（bakeMesh）で直す
+    if (ridge(pos, b)) { spin(E, [[0, 0, -1], [0, 1, 0], [1, 0, 0]]); } if (flip) spin(E, [[-1, 0, 0], [0, 1, 0], [0, 0, -1]]); b = bounds(pos); // 持ち手の棒を前後に向ける＝広い面が外を向く
+    const g = handle(pos, raw.index, b), s = fit(Math.min(3.4 / b.size[1], 4.2 / Math.max(b.size[0], b.size[2])), b.size); move(s, g.map((x) => -x * s));
   } else if (weapon === 'Glove') {
     const side = slot === 'rhand' ? -1 : 1, out = [side * (flip ? -1 : 1), 0, 0];
     const up = a0 === 1 ? E[2] : E[1], from = [E[a0], up, cross(E[a0], up)];
@@ -52,6 +55,18 @@ export function placeMesh(raw, slot, weapon, flip) {
     move(s, b.mid.map((m, k) => at[k] + add[k] - m * s));
   }
   return { positions: pos, normals: nor, index: Array.from(raw.index), uvs: Array.from(raw.uvs) };
+}
+
+// いちばん上の部分（持ち手）が、左右に長いか
+const crest = (pos, b) => { const t = [[], []], y = b.hi[1] - b.size[1] * 0.04; for (let i = 0; i < pos.length; i += 3) if (pos[i + 1] >= y) { t[0].push(pos[i]); t[1].push(pos[i + 2]); } return t.map((a) => a.reduce(([l, h], x) => [Math.min(l, x), Math.max(h, x)], [Infinity, -Infinity])); };
+function ridge(pos, b) { const [x, z] = crest(pos, b).map(([l, h]) => h - l); return x >= z * 0.95; }
+// にぎる点：持ち手の棒の中心。持ち手が無ければ、いちばん上の面
+function handle(pos, index, b) {
+  const [cx, cz] = crest(pos, b).map(([l, h]) => (l + h) / 2), H = b.size[1], x = cx + H * 1.3e-3, z = cz + H * 0.7e-3, hit = [];
+  for (let i = 0; i < index.length; i += 3) { const [a, c, d] = [0, 1, 2].map((k) => index[i + k] * 3), det = (pos[c] - pos[a]) * (pos[d + 2] - pos[a + 2]) - (pos[d] - pos[a]) * (pos[c + 2] - pos[a + 2]); if (Math.abs(det) < 1e-12) continue;
+    const u = ((x - pos[a]) * (pos[d + 2] - pos[a + 2]) - (pos[d] - pos[a]) * (z - pos[a + 2])) / det, v = ((pos[c] - pos[a]) * (z - pos[a + 2]) - (x - pos[a]) * (pos[c + 2] - pos[a + 2])) / det; if (u >= 0 && v >= 0 && u + v <= 1) hit.push(pos[a + 1] + u * (pos[c + 1] - pos[a + 1]) + v * (pos[d + 1] - pos[a + 1])); }
+  const y = hit.sort((p, q) => q - p).filter((v, i) => !i || hit[i - 1] - v > H * 2e-3), bar = y.length > 1 && y[0] - y[1] < H * 0.15;
+  return [cx, bar ? (y[0] + y[1]) / 2 : y.length ? y[0] : b.hi[1] - H * 0.02, cz];
 }
 
 function widest(pos, b) {

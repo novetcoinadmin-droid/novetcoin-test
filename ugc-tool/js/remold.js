@@ -16,6 +16,7 @@ const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); },
 function axesOf({ slot, weapon, turned }) {
   if (slot === 'rhand' || slot === 'lhand') {
     if (weapon === 'Shield') { const f = unit([0.47, 0.883, 0]), u = [0, 0, -1]; return [f, u, [-(u[1] * f[2] - u[2] * f[1]), -(u[2] * f[0] - u[0] * f[2]), -(u[0] * f[1] - u[1] * f[0])]]; }
+    if (weapon === 'Bag') return [[0.96926, -0.10203, -0.22387], [-0.16764, 0.39212, -0.90451], [0.18007, 0.91424, 0.36296]].map((v, i) => (turned && i !== 1 ? neg(v) : v));
     if (weapon === 'Glove') return [Z, Y, neg(X)]; const c = Math.SQRT1_2, a = weapon === 'Gun' ? [X, [0, c, c], [0, -c, c]] : [X, Y, Z]; return turned ? [neg(a[0]), a[1], neg(a[2])] : a;
   }
   return slot === 'back' ? [neg(Z), Y, X] : [Z, Y, neg(X)];

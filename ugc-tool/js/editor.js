@@ -2,7 +2,7 @@
 import { startRain } from './rain.js';
 import { SIDES, LAYOUTS, CUTS, inkOf, guessLayout, findCuts, cutSheet } from './split.js';
 import { canGuide, modelSheet, joinSheet, openPicture, promptFor, PARTS } from './guide.js';
-import { SLOTS, slotOf, SET, slotName, TEMPLATES, SORTS, TYPES, typeOf, tally, SERVICES, MAKER_URL } from './data.js';
+import { SLOTS, slotOf, SET, slotName, TEMPLATES, SORTS, TYPES, typeOf, tally, SERVICES, MAKER_URL, BAG, isBag, heldAs, hold } from './data.js';
 import { icon, eye, wayIcon } from './icons.js';
 import { startNudge } from './nudge.js';
 import { assetOf, addFile, addMade, bakeMesh, unbakeDir, bodyAxes, stretched, canFlip, loadAsset, setLive, addSkin, addShared } from './assets.js';
@@ -68,7 +68,7 @@ const likeOf = ({ slot, weapon, kind, type }) => (slotOf(slot).weapons ? (BASICS
 const fromShared = (asset, x) => { const it = Object.assign(makeItem(asset, x.name, x.slot, true), { weapon: x.weapon || undefined, kind: x.kind || '', type: typeOf(x), tint: PLAIN, step: 1, max: 1 }); return withShape(it, x.slot); };
 // 用意してある色つきの形（剣・盾・帽子など）と、前に読み込んで続きを開いた共有の形にも、画像を入れる画面を付ける
 const COLORED = { sword: 'bsword', katana: 'bsword', staff: 'bstaff', shield: 'bshield', wagasa: 'bstaff', hat: 'bhat', pauldron: 'bcape', wings: 'bwing' };
-function withShape(it, slot) { if (it && !it.shape && !it.fit) { const base = COLORED[it.asset] || (it.plain && /^m\d/.test(it.asset) && likeOf({ slot, weapon: it.weapon, kind: it.kind, type: it.type })); if (base) it.shape = { own: it.asset, base, ...(it.asset === 'pauldron' || it.type === '肩当て' ? { noun: '肩当て' } : {}), views: {}, made: '', count: 3 }; } return it; }
+function withShape(it, slot) { if (it && !it.shape && !it.fit) { const base = COLORED[it.asset] || (it.plain && /^m\d/.test(it.asset) && likeOf({ slot, weapon: it.weapon, kind: it.kind, type: it.type })); if (base) it.shape = { own: it.asset, base, ...(it.asset === 'pauldron' || it.type === '肩当て' ? { noun: '肩当て' } : isBag(it) ? { noun: BAG } : {}), views: {}, made: '', count: 3 }; } return it; }
 const nounIn = (sh) => sh.noun || nounOf(sh.base), sayIn = (t, sh) => (sh?.noun ? speak(t, sh.base).replaceAll('布だけ', `${sh.noun}だけ`).replaceAll(nounOf(sh.base), sh.noun) : speak(t, sh?.base));
 // 髪の表示・非表示は、頭の装備を編集している間だけ出す
 function drawHair() { $('#reset').disabled = !Object.keys(state.items).length; const b = $('#hair'), it = state.slot === 'head' && state.items.head; b.hidden = !it || !!it.noHead; const w = $('#swapHead'); w.hidden = !it; if (it) w.textContent = it.noHead ? '元の頭に戻す' : '頭を装備と入れ替える'; if (it) b.textContent = it.noHair ? '髪を表示する' : '髪をかくす'; drawHairTip(b, it); const m = $('#base'); m.hidden = !(isWear(state.slot) && item()?.visible); m.textContent = state.withBase ? '素体をはずす' : '素体を表示する'; }
@@ -122,7 +122,7 @@ const TURN = [['縦に回す', 0], ['横に回す', 1], ['かたむける', 2]];
 const fmt = { t: (v) => (v > 0 ? '+' : '') + Number(v).toFixed(2), r: (v) => `${v}°`, s: (v) => `${Math.round(v * 100)}%`, k: (v) => `${Math.round(v * 100)}%` };
 // 3方向の大きさ。[名前, 装備の軸]
 const HELD = { Shield: [['横幅', 0], ['高さ', 1], ['厚み', 2]], Glove: [['長さ', 0], ['高さ', 1], ['幅', 2]] };
-const sizesOf = (it) => { if (it.weapon) return HELD[it.weapon] || [['長さ', 1], ['幅', 2], ['厚み', 0]]; const a = bodyAxes(it); return [['横幅', a[0]], ['高さ', a[1]], ['奥行き', a[2]]]; };
+const sizesOf = (it) => { if (it.weapon && !isBag(it)) return HELD[it.weapon] || [['長さ', 1], ['幅', 2], ['厚み', 0]]; const a = bodyAxes(it); return [['横幅', a[0]], ['高さ', a[1]], ['奥行き', a[2]]]; };
 const middle = (mesh) => { const lo = [Infinity, Infinity, Infinity], hi = lo.map((v) => -v); mesh.positions.forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); }); return lo.map((v, k) => Number(((v + hi[k]) / 2).toFixed(3))); };
 const baseOf = (mesh, it) => { if (!it.weapon) return { c: middle(mesh), tilt: false }; const P = mesh.positions, wide = (y, z) => { let a = Infinity, b = -Infinity; for (let i = 0; i < P.length; i += 3) { const v = P[i + 1] * y + P[i + 2] * z; a = Math.min(a, v); b = Math.max(b, v); } return b - a; }; return { c: [0, 0, 0], tilt: it.weapon === 'Gun' && wide(Math.SQRT1_2, Math.SQRT1_2) > wide(1, 0) }; };
 let pivot = null; // のばす中心。「装備する」の画面を出したときに調べておく
@@ -152,7 +152,7 @@ function drawPanel() {
   if (it.dodge && it.dodge.v !== DODGE_VERSION) redodge(it.dodge.gap).catch(() => { it.dodge.v = DODGE_VERSION; toast('もとの3Dファイルが端末に残っていないため、よけた形を直せません。手順1で読み込み直してください'); }); // 前の作り方でよけた形は、作り直す
   const range = (label, key, i, min, max, step) => { const v = i === null ? it[key] : it[key][i]; return `<label class="row"><span>${label}</span><input type="range" data-k="${key}" data-i="${i ?? ''}" min="${min}" max="${max}" step="${step}" value="${v}"><output>${fmt[key](v)}</output></label>`; };
   const bends = s.wear ? `<h3>動かして見る</h3><span class="seg wide" role="group" aria-label="体の姿">${POSES[s.id].map(([k, n]) => `<button data-bend="${k}" aria-pressed="${posing === k}">${n}</button>`).join('')}</span>` : '';
-  const shape = it.fit ? `${s.id === 'leg' && it.fit.hand?.keep ? '<div id="solidTip"></div>' : ''}${bends}${fitPanel(it, s)}` : it.tune ? `${bends}${tunePanel(it, s)}` : s.wear ? `${bends}<p class="note">素体の${s.id === 'body' ? '上の服' : '下の服'}と入れ替わっています。体と一緒に動くように、大きさと位置は決まっています。</p><div class="acts"><button class="btn small" data-act="del">この服をやめて、元の白い服に戻す</button></div>` : `${s.weapons ? `<label class="row" style="grid-template-columns:5.4em 1fr"><span>武器の種類</span><select id="weapon">${s.weapons.map(([v, n]) => `<option value="${v}" ${it.weapon === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
+  const shape = it.fit ? `${s.id === 'leg' && it.fit.hand?.keep ? '<div id="solidTip"></div>' : ''}${bends}${fitPanel(it, s)}` : it.tune ? `${bends}${tunePanel(it, s)}` : s.wear ? `${bends}<p class="note">素体の${s.id === 'body' ? '上の服' : '下の服'}と入れ替わっています。体と一緒に動くように、大きさと位置は決まっています。</p><div class="acts"><button class="btn small" data-act="del">この服をやめて、元の白い服に戻す</button></div>` : `${s.weapons ? `<label class="row" style="grid-template-columns:5.4em 1fr"><span>武器の種類</span><select id="weapon">${[...s.weapons, ...(s.more || [])].map(([v, n]) => `<option value="${v}" ${heldAs(it) === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>${isBag(it) ? '<p class="note">持ち手をにぎって、下にさげます。元素メーカーでは「Shield（盾）」で登録します。</p>' : ''}` : ''}
     ${canDodge(s.id) ? `<h3>腕をよける</h3>${it.dodge ? `<label class="row"><span>下げる深さ</span><input type="range" data-dodge min="0" max="2" step="0.05" value="${it.dodge.gap}"><output>${it.dodge.gap.toFixed(2)}</output></label><button class="btn small" id="undodge">よけるのをやめる</button>` : '<button class="btn lasso" id="dodge">腕の後ろによける</button><p class="note">二の腕から拳までにかぶる所を、腕の後ろへ下げます。肩とえりは、そのまま残ります。</p>'}` : ''}
     <h3>大きさ</h3>${range('全体', 's', null, 0.3, 2.5, 0.01)}${sizesOf(it).map(([n, i]) => range(n, 'k', i, 0.3, 3, 0.01)).join('')}
     <h3>位置</h3>${MOVE.map(([n, i]) => range(n, 't', i, -15, 15, 0.05)).join('')}
@@ -318,7 +318,7 @@ panel.addEventListener('change', (e) => {
   if (e.target.dataset.m) { dragging = false; return repaint(true); }
   if (e.target.dataset.fit) { dragging = false; drawSolid(); return refit(); }
   if (e.target.dataset.tune) { dragging = false; return retune(); }
-  if (e.target.dataset.view) return pickView(e.target.dataset.view, e.target.files[0]); dragging = false; if ((e.target.dataset.k || 'dodge' in e.target.dataset) && item()?.dodge) redodge('dodge' in e.target.dataset ? Number(e.target.value) : item().dodge.gap); if (e.target.dataset.k === 'r') { const now = $$('[data-k=k]', panel).map((x) => Number(x.dataset.i)); if (sizesOf(item()).some(([, i], n) => i !== now[n])) { const y = panel.scrollTop; drawPanel(); panel.scrollTop = y; } } if (e.target.id === 'weapon') replace((it) => { it.weapon = e.target.value; delete it.type; }); });
+  if (e.target.dataset.view) return pickView(e.target.dataset.view, e.target.files[0]); dragging = false; if ((e.target.dataset.k || 'dodge' in e.target.dataset) && item()?.dodge) redodge('dodge' in e.target.dataset ? Number(e.target.value) : item().dodge.gap); if (e.target.dataset.k === 'r') { const now = $$('[data-k=k]', panel).map((x) => Number(x.dataset.i)); if (sizesOf(item()).some(([, i], n) => i !== now[n])) { const y = panel.scrollTop; drawPanel(); panel.scrollTop = y; } } if (e.target.id === 'weapon') replace((it) => hold(it, e.target.value)); });
 // ---- 腕の後ろによける（肩・背中だけ）。it.dodge = { from: もとの形, gap: 下げる深さ } ----
 const canDodge = (id) => id === 'shoulder' || id === 'back';
 const undodge = (it) => { if (it.dodge) { it.asset = it.dodge.from; delete it.dodge; } };
@@ -510,7 +510,7 @@ async function askForm(r, it, slot, key, worker, marks) { // 身体と足：「�
 }
 // 武器・盾・帽子・肩・背中：「これでOK」で装着する
 async function askGear(r, it, slot, key, worker, marks) {
-  return openCheck({ $, dlg, show, worker, marks, goal: await goalPic(it, 1024), names: viewName(r.swap), from: slot === 'back' ? [0.35, 0.25, -1] : isHandShape(it.shape.base) ? [1, 0.12, 0.35] : it.shape.own && it.weapon === 'Shield' ? [0.47, 0.88, -0.2] : undefined, head: `${r.apart ? FAR() : ''}${r.notes?.length ? `<p class="note">${r.notes.join('<br>')}</p>` : ''}`, rate: (rate, n) => rateBox(rate, n ? null : r.fix), no: () => toast('画像を直すか、別の形を選んで、もう一度作れます'), yes: async (d) => {
+  return openCheck({ $, dlg, show, worker, marks, goal: await goalPic(it, 1024), names: viewName(r.swap), from: slot === 'back' ? [0.35, 0.25, -1] : isHandShape(it.shape.base) ? [1, 0.12, 0.35] : it.shape.own && it.weapon === 'Shield' && !isBag(it) ? [0.47, 0.88, -0.2] : isBag(it) ? [0.97, -0.1, -0.22] : undefined, head: `${r.apart ? FAR() : ''}${r.notes?.length ? `<p class="note">${r.notes.join('<br>')}</p>` : ''}`, rate: (rate, n) => rateBox(rate, n ? null : r.fix), no: () => toast('画像を直すか、別の形を選んで、もう一度作れます'), yes: async (d) => {
     dlg.close(); const id = await (GEAR.has(it.shape.base) && !it.shape.own ? addFile : addMade)(d); // 盾と帽子は、読み込んだ3Dファイルと同じように部位へ置く
     if (state.items[slot] !== it) return; // 途中で外したり、別の形にしたとき
     change(() => { it.asset = id; colored(it); it.stickers = []; delete it.dodge; if (r.cut === 'face') it.noHair ??= true; it.shape = { ...it.shape, made: key, kept: r.kept, rate: d.rate, tune: r.tune, fixed: r.fixed, fix: d.marks.length ? null : r.fix, marks: d.marks }; if (it.mold) it.mold = { ...it.mold, cut: undefined, areas: undefined }; }); if (isMold(it.mold)) repaint(true); toast(`画像の形になりました（一致度：形 ${Math.round(d.rate.shape * 100)}%・色 ${Math.round(d.rate.color * 100)}%）`); viewer?.focus(slot);
@@ -533,7 +533,7 @@ async function makeForm(again = false) { // again：前に囲んで直した所�
   let worker, fixing = null;
   try {
     const views = {}; for (const { id: k } of VIEWS) if (it.shape.views[k]) { const p = await viewPixels(it.shape.views[k]); views[k] = { width: p.width, height: p.height, data: p.data }; }
-    let own = null; if (it.shape.own) { const { mesh: m } = await assetOf({ ...it, asset: it.shape.own }, slot), wear = isWear(slot) && await toRest(m, m); own = { positions: wear ? wear.positions : m.positions, index: m.index, slot, weapon: it.weapon === 'Gun' && !baseOf(m, it).tilt ? 'Staff' : it.weapon, ...(wear ? { bi: m.bi, bw: m.bw, cls: limbsOf(m, slot) } : {}) }; }
+    let own = null; if (it.shape.own) { const { mesh: m } = await assetOf({ ...it, asset: it.shape.own, ...(isBag(it) ? { type: '' } : {}) }, slot), wear = isWear(slot) && await toRest(m, m); own = { positions: wear ? wear.positions : m.positions, index: m.index, slot, weapon: it.weapon === 'Gun' && !baseOf(m, it).tilt ? 'Staff' : heldAs(it), ...(wear ? { bi: m.bi, bw: m.bw, cls: limbsOf(m, slot) } : {}) }; }
     const r = await new Promise((ok, ng) => { worker = new Worker(new URL('./shape-worker.js', import.meta.url), { type: 'module' }); worker.onerror = (e) => { e.preventDefault(); ng(new Error('この端末では処理できませんでした。ブラウザを新しくしてください。')); }; worker.onmessage = ({ data: d }) => { if (d.error) ng(new Error(d.error)); else if (d.done) ok(d.done); else if (go()) { if (d.step === 'fix') fixing = d.fix; go().textContent = fixing ? `画像とちがう所を直しています…（${fixing.n}回目／今は 形${Math.round(fixing.shape * 100)}%・色${Math.round(fixing.color * 100)}%）` : names[d.step]; } }; worker.postMessage(own ? { own, views, base: it.shape.base } : { template: templateMesh(it.shape.base), views, base: it.shape.base }); });
     if (state.items[slot] !== it) return; drawPanel(); const w = worker; worker = null; await (isGarment(it.shape.base) ? askForm : askGear)(r, it, slot, key, w, again && it.shape.made === key ? it.shape.marks : []);
   } catch (e) { drawPanel(); shapeError(e.message); } finally { worker?.terminate(); making = false; }
@@ -542,7 +542,7 @@ async function makeForm(again = false) { // again：前に囲んで直した所�
 // ---------- ブロックを選んで、形と絵を直す ----------
 const DIR_NAME = { all: 'ぜんぶ', front: '正面', left: '左', right: '右', back: '背面', top: '上', bottom: '下' };
 let baseMesh = null; // { asset, mesh } 直す前の形。asset は「素材・武器の種類・向き」の印
-const baseKey = (it) => (it ? [it.asset, it.weapon, !!it.flip].join('|') : '');
+const baseKey = (it) => (it ? [it.asset, heldAs(it), !!it.flip].join('|') : '');
 async function getBase() { const it = item(), asset = baseKey(it); if (baseMesh?.asset !== asset) { const { mesh } = await assetOf(it, state.slot); baseMesh = { asset, mesh }; } return baseMesh.mesh; }
 const areaOf = (it) => (tool?.area && it?.mold?.areas?.find((a) => a.id === tool.area)) || null; // いま選んでいる、四点枠で囲んだ所
 const partButtons = (it, now = '') => `<div class="parts">${zoneNames(kindOf(it)).map((n, i) => `<button class="part" data-part="${ZONES[i]}" aria-pressed="${now === ZONES[i]}">${n}</button>`).join('')}<button class="part wide" data-part="quad">四点枠で、好きな所を選ぶ</button></div>`;
@@ -794,7 +794,7 @@ async function onTap(slot, at) {
 function put(asset, name, slot, plain, weapon, kind, type, whole) {
   acc.close(); if (tool) endTool();
   choosing = picking = false;
-  change(() => { state.items[slot] = makeItem(asset, name, slot, plain); if (weapon) state.items[slot].weapon = weapon; if (GEAR_TYPE[asset]) state.items[slot].type = GEAR_TYPE[asset]; if (kind !== undefined) Object.assign(state.items[slot], { kind, type, tint: PLAIN }); if (whole) state.items[slot] = whole; state.slot = slot; state.pick = 0; });
+  change(() => { state.items[slot] = makeItem(asset, name, slot, plain); if (weapon) hold(state.items[slot], weapon); if (GEAR_TYPE[asset]) state.items[slot].type = GEAR_TYPE[asset]; if (kind !== undefined) Object.assign(state.items[slot], { kind, type, tint: PLAIN }); if (whole) state.items[slot] = whole; state.slot = slot; state.pick = 0; });
   dlg.close(); $('#panel').scrollTop = 0; viewer?.focus(slot); toast(`${slotOf(slot).name}に装着しました`);
 }
 
@@ -820,7 +820,7 @@ let sharedNow = null; // 共有ライブラリの一覧。続けて開くとき�
 const open = {
   file(problem = '') {
     const s = acc.picking ? { id: '', name: 'アクセサリー' } : slotOf(state.slot);
-    show(`${s.name}：3Dファイルを読み込む`, `${s.weapons ? `<label class="row" style="grid-template-columns:5.4em minmax(0,1fr)"><span>武器の種類</span><select id="kind">${s.weapons.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label>` : ''}
+    show(`${s.name}：3Dファイルを読み込む`, `${s.weapons ? `<label class="row" style="grid-template-columns:5.4em minmax(0,1fr)"><span>武器の種類</span><select id="kind">${[...s.weapons, ...(s.more || [])].map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label>` : ''}
       <p class="warn" id="bad" role="alert" hidden></p>
       <label class="drop" id="drop"><b>GLBファイルを選ぶ</b><span class="note">ポリゴン数が多くても大丈夫です。画面に出す前に、自動で軽くします。</span><span class="btn main">ファイルを選ぶ</span><input type="file" id="pick" ${device() === 'pc' ? 'accept=".glb,model/gltf-binary"' : ''}></label>
       ${s.wear ? `<p class="note">${s.id === 'body' ? '<b>両手まで付いた</b>上半身の服で、腕を横か斜め下に広げたものが、きれいに合います。手がないときは、無地の手袋が付きます。' : 'まっすぐ立った形の、ズボン・スカート・ブーツなどが、きれいに合います。'}顔や体ごとのファイルには向きません。</p>` : ''}
@@ -1017,7 +1017,7 @@ export async function makeFiles(id) {
 }
 // 自分のボックスに残すGLB。形と画像はFBXと同じ
 async function makeGLB(id) {
-  const it = state.items[id], a = await dressed(it, id), [, [png]] = await makeFiles(id), pic = portrait(bakeMesh(a.mesh, it), a.canvas, id, it.weapon, 240, isWear(id) && await faceDir(id));
+  const it = state.items[id], a = await dressed(it, id), [, [png]] = await makeFiles(id), pic = portrait(bakeMesh(a.mesh, it), a.canvas, id, heldAs(it), 240, isWear(id) && await faceDir(id));
   const glb = writeGLB(await outMesh(id, a), { name: fileBase(id), png: new Uint8Array(await png.arrayBuffer()) }); let data = glb;
   try { const all = withWork(glb, await makeProject({ items: { [id]: it }, sex: state.sex, slot: id, name: it.name, shot: '' })); if (all.length <= BOX_BYTES) data = all; } catch (e) { console.warn(e); } // 大きすぎるときは、完成した形だけを残す
   return { data, shot: pic && pic.length <= 80000 ? pic : '' };
@@ -1026,7 +1026,7 @@ async function makeGLB(id) {
 async function shareAll(ids) {
   const old = await allShared(), out = [];
   for (const id of ids) {
-    const it = state.items[id], a = await dressed(it, id), m = bakeMesh(a.mesh, it), skin = isWear(id) ? a.mesh : null, kept = skin ? await toSaved({ ...m, bi: skin.bi, bw: skin.bw }) : m, shot = portrait(m, a.canvas, id, it.weapon, 640, skin && await faceDir(id)), pos = Float32Array.from(kept.positions); let sig = 5381; for (const v of pos) sig = (sig * 33 + Math.round(v * 1000)) | 0; sig = `${id}|${it.weapon || ''}|${pos.length}|${sig}`;
+    const it = state.items[id], a = await dressed(it, id), m = bakeMesh(a.mesh, it), skin = isWear(id) ? a.mesh : null, kept = skin ? await toSaved({ ...m, bi: skin.bi, bw: skin.bw }) : m, shot = portrait(m, a.canvas, id, heldAs(it), 640, skin && await faceDir(id)), pos = Float32Array.from(kept.positions); let sig = 5381; for (const v of pos) sig = (sig * 33 + Math.round(v * 1000)) | 0; sig = `${id}|${it.weapon || ''}|${pos.length}|${sig}`;
     const same = old.find((x) => x.sig === sig), x = { likes: 0, views: 0, uses: 0, name: it.name, ...same, id: same?.id || `u${Date.now()}${id}`, sig, slot: id, weapon: it.weapon, kind: kindOf(it), type: same?.type || typeOf({ slot: id, type: it.type, weapon: it.weapon, kind: kindOf(it), asset: it.asset }), date: Date.now(), thumb: shot || same?.thumb || '', mesh: { positions: pos, index: Uint32Array.from(m.index), normals: Float32Array.from(kept.normals), uvs: Float32Array.from(m.uvs), ...(skin ? { bi: Uint8Array.from(skin.bi), bw: Float32Array.from(skin.bw) } : {}) } };
     await putShared(x); out.push(x);
   }

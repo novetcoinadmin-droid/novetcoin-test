@@ -9,6 +9,7 @@ import { makeBack } from './back.js';
 import { WEAR, buildWear, renew, toSaved, fromSaved } from './wear.js';
 import { getFile, putFile } from './store.js';
 import { isAcc, accMesh, accPaint } from './acc.js';
+import { isBag, heldAs } from './data.js';
 
 const TEMPLATE = new Set(['staff', 'shield', 'wagasa', 'hat', 'pauldron', 'katana']);
 export const canFlip = (id) => /^f\d/.test(id) || TEMPLATE.has(id) || GEAR.has(id); // 自動で置いた形は、向きを逆にできる
@@ -22,13 +23,17 @@ export function loadAsset(id) {
   return cache.get(id);
 }
 
+// 手さげ：左手の取り付け位置の向き（公式の立ち姿）と、体の向きの間を直す。位置・向きのつまみが、画面の左右・上下・前後と合う
+const LHAND = [[0.96926, -0.10203, -0.22387], [-0.16764, 0.39212, -0.90451], [0.18007, 0.91424, 0.36296]];
+const toBody = ([x, y, z]) => LHAND.map((r) => r[0] * x + r[1] * y + r[2] * z), toHand = ([x, y, z]) => [0, 1, 2].map((k) => LHAND[0][k] * x + LHAND[1][k] * y + LHAND[2][k] * z);
+const each = (a, f) => { const o = []; for (let i = 0; i < a.length; i += 3) o.push(...f([a[i], a[i + 1], a[i + 2]])); return o; }, seat = (it) => (isBag(it) ? toHand : (v) => v);
 // 装備（items の1つ）の形と画像。読み込んだファイルは、部位と武器の種類に合わせて置き直す
 const placed = new Map();
 export async function assetOf(it, slot) {
   const a = await loadAsset(it.asset);
-  if (!a.raw) return live.has(it.asset) ? { ...a, canvas: live.get(it.asset), rich: null } : a;
-  const k = [it.asset, slot, it.weapon, !!it.flip].join('|');
-  if (!placed.has(k)) { if (placed.size > 12) placed.clear(); placed.set(k, { ...a, mesh: placeMesh(a.raw, slot, it.weapon, it.flip) }); }
+  const bag = isBag(it), k = [it.asset, slot, heldAs(it), !!it.flip].join('|');
+  if (!a.raw) { let b = a; if (bag && a.mesh) { if (!placed.has(k)) placed.set(k, { ...a, mesh: { ...a.mesh, positions: each(a.mesh.positions, toBody), normals: each(a.mesh.normals, toBody) } }); b = placed.get(k); } return live.has(it.asset) ? { ...b, canvas: live.get(it.asset), rich: null } : b; } // もう手の向きで置いてある形は、体の向きに直して扱う
+  if (!placed.has(k)) { if (placed.size > 12) placed.clear(); placed.set(k, { ...a, mesh: placeMesh(a.raw, slot, heldAs(it), it.flip) }); }
   return placed.get(k);
 }
 // 軽くし終わった素材を登録する
@@ -102,24 +107,24 @@ const rotator = ([a, b, c]) => { // X → Y → Z の順に回す
 // 横幅・高さ・奥行きを別々に変える。it.k＝3方向の倍率、it.c＝のばす中心（体に付ける物は形のまん中、手に持つ物は握る所）、it.tilt＝銃の持ち方で、形が45度かたむけて置いてあるか
 const C45 = Math.SQRT1_2, FRAME = { Gun: [[1, 0, 0], [0, C45, C45], [0, -C45, C45]], Shield: [[-0.883, 0.47, 0], [0, 0, -1], [0.47, 0.883, 0]].map((v) => { const l = Math.hypot(...v); return v.map((x) => x / l); }) }, PLAIN3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 export const stretched = (it) => !!it.k && it.k.some((v) => v !== 1);
-const along = (it, back) => { if (!stretched(it)) return (v) => v; const A = (it.weapon === 'Gun' && !it.tilt ? null : FRAME[it.weapon]) || PLAIN3, k = back ? it.k.map((v) => 1 / v) : it.k; return (v) => { const d = A.map((a, i) => (a[0] * v[0] + a[1] * v[1] + a[2] * v[2]) * k[i]); return [0, 1, 2].map((e) => A[0][e] * d[0] + A[1][e] * d[1] + A[2][e] * d[2]); }; };
+const along = (it, back) => { if (!stretched(it)) return (v) => v; const A = (isBag(it) || (it.weapon === 'Gun' && !it.tilt) ? null : FRAME[it.weapon]) || PLAIN3, k = back ? it.k.map((v) => 1 / v) : it.k; return (v) => { const d = A.map((a, i) => (a[0] * v[0] + a[1] * v[1] + a[2] * v[2]) * k[i]); return [0, 1, 2].map((e) => A[0][e] * d[0] + A[1][e] * d[1] + A[2][e] * d[2]); }; };
 const stretch = (it) => { if (!stretched(it)) return (v) => v; const f = along(it), c = it.c || [0, 0, 0]; return (v) => f([v[0] - c[0], v[1] - c[1], v[2] - c[2]]).map((x, e) => x + c[e]); };
 // 体から見た左右・上下・前後が、装備のどの軸にいちばん近いか（回してあっても、つまみの名前と見た目が合うように）
 export function bodyAxes(it) { const R = PLAIN3.map(rotator(it.r)); return [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].map((p) => [p, p.reduce((s, a, b) => s + Math.abs(R[a][b]), 0)]).reduce((m, x) => (x[1] > m[1] + 1e-6 ? x : m))[0]; }
 // 動かしたあとの向き → 動かす前の向き。点は bakePoint で動かす
-export function unbakeDir(it, v) { const rot = rotator(it.r), ax = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(rot), o = ax.map((a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]); if (it.mirror) o[0] = -o[0]; return along(it, true)(o); }
-export function bakePoint(it, p) { const [x, y, z] = stretch(it)(p); return rotator(it.r)([x * it.s * (it.mirror ? -1 : 1), y * it.s, z * it.s]).map((v, k) => v + it.t[k]); }
+export function unbakeDir(it, v) { if (isBag(it)) v = toBody(v); const rot = rotator(it.r), ax = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(rot), o = ax.map((a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]); if (it.mirror) o[0] = -o[0]; return along(it, true)(o); }
+export function bakePoint(it, p) { const [x, y, z] = stretch(it)(p); return seat(it)(rotator(it.r)([x * it.s * (it.mirror ? -1 : 1), y * it.s, z * it.s]).map((v, k) => v + it.t[k])); }
 export function bakeMesh(mesh, it) {
-  const rot = rotator(it.r);
+  const rot = rotator(it.r), sit = seat(it);
   const m = it.mirror ? -1 : 1, pull = stretch(it), lean = along(it, true), long = stretched(it);
   const positions = [], normals = [], uvs = [], index = [];
-  for (let i = 0; i < mesh.positions.length; i += 3) { const p = pull([mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]]); positions.push(...rot([p[0] * it.s * m, p[1] * it.s, p[2] * it.s]).map((v, k) => v + it.t[k])); }
+  for (let i = 0; i < mesh.positions.length; i += 3) { const p = pull([mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]]); positions.push(...sit(rot([p[0] * it.s * m, p[1] * it.s, p[2] * it.s]).map((v, k) => v + it.t[k]))); }
   const order = it.mirror ? [0, 2, 1] : [0, 1, 2]; // 反転すると面が裏返るので、並び順を戻す
   for (let i = 0; i < mesh.index.length; i += 3) for (const k of order) {
     const j = i + k;
     index.push(mesh.index[j]); uvs.push(mesh.uvs[j * 2], mesh.uvs[j * 2 + 1]);
     let n = lean([mesh.normals[j * 3], mesh.normals[j * 3 + 1], mesh.normals[j * 3 + 2]]); if (long) { const l = Math.hypot(...n) || 1; n = n.map((v) => v / l); }
-    normals.push(...rot([n[0] * m, n[1], n[2]]));
+    normals.push(...sit(rot([n[0] * m, n[1], n[2]])));
   }
   return { positions, index, normals, uvs };
 }

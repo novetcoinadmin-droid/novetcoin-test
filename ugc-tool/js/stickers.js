@@ -8,6 +8,7 @@ import { unwrap, raster, SIZE } from './unwrap.js';
 import { bake } from './bake.js';
 import { moveAll, capSize, shaped, kindOf } from './mold.js';
 import { cornerNormals } from './normals.js';
+import { heldAs } from './data.js';
 
 export const MAX_STICKERS = 20;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -111,7 +112,7 @@ export function molded(mesh, base, mold) {
 const meshOf = (a, it, st) => molded(a.mesh, kindOf(it), st.lens || st.erase?.length ? st.mold : it.mold);
 export const freezeMold = (it) => (shapeKey(it.mold) ? { mold: { cut: it.mold.cut, ...JSON.parse(JSON.stringify({ shape: it.mold.shape, areas: it.mold.areas })) } } : {});
 const skinOf = (a, it) => tintedCanvas({ canvas: graded(a, it) }, it.tint, it.plain); // 画像を貼る前の、仕上げと色を済ませた絵
-const finished = new Map(), keyOf = (it) => JSON.stringify([it.asset, it.tint, it.look, it.plain, it.weapon, it.flip, it.stickers || [], shapeKey(it.mold)]);
+const finished = new Map(), keyOf = (it) => JSON.stringify([it.asset, it.tint, it.look, it.plain, heldAs(it), it.flip, it.stickers || [], shapeKey(it.mold)]);
 export async function finish(it, slot) {
   const plainAsset = await assetOf(it, slot), list = it.stickers || [];
   const a = list.length ? unique(plainAsset) : plainAsset, key = keyOf(it), old = finished.get(slot), mesh = molded(a.mesh, kindOf(it), it.mold);

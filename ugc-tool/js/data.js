@@ -5,11 +5,13 @@ export const SLOTS = [
   { id: 'body', name: '身体', equip: 'Body', wear: true, focus: [0, 7, 0, 21] },
   { id: 'leg', name: '足', equip: 'Leg', wear: true, focus: [0, 3.6, 0, 20] },
   { id: 'rhand', name: '右手', equip: 'R-Hand', attach: 'R_hand_attach', gloveAttach: 'R_glove_attach', focus: [-3, 7, -2, 24], weapons: [['Sword', '片手剣'], ['Dagger', '短剣'], ['Staff', '杖'], ['Glove', 'グローブ'], ['Gun', '銃']] },
-  { id: 'lhand', name: '左手', equip: 'L-Hand', attach: 'L_hand_attach', gloveAttach: 'L_glove_attach', focus: [1.5, 6, 2, 19], weapons: [['Shield', '盾'], ['Sword', '片手剣'], ['Glove', 'グローブ']] },
+  { id: 'lhand', name: '左手', equip: 'L-Hand', attach: 'L_hand_attach', gloveAttach: 'L_glove_attach', focus: [1.5, 6, 2, 19], weapons: [['Shield', '盾'], ['Sword', '片手剣'], ['Glove', 'グローブ']], more: [['Bag', '手さげ（カバン・ケース）']] },
   { id: 'shoulder', name: '肩', equip: 'Shoulder', attach: 'Back_Shoulder_attach', focus: [0, 8, 0, 22] },
   { id: 'back', name: '背中', equip: 'Back', attach: 'Back_Shoulder_attach', focus: [0, 7, 0, 22], behind: true },
 ];
 export const slotOf = (id) => SLOTS.find((s) => s.id === id);
+// 手さげ：持ち手の上をにぎって、下にさげる物。公式の武器の種類には無いので、左手で攻撃の動きが無い「盾」として書き出す。種類（type）が手さげのものを、体の向きに合わせて置く
+export const BAG = '手さげ', isBag = (it) => it?.type === BAG, heldAs = (it) => (isBag(it) ? 'Bag' : it.weapon), hold = (it, v) => { it.weapon = v === 'Bag' ? 'Shield' : v; if (v === 'Bag') it.type = BAG; else delete it.type; return it; };
 export const ACC = 'acc'; // みんなのアクセサリー（作った小物）。共有ライブラリには並べない
 export const SET = 'set', slotName = (id) => (id === SET ? 'セット' : id === ACC ? 'アクセサリー' : slotOf(id)?.name || ''); // セット：まとめて書き出した装備
 
@@ -66,7 +68,7 @@ export const TEMPLATES = [
 export const TYPES = {
   acc: ['リボン・布', '宝石・ブローチ', '花・植物', '髪飾り・冠', '羽・しっぽ', 'マーク・紋章', 'その他'],
   rhand: ['片手剣', '短剣', '杖', '槍', 'ハンマー', '弓', '銃', 'グローブ', 'その他'],
-  lhand: ['盾', '片手剣', '短剣', '杖', '槍', 'ハンマー', '弓', 'グローブ', 'その他'],
+  lhand: ['盾', '手さげ', '片手剣', '短剣', '杖', '槍', 'ハンマー', '弓', 'グローブ', 'その他'],
   head: ['帽子', 'かぶと', '髪かざり', 'その他'],
   body: ['長そでの服', 'ジャケット', 'メイド服', 'ドレス', '制服', 'スーツ', '水着', 'すその長い服', 'その他'],
   leg: ['ズボン', 'スカート', 'メイド服', 'ドレス', '制服', 'スーツ', '水着', 'その他'],

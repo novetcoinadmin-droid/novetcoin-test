@@ -5,7 +5,7 @@ import { loadAsset, loadMannequin, bakeMesh, bakePoint } from './assets.js';
 import { WEAR, wearSlot, faceDir, bendWear } from './wear.js';
 import { frameOf } from './stickers.js';
 import { dressed, repainted } from './join.js';
-import { SLOTS, slotOf } from './data.js';
+import { SLOTS, slotOf, heldAs } from './data.js';
 import { BASICS } from './basics.js';
 import { GEAR } from './gear.js';
 
@@ -99,7 +99,7 @@ export async function createViewer(host, onTap, onTurn) {
   const fronts = {}; // 服の正面の向き
   const kinds = {}; // 部位ごとの、武器の種類
   // 正面が +X、上が +Y を向くように立てる（装備の座標では、武器は +X、盾は斜め上、頭と肩は +Z、背中は −Z が正面）
-  function upright(id) { const w = kinds[id], hand = id === 'rhand' || id === 'lhand', [f, u] = fronts[id] ? [fronts[id], [0, 1, 0]] : w === 'Shield' ? [[0.47, 0.883, 0], [0, 0, -1]] : hand && w !== 'Glove' ? [[1, 0, 0], [0, 1, 0]] : [[0, 0, id === 'back' ? -1 : 1], [0, 1, 0]], F = new THREE.Vector3(...f), U = new THREE.Vector3(...u), S = F.clone().cross(U); return new THREE.Matrix4().set(F.x, F.y, F.z, 0, U.x, U.y, U.z, 0, S.x, S.y, S.z, 0, 0, 0, 0, 1); }
+  function upright(id) { const w = kinds[id], hand = id === 'rhand' || id === 'lhand', [f, u] = fronts[id] ? [fronts[id], [0, 1, 0]] : w === 'Shield' ? [[0.47, 0.883, 0], [0, 0, -1]] : w === 'Bag' ? BAG_VIEW : hand && w !== 'Glove' ? [[1, 0, 0], [0, 1, 0]] : [[0, 0, id === 'back' ? -1 : 1], [0, 1, 0]], F = new THREE.Vector3(...f), U = new THREE.Vector3(...u), S = F.clone().cross(U); return new THREE.Matrix4().set(F.x, F.y, F.z, 0, U.x, U.y, U.z, 0, S.x, S.y, S.z, 0, 0, 0, 0, 1); }
   function dress() { // 素体・床・ほかの装備を隠す
     const on = !!alone; disc.visible = ring.visible = !on; for (const k in bodies) bodies[k].visible = !on && k === sex; for (const k in holders) { holders[k].visible = !on || k === alone.id; const at = holders[k].userData.at; if (at) { if (on && k === alone.id) holders[k].matrix.copy(upright(k)); else holders[k].matrix.copy(at); holders[k].matrixWorldNeedsUpdate = true; } }
     if (on) { camera.setViewOffset(host.clientWidth, host.clientHeight, 0, -(alone.top - 48) / 2, host.clientWidth, host.clientHeight); } else camera.clearViewOffset(); // 上の帯と下のボタンに隠れないように、少しずらす
@@ -123,7 +123,7 @@ export async function createViewer(host, onTap, onTurn) {
     alone.top = top; ctl.enablePan = ctl.zoomToCursor = true; dress(); if (first) stand('front', true); else if (moved) stand(null, true);
   }
   // 押した所を、まん中に大きく映す
-  function closer(h) { alone.whole = false; const p = h.at.clone(); if (kinds[alone.id] && !['Shield', 'Glove'].includes(kinds[alone.id])) { const m = holders[alone.id].children[0]; m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(new THREE.Vector3()); p.x = c.x; p.z = c.z; } const v = camera.position.clone().sub(ctl.target), r = holders[alone.id].children[0].geometry.boundingSphere.radius; ctl.target.copy(p); camera.position.copy(p).addScaledVector(v.clone().normalize(), Math.max(ctl.minDistance, Math.min(v.length(), r * 1.7))); ctl.update(); }
+  function closer(h) { alone.whole = false; const p = h.at.clone(); if (kinds[alone.id] && !['Shield', 'Glove', 'Bag'].includes(kinds[alone.id])) { const m = holders[alone.id].children[0]; m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(new THREE.Vector3()); p.x = c.x; p.z = c.z; } const v = camera.position.clone().sub(ctl.target), r = holders[alone.id].children[0].geometry.boundingSphere.radius; ctl.target.copy(p); camera.position.copy(p).addScaledVector(v.clone().normalize(), Math.max(ctl.minDistance, Math.min(v.length(), r * 1.7))); ctl.update(); }
 
   const fit = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); if (alone) { dress(); if (alone.whole) stand(null, true); } };
   new ResizeObserver(fit).observe(host); fit(); look(HOME, false, true);
@@ -177,7 +177,7 @@ export async function createViewer(host, onTap, onTurn) {
       for (const h of Object.values(holders)) { h.children.forEach((c) => { c.geometry.dispose(); c.material.map?.dispose(); c.material.dispose(); }); h.clear(); }
       for (const k in shown) delete shown[k];
       for (const [id, it, a] of ready) {
-        kinds[id] = it.weapon;
+        kinds[id] = heldAs(it);
         if ((!it.visible && id !== alone?.id) || (state.act && state.slot === 'body' && /hand|shoulder/.test(id))) continue; // 腕を動かして見る間は、手と肩の装備をどける
         const s = slotOf(id), at = s.wear ? [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]] : man[sex].attach[it.weapon === 'Glove' ? s.gloveAttach : s.attach];
         const w = a.from && !(id === state.slot && state.look) ? a : null, b = a.from || a; holders[id].userData.worn = w; // w：小物まで付けた姿　b：装備だけの姿（押した所を調べるのは、いつもこちら）
@@ -208,6 +208,7 @@ export async function createViewer(host, onTap, onTurn) {
   };
 }
 
+const BAG_VIEW = [[0.96926, -0.10203, -0.22387], [-0.16764, 0.39212, -0.90451]]; // 手さげ：左手の向きで見た、外側と上
 // 一覧用の小さな画像を作る（3D本体を並べず、画像だけを見せる）
 let thumbR;
 const pics = new Map();
@@ -216,12 +217,12 @@ export function thumbnail(id, size = 220) { const k = `${id}|${size}`; if (!pics
 export function portrait(mesh, canvas, slot, weapon, size = 640, front = null) {
   thumbR ||= new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   thumbR.setSize(size, size);
-  const scene = new THREE.Scene(), hand = slot === 'rhand' || slot === 'lhand', blade = hand && weapon !== 'Shield' && weapon !== 'Glove'; lights(scene);
+  const scene = new THREE.Scene(), hand = slot === 'rhand' || slot === 'lhand', blade = hand && !['Shield', 'Glove', 'Bag'].includes(weapon); lights(scene);
   const geo = toGeometry(mesh), mat = new THREE.MeshLambertMaterial({ map: texture(canvas), side: THREE.DoubleSide, alphaTest: 0.5 }); scene.add(new THREE.Mesh(geo, mat)); geo.computeBoundingSphere();
   // 正面から少しだけ斜めに見る。盾は上が −Z、武器は +X が正面で、刃先を左上に傾ける
   const { center: c, radius: r } = geo.boundingSphere, cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, r * 8 + 1);
-  if (weapon === 'Shield') cam.up.set(0, 0, -1);
-  const dir = front ? [front[0] - front[2] * 0.35, 0.12, front[2] + front[0] * 0.35] : weapon === 'Shield' ? [0.47, 0.883, 0.25] : blade ? [1, 0.12, 0.25] : [-0.5, 0.25, slot === 'back' || slot === 'shoulder' ? -1 : 1];
+  if (weapon === 'Shield') cam.up.set(0, 0, -1); if (weapon === 'Bag') cam.up.set(...BAG_VIEW[1]);
+  const dir = front ? [front[0] - front[2] * 0.35, 0.12, front[2] + front[0] * 0.35] : weapon === 'Shield' ? [0.47, 0.883, 0.25] : weapon === 'Bag' ? [0.99, 0.28, -0.24] : blade ? [1, 0.12, 0.25] : [-0.5, 0.25, slot === 'back' || slot === 'shoulder' ? -1 : 1];
   cam.position.copy(c).addScaledVector(new THREE.Vector3(...dir).normalize(), r * 3 + 0.1); cam.lookAt(c); if (blade) cam.rotateZ(-0.6); cam.updateMatrixWorld();
   const box = new THREE.Box3(), v = new THREE.Vector3(), P = geo.attributes.position; for (let i = 0; i < P.count; i += 1) box.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(cam.matrixWorldInverse));
   const x = (box.min.x + box.max.x) / 2, y = (box.min.y + box.max.y) / 2, h = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) * 0.56; Object.assign(cam, { left: x - h, right: x + h, top: y + h, bottom: y - h }); cam.updateProjectionMatrix();
