@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>エフェクトモード｜ドリペディアUGC支援ツール</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+<script src="js/lang.js"></script>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<div class="editor fx">
+  <header class="top">
+    <a class="name" href="index.html">UGC制作</a>
+    <b class="fxname">エフェクトモード</b>
+    <span class="gap"></span>
+    <button class="btn small" id="lang" translate="no" aria-haspopup="menu" aria-expanded="false">Language</button>
+    <a class="btn small" href="editor.html">編集画面へ</a>
+  </header>
+  <main class="work">
+    <section class="stage" id="stage" aria-label="装備とエフェクトの表示">
+      <div class="stage-msg" id="msg">3つのファイルを選ぶと、基礎モデルに装備されます。</div>
+      <div class="stage-tools">
+        <span class="seg" id="sex" role="group" aria-label="素体の性別"><button data-sex="female">女性</button><button data-sex="male">男性</button></span>
+        <button class="btn small" id="home">全身を見る</button>
+        <button class="btn small" id="near" disabled>装備を大きく見る</button>
+        <button class="btn small" id="play" disabled>止める</button>
+        <button class="btn small" id="glow" aria-pressed="true" disabled>エフェクトを消す</button>
+        <button class="btn small" id="hair" hidden>髪をかくす</button>
+      </div>
+    </section>
+    <aside class="side"><div class="panel">
+      <h2>基礎モデルに装備して、エフェクトを見る</h2>
+      <p class="note">ポリゴンを減らさず、画像も小さくしません。</p>
+      <label class="drop" id="drop"><input type="file" id="many" multiple accept=".fbx,.png,.jpg,.jpeg,.webp,.json"><b>3つのファイルをまとめて選ぶ</b><small>ここに置いても読み込めます</small></label>
+      <div class="fxslot"><b>装備する部位</b><span class="seg" id="slot" role="group" aria-label="装備する部位"></span><small class="note">今は、右手の装備だけに対応しています。</small></div>
+      <div class="fxslot" id="gripRow"><b>持ち方</b><span class="seg" id="grip" role="group" aria-label="持ち方"><button data-grip="hold">武器・盾</button><button data-grip="glove">グローブ</button></span></div>
+      <ol class="fxfiles">
+        <li data-kind="fbx"><b>3Dファイル</b><small>FBX</small><span class="got" translate="no"></span><label class="btn small"><input type="file" accept=".fbx"><span>選ぶ</span></label></li>
+        <li data-kind="tex"><b>テクスチャ</b><small>PNG・JPG・WebP</small><span class="got" translate="no"></span><label class="btn small"><input type="file" accept=".png,.jpg,.jpeg,.webp,image/*"><span>選ぶ</span></label></li>
+        <li data-kind="set"><b>設定ファイル</b><small>元素メーカーで保存したエフェクトの設定（JSON）</small><span class="got" translate="no"></span><label class="btn small"><input type="file" accept=".json,application/json"><span>選ぶ</span></label></li>
+      </ol>
+      <div class="fxslot" id="insideRow" hidden><b>装備の中</b><span class="seg" id="inside" role="group" aria-label="装備の中"><button data-in="clear">完全に透ける</button><button data-in="black">黒</button></span><small class="note" id="noHole" hidden>この装備には、中が空いている所がありません。</small></div>
+      <p class="warn" id="bad" role="alert" hidden></p>
+      <dl class="fxinfo" id="info" hidden><dt>ポリゴン数</dt><dd id="tri"></dd><dt>装備の長さ</dt><dd id="len"></dd><dt>テクスチャ</dt><dd id="px"></dd><dt>エフェクト</dt><dd id="fx" translate="no"></dd></dl>
+      <details class="fxfit" id="fit" hidden><summary>装備の大きさと位置を合わせる</summary>
+        <p class="note" id="far" hidden>この3Dファイルは、元素メーカー用の大きさではないようです。エフェクトと合わないときは、ここで合わせてください。</p>
+        <div class="row"><label for="f_len">長さ</label><input type="range" id="f_len" data-fit="len" min="2" max="30" step="0.1"><output id="o_len"></output></div>
+        <div class="row"><label for="f_y">上下</label><input type="range" id="f_y" data-fit="y" min="-15" max="15" step="0.1"><output id="o_y"></output></div>
+        <div class="row"><label for="f_x">左右</label><input type="range" id="f_x" data-fit="x" min="-15" max="15" step="0.1"><output id="o_x"></output></div>
+        <div class="row"><label for="f_z">前後</label><input type="range" id="f_z" data-fit="z" min="-15" max="15" step="0.1"><output id="o_z"></output></div>
+        <div class="row"><label for="f_a">かたむき</label><input type="range" id="f_a" data-fit="a" min="-180" max="180" step="1"><output id="o_a"></output></div>
+        <div class="row"><label for="f_b">横の向き</label><input type="range" id="f_b" data-fit="b" min="-180" max="180" step="1"><output id="o_b"></output></div>
+        <div class="row"><label for="f_c">前後の倒れ</label><input type="range" id="f_c" data-fit="c" min="-180" max="180" step="1"><output id="o_c"></output></div>
+        <div class="fxturn"><button class="btn small" id="asis">ファイルのままに戻す</button></div>
+      </details>
+      <p class="note">ファイルは、この端末の中だけで使います。保存も公開もされません。</p>
+      <p class="note">エフェクトは、元素メーカーの数値をもとに再現したものです。細かい動きは、元素メーカーの画面と少しちがうことがあります。</p>
+    </div></aside>
+  </main>
+</div>
+<script type="module" src="js/effect.js"></script>
+</body>
+</html>

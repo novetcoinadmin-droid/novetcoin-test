@@ -315,3 +315,16 @@ dialog:has(.hello) .dlg-head h2 { word-break: keep-all; }
   .todori + .name { font-size: 0; } .todori + .name::before { content: "UGC"; font-size: 13px; }
 }
 @media (max-width: 350px) { .top:has(.todori) { gap: 3px; padding: 8px 4px; } .top:has(.todori) .btn.small, .top:has(.todori):lang(id) .btn.small { padding: 6px 3px; font-size: 10px; } .todori + .name::before { font-size: 11px; } }
+
+/* エフェクトモード */
+.fxname { color: var(--cyan); white-space: nowrap; } .fx .panel h2 { margin-bottom: 4px; } .fx .panel > * + * { margin-top: 14px; } .fx .panel > h2 + .note { margin-top: 0; } .fx .drop small { color: var(--sub); }
+.fxfiles { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; } .fxfiles li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2); }
+.fxfiles li > * { grid-column: 1; } .fxfiles small { color: var(--sub); font-size: 13px; } .fxfiles .got { color: var(--amber); font-size: 13px; font-weight: 700; overflow-wrap: anywhere; } .fxfiles .got:empty { display: none; } .fxfiles .btn { grid-column: 2; grid-row: 1 / span 3; position: relative; } .fxfiles .btn input { position: absolute; width: 1px; height: 1px; opacity: 0; } .fxfiles .btn:focus-within { outline: 3px solid var(--cyan); outline-offset: 2px; }
+.fxfiles .has { border-color: var(--ok); } .fxfiles .busy { opacity: .6; }
+.fxinfo { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; font-size: 14px; } .fxinfo dt { color: var(--sub); } .fxinfo dd { margin: 0; font-weight: 700; }
+.fxfit { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; } .fxfit summary { cursor: pointer; font-weight: 700; min-height: 28px; } .fxturn { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.fx .stage-tools .seg { background: var(--panel-2); } .fx .stage-msg { inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: max-content; max-width: 86%; padding: 14px 20px; border-radius: var(--r); background: var(--panel); color: var(--text); }
+@media (max-width: 860px) { .fx .panel { padding-top: 12px; } .fx .drop { padding: 16px; } }
+.fxslot { display: grid; gap: 6px; } .fxslot b { font-size: 14px; color: var(--cyan); } .fxslot .seg { display: flex; } .fxslot .seg button { flex: 1; padding: 4px 6px; } .fxslot + .fxslot { margin-top: 10px !important; } .fx .stage-msg { top: 16px; transform: translateX(-50%); }
+@media (max-width: 480px) { .fx .stage-tools { gap: 5px; left: 8px; right: 8px; bottom: 8px; } .fx .stage-tools .btn.small { padding: 4px 8px; font-size: 12px; } .fx .stage-tools .seg button { padding: 4px 9px; font-size: 12px; } }
+.fx .seg button:disabled { opacity: .45; cursor: default; background: transparent; color: var(--sub); }

@@ -2,7 +2,7 @@
 import { startRain } from './rain.js';
 import { SIDES, LAYOUTS, CUTS, inkOf, guessLayout, findCuts, cutSheet } from './split.js';
 import { canGuide, modelSheet, joinSheet, openPicture, promptFor, PARTS } from './guide.js';
-import { SLOTS, slotOf, SET, slotName, TEMPLATES, SORTS, TYPES, typeOf, tally, SERVICES, MAKER_URL, BAG, isBag, heldAs, hold } from './data.js';
+import { EFFECT_ON, EFFECT_SLOTS, SLOTS, slotOf, SET, slotName, TEMPLATES, SORTS, TYPES, typeOf, tally, SERVICES, MAKER_URL, BAG, isBag, heldAs, hold } from './data.js';
 import { icon, eye, wayIcon } from './icons.js';
 import { startNudge } from './nudge.js';
 import { assetOf, addFile, addMade, bakeMesh, unbakeDir, bodyAxes, stretched, canFlip, loadAsset, setLive, addSkin, addShared } from './assets.js';
@@ -140,7 +140,7 @@ function drawPanel() {
     const canImg = TEMPLATES.some((t) => s.id in t.slots && BASICS.has(t.id)); // 画像から作れる形がある部位
     const list = TEMPLATES.filter((t) => s.id in t.slots), back = it ? `<div class="next"><button class="btn" data-step="${it.step || 2}">今の装備のまま戻る</button></div>` : '';
     if (!picking) { // はじめに、4つの選び方だけを見せる
-      p.innerHTML = `${bar}<h2>${s.name}：どうやって作りますか？</h2><div class="choices">${[canImg ? ['tpl', '画像から作る', '3面図や5面図の形にする'] : ['tpl', '形を選ぶ', '用意してある形から作る'], ['file', '3Dファイルを<wbr>読み込む', '持っているGLBファイルを使う'], ['shared', '共有ライブラリから<wbr>読み込む', 'みんなの形から作る'], ['service', 'AIで作れる<wbr>サイトを見る', '画像や文から3Dを作るサイト']].map(([w, n, say]) => { return `<button class="choice" data-way="${w}">${wayIcon(w)}<b>${n}</b><small>${say}</small></button>`; }).join('')}</div>${canImg ? `<button class="btn cutway" data-way="split">${wayIcon('split')}<span>画像から四面図を切り取る<small>画像から作るの補助です</small></span></button>` : ''}
+      p.innerHTML = `${bar}<h2>${s.name}：どうやって作りますか？</h2><div class="choices">${[canImg ? ['tpl', '画像から作る', '3面図や5面図の形にする'] : ['tpl', '形を選ぶ', '用意してある形から作る'], ['file', '3Dファイルを<wbr>読み込む', '持っているGLBファイルを使う'], ['shared', '共有ライブラリから<wbr>読み込む', 'みんなの形から作る'], ['service', 'AIで作れる<wbr>サイトを見る', '画像や文から3Dを作るサイト']].map(([w, n, say]) => { return `<button class="choice" data-way="${w}">${wayIcon(w)}<b>${n}</b><small>${say}</small></button>`; }).join('')}</div>${canImg ? `<button class="btn cutway" data-way="split">${wayIcon('split')}<span>画像から四面図を切り取る<small>画像から作るの補助です</small></span></button>` : ''}${EFFECT_ON && EFFECT_SLOTS.includes(s.id) ? `<a class="btn cutway" href="effect.html">${wayIcon('effect')}<span>エフェクトモード<small>FBX・テクスチャ・設定ファイルを読み込んで、そのまま表示します</small></span></a>` : ''}
         ${s.wear ? '<p class="note">選ぶと、素体の服と入れ替わります。やめると、元の白い服に戻ります。</p>' : ''}${it ? '<p class="note">今の装備は、新しい形を選ぶまでそのまま残ります。選んだあとでも「元に戻す」で戻せます。</p>' : ''}${back}`; return;
     }
     p.innerHTML = `${bar}<button class="btn small" data-way="back4">← 選び方に戻る</button><h2>${s.name}：${canImg ? '画像から作る' : '形を選ぶ'}</h2><p class="note">${canImg ? `作りたい${s.id === 'body' ? '服' : s.id === 'leg' ? 'ズボンやスカート' : s.id === 'shoulder' ? 'マントやローブ' : s.id === 'back' ? '羽やリュック' : s.id === 'lhand' ? '盾や武器' : nounOf(list.find((t) => BASICS.has(t.id)).id)}に近い形を選びます。次の画面で、3面図か5面図を入れます。` : ''}${it ? '選んだ形に入れ替わります。「元に戻す」で戻せます。' : canImg ? '' : '選ぶと、すぐに装備されます。'}</p>

@@ -9,6 +9,8 @@ export const SLOTS = [
   { id: 'shoulder', name: '肩', equip: 'Shoulder', attach: 'Back_Shoulder_attach', focus: [0, 8, 0, 22] },
   { id: 'back', name: '背中', equip: 'Back', attach: 'Back_Shoulder_attach', focus: [0, 7, 0, 22], behind: true },
 ];
+export const EFFECT_ON = true; // エフェクトモードの入口を出す（公開用では、build_public.mjs が切り替える）
+export const EFFECT_SLOTS = ['rhand']; // エフェクトモードを使える部位。まずは右手だけ（2027-01-03 管理人）。左手・頭・肩・背中も動くことは確かめてある
 export const slotOf = (id) => SLOTS.find((s) => s.id === id);
 // 手さげ：持ち手の上をにぎって、下にさげる物。公式の武器の種類には無いので、左手で攻撃の動きが無い「盾」として書き出す。種類（type）が手さげのものを、体の向きに合わせて置く
 export const BAG = '手さげ', isBag = (it) => it?.type === BAG, heldAs = (it) => (isBag(it) ? 'Bag' : it.weapon), hold = (it, v) => { it.weapon = v === 'Bag' ? 'Shield' : v; if (v === 'Bag') it.type = BAG; else delete it.type; return it; };
