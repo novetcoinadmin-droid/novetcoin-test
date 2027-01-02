@@ -4,7 +4,7 @@ import { imageOf } from './stickers.js';
 import { removeBackground, longAngle, upright } from './cutout.js';
 import { readTemplate, bestTurn } from './shape.js';
 import { buildBasic } from './basics.js';
-import { GEAR, isHat, isCloth, isBack, isGarment, garmentSlot } from './gear.js';
+import { GEAR, isHat, isCase, isCloth, isBack, isGarment, garmentSlot } from './gear.js';
 
 // id は生成の処理（shape.js）でも同じ意味で使う。say＝枠の下のひとこと　fix＝直す小窓の案内　ask＝画像AIへの頼み方
 const SAME = '添付した絵と同じ武器を、同じデザイン・同じ色・同じ大きさのまま', PLAIN = '武器は切れずに全体を入れ、背景は白一色、影・文字・手・人物はなし。遠近感をつけず、まっすぐ見た図にしてください。';
@@ -19,7 +19,7 @@ export const VIEWS = [
 // 3面図・5面図に入れる向き（左から並べる順）
 export const SETS = { 3: ['front', 'left', 'back'], 5: ['front', 'left', 'right', 'back', 'top'] };
 // 武器の言い方で書いた文を、盾と帽子の言い方に直す
-export const nounOf = (base) => (!GEAR.has(base) ? '武器' : isGarment(base) ? '服' : base === 'bcape' ? 'マント' : base === 'brobe' ? 'ローブ' : base === 'bwing' ? '羽' : base === 'bpack' ? 'リュック' : isHat(base) ? '帽子' : '盾');
+export const nounOf = (base) => (!GEAR.has(base) ? '武器' : isGarment(base) ? '服' : base === 'bcape' ? 'マント' : base === 'brobe' ? 'ローブ' : base === 'bwing' ? '羽' : base === 'bpack' ? 'リュック' : isHat(base) ? '帽子' : isCase(base) ? '手さげ' : '盾');
 const UPRIGHT = (base) => (isGarment(base) ? (garmentSlot(base) === 'body' ? '両腕を真横にまっすぐ伸ばして着た形' : '左右の脚を少し開いて、まっすぐ立ってはいた形') : isCloth(base) ? 'まっすぐ着たときの向き' : isBack(base) ? 'まっすぐ背負ったときの上下の向き' : isHat(base) ? 'まっすぐかぶったときの向き' : 'まっすぐ立てた向き');
 export const speak = (text, base) => (!GEAR.has(base) ? text : [...(isGarment(base) ? [['背景は白一色', '背景は、服に使っていない色の一色（例：明るい緑）'], ['真正面から見た', garmentSlot(base) === 'body' ? '真正面から見た（そでと胴は、くっつけない）' : '真正面から見た（左右の脚は、くっつけない）']] : []), ...(isBack(base) ? [['いちばん見せたい面', '背負ったとき、後ろから見える面'], ['真後ろから見た姿', '背中に当たる側'], ['真正面から見た', `表側（${base === 'bpack' ? 'ふたやポケットのある面' : '背負った人の後ろから見える面'}）をまっすぐ見た`], ['真後ろから見た', `裏側（${base === 'bpack' ? '肩ひもがある、背中に当たる面' : '背中に当たる面'}）をまっすぐ見た`]] : []), ['<b>上が先、下が握る側</b>', '<b>上下がまっすぐ</b>'], ['武器はまっすぐ縦に立て、上が先、下が握る側', `${UPRIGHT(base)}にして、高さは正面の絵と同じ`], ['1〜4は武器をまっすぐ縦に立て、上が先、下が握る側', UPRIGHT(base)], ['武器をまっすぐ縦に立て、上が先、下が握る側', UPRIGHT(base)], ['柄は先の部分に隠れて見えません。', ''], ['柄はまん中に丸く見えます。', ''], ['武器の先の真上', '真上'], ['武器の握る側の真下', '真下'], ['先の真上', '真上'], ['握る側の真下', '真下'], ['人物はなし', isCloth(base) ? '人物・マネキン・ハンガーはなし（布だけ）' : isHat(base) ? '人物・頭・髪はなし' : isGarment(base) ? `人物・顔・髪・手・肌・マネキンはなし（透明な人が着ているような、服だけの絵${garmentSlot(base) === 'leg' ? '。くつまで入れる' : ''}）` : isBack(base) ? `人物・マネキンはなし（${nounOf(base)}だけ）` : '人物はなし'], ['武器', nounOf(base)]].reduce((t, [a, b]) => t.replaceAll(a, b), text));
 const FLAT = new Set(VIEWS.filter((v) => v.flat).map((v) => v.id));

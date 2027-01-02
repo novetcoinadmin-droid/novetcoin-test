@@ -20,6 +20,7 @@ export const TEMPLATES = [
   // plain：色なしの基本の形（画像に合わせて変形する土台）。公式の武器の種類に弓・ハンマー・槍は無いので、動きの近いものを選んでいる。左手の公式の種類は盾・片手剣・グローブだけなので、盾のほかは片手剣にする
   { id: 'bshield', name: '盾', plain: true, slots: { lhand: 'Shield' } },
   { id: 'bround', name: '丸い盾', plain: true, slots: { lhand: 'Shield' } },
+  { id: 'bcase', name: '手さげケース', plain: true, slots: { lhand: 'Bag' } },
   { id: 'bsword', name: '片手剣', plain: true, slots: { rhand: 'Sword', lhand: 'Sword' } },
   { id: 'bdagger', name: '短剣', plain: true, slots: { rhand: 'Dagger', lhand: 'Sword' } },
   { id: 'bstaff', name: '杖', plain: true, slots: { rhand: 'Staff', lhand: 'Sword' } },
